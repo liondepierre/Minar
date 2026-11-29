@@ -131,7 +131,6 @@ class PrayerController extends ChangeNotifier {
   bool get autoLocation => _storage.autoLocationEnabled;
   String get locationMode => _storage.locationMode;
   bool get pinnedNotificationEnabled => _storage.pinnedNotificationEnabled;
-  String get pinnedNotificationStyle => _storage.pinnedNotificationStyle;
   String get fontFamily => _storage.fontFamily;
 
   /// Returns the live next prayer countdown.
@@ -232,7 +231,7 @@ class PrayerController extends ChangeNotifier {
         eff,
         nextPrayer,
         useTurkish: useTurkish,
-        style: pinnedNotificationStyle,
+        strings: strings,
       );
     }
 
@@ -241,10 +240,7 @@ class PrayerController extends ChangeNotifier {
       schedule: eff,
       nextPrayer: nextPrayer,
       useTurkish: useTurkish,
-      widgetTheme: widgetTheme,
-      widgetAccent: widgetAccent,
-      widgetShowHeader: widgetShowHeader,
-      widgetTextSize: widgetTextSize,
+      strings: strings,
     );
   }
 
@@ -467,23 +463,10 @@ class PrayerController extends ChangeNotifier {
         effectiveSchedule,
         nextPrayer,
         useTurkish: useTurkish,
-        style: pinnedNotificationStyle,
+        strings: strings,
       );
     } else {
       await _notifications.cancelPinnedNotification();
-    }
-    notifyListeners();
-  }
-
-  Future<void> setPinnedNotificationStyle(String style) async {
-    _storage.pinnedNotificationStyle = style;
-    if (pinnedNotificationEnabled && _schedule != null) {
-      await _notifications.updatePinnedNotification(
-        effectiveSchedule,
-        nextPrayer,
-        useTurkish: useTurkish,
-        style: style,
-      );
     }
     notifyListeners();
   }
@@ -506,47 +489,21 @@ class PrayerController extends ChangeNotifier {
 
   void toggleTurkishNames() {
     _storage.useTurkishNames = !_storage.useTurkishNames;
-    if (pinnedNotificationEnabled && _schedule != null) {
+    _refreshNativeSurfaces();
+    notifyListeners();
+  }
+
+  void _refreshNativeSurfaces() {
+    if (_schedule == null) return;
+    if (pinnedNotificationEnabled) {
       _notifications.updatePinnedNotification(
         effectiveSchedule,
         nextPrayer,
         useTurkish: useTurkish,
-        style: pinnedNotificationStyle,
+        strings: strings,
       );
     }
-    if (_schedule != null) {
-      syncWidgets();
-    }
-    notifyListeners();
-  }
-
-  String get widgetTheme => _storage.widgetTheme;
-  String get widgetAccent => _storage.widgetAccent;
-  bool get widgetShowHeader => _storage.widgetShowHeader;
-  String get widgetTextSize => _storage.widgetTextSize;
-
-  Future<void> setWidgetTheme(String theme) async {
-    _storage.widgetTheme = theme;
-    await syncWidgets();
-    notifyListeners();
-  }
-
-  Future<void> setWidgetAccent(String accent) async {
-    _storage.widgetAccent = accent;
-    await syncWidgets();
-    notifyListeners();
-  }
-
-  Future<void> setWidgetShowHeader(bool show) async {
-    _storage.widgetShowHeader = show;
-    await syncWidgets();
-    notifyListeners();
-  }
-
-  Future<void> setWidgetTextSize(String size) async {
-    _storage.widgetTextSize = size;
-    await syncWidgets();
-    notifyListeners();
+    syncWidgets();
   }
 
   String get appTheme => _storage.appTheme;
@@ -572,6 +529,7 @@ class PrayerController extends ChangeNotifier {
     if (lang == 'tr') {
       _storage.useTurkishNames = true;
     }
+    _refreshNativeSurfaces();
     notifyListeners();
   }
 
@@ -583,10 +541,7 @@ class PrayerController extends ChangeNotifier {
       schedule: effectiveSchedule,
       nextPrayer: nextPrayer,
       useTurkish: useTurkish,
-      widgetTheme: widgetTheme,
-      widgetAccent: widgetAccent,
-      widgetShowHeader: widgetShowHeader,
-      widgetTextSize: widgetTextSize,
+      strings: strings,
     );
   }
 

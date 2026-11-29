@@ -33,14 +33,6 @@ class AppStrings {
         _ => 'Settings',
       };
 
-  String get location => switch (code) {
-        'tr' => 'KONUM',
-        'da' => 'LOKATION',
-        'de' => 'STANDORT',
-        'ar' => 'الموقع',
-        _ => 'LOCATION',
-      };
-
   String get device => switch (code) {
         'tr' => 'Cihaz',
         'da' => 'Enhed',
@@ -137,14 +129,6 @@ class AppStrings {
         _ => 'CALCULATION METHOD',
       };
 
-  String get preferences => switch (code) {
-        'tr' => 'TERCİHLER',
-        'da' => 'PRÆFERENCER',
-        'de' => 'EINSTELLUNGEN',
-        'ar' => 'التفضيلات',
-        _ => 'PREFERENCES',
-      };
-
   String get language => switch (code) {
         'tr' => 'Uygulama Dili',
         'da' => 'App-sprog',
@@ -231,54 +215,6 @@ class AppStrings {
         'de' => 'App-Akzentfarbe',
         'ar' => 'لون تمييز التطبيق',
         _ => 'App Accent Color',
-      };
-
-  String get homeScreenWidgets => switch (code) {
-        'tr' => 'ANA EKRAN BİLEŞENLERİ',
-        'da' => 'HJEMMESKÆRMSWIDGETS',
-        'de' => 'STARTBILDSCHIRM-WIDGETS',
-        'ar' => 'عناصر الشاشة الرئيسية',
-        _ => 'HOME SCREEN WIDGETS',
-      };
-
-  String get backgroundStyle => switch (code) {
-        'tr' => 'Arka Plan Stili',
-        'da' => 'Baggrundsstil',
-        'de' => 'Hintergrundstil',
-        'ar' => 'نمط الخلفية',
-        _ => 'Background Style',
-      };
-
-  String get accentColor => switch (code) {
-        'tr' => 'Vurgu Rengi',
-        'da' => 'Accentfarve',
-        'de' => 'Akzentfarbe',
-        'ar' => 'لون التمييز',
-        _ => 'Accent Color',
-      };
-
-  String get showHeaderInWidgets => switch (code) {
-        'tr' => 'Bileşenlerde Başlığı Göster',
-        'da' => 'Vis overskrift i widgets',
-        'de' => 'Kopfzeile in Widgets anzeigen',
-        'ar' => 'إظهار الشريط في الأدوات',
-        _ => 'Show Header in Widgets',
-      };
-
-  String get showHeaderCaption => switch (code) {
-        'tr' => 'Konum ve Hicri tarih başlık çubuğunu göster',
-        'da' => 'Vis placering og Hijri-datobjælke',
-        'de' => 'Standort und Hidschri-Datum anzeigen',
-        'ar' => 'عرض شريط الموقع والتاريخ الهجري',
-        _ => 'Display location and Hijri date header bar',
-      };
-
-  String get widgetFontSize => switch (code) {
-        'tr' => 'Bileşen Yazı Boyutu',
-        'da' => 'Widget skriftstørrelse',
-        'de' => 'Widget-Schriftgröße',
-        'ar' => 'حجم خط الأدوات',
-        _ => 'Widget Font Size',
       };
 
   String get compact => switch (code) {
@@ -643,38 +579,6 @@ class AppStrings {
         _ => 'Download complete! Ready to update.',
       };
 
-  String get tableView => switch (code) {
-        'tr' => 'Tablo Görünümü',
-        'da' => 'Tabelvisning',
-        'de' => 'Tabellenansicht',
-        'ar' => 'عرض الجدول',
-        _ => 'Table View',
-      };
-
-  String get compactSummary => switch (code) {
-        'tr' => 'Kompakt Özet',
-        'da' => 'Kompakt oversigt',
-        'de' => 'Kompakte Übersicht',
-        'ar' => 'ملخص مضغوط',
-        _ => 'Compact Summary',
-      };
-
-  String get minimalSingleLine => switch (code) {
-        'tr' => 'Tek Satır Minimal',
-        'da' => 'Minimal enkeltlinje',
-        'de' => 'Minimale Einzelzeile',
-        'ar' => 'سطر واحد بسيط',
-        _ => 'Minimal Single Line',
-      };
-
-  String get expandableHero => switch (code) {
-        'tr' => 'Genişletilebilir Hero Kartı',
-        'da' => 'Udvideligt herokort',
-        'de' => 'Erweiterbare Hero-Karte',
-        'ar' => 'بطاقة قابلة للتوسيع',
-        _ => 'Expandable Hero Card',
-      };
-
   String get apply => switch (code) {
         'tr' => 'Uygula',
         'da' => 'Anvend',
@@ -753,6 +657,86 @@ class AppStrings {
         'de' => '$label PLAN',
         'ar' => 'جدول $label',
         _ => '$label SCHEDULE',
+      };
+
+  String get nextPrayerTitle => switch (code) {
+        'tr' => 'Sonraki vakit',
+        'da' => 'Næste bøn',
+        'de' => 'Nächstes Gebet',
+        'ar' => 'الصلاة القادمة',
+        _ => 'Next prayer',
+      };
+
+  String get todaysPrayers => switch (code) {
+        'tr' => 'Bugünün vakitleri',
+        'da' => 'Dagens bønner',
+        'de' => 'Heutige Gebete',
+        'ar' => 'صلوات اليوم',
+        _ => "Today's prayers",
+      };
+
+  String inDuration(String duration) => switch (code) {
+        'tr' => '$duration kaldı',
+        'da' => 'om $duration',
+        'de' => 'in $duration',
+        'ar' => 'بعد $duration',
+        _ => 'in $duration',
+      };
+
+  String get settingsLocation => switch (code) {
+        'tr' => 'Konum ve vakitler',
+        'da' => 'Placering og bønnetider',
+        'de' => 'Standort und Gebetszeiten',
+        'ar' => 'الموقع ومواقيت الصلاة',
+        _ => 'Location & prayer times',
+      };
+
+  String get settingsNotifications => switch (code) {
+        'tr' => 'Bildirimler',
+        'da' => 'Notifikationer',
+        'de' => 'Benachrichtigungen',
+        'ar' => 'الإشعارات',
+        _ => 'Notifications',
+      };
+
+  String get settingsAppearance => switch (code) {
+        'tr' => 'Görünüm ve dil',
+        'da' => 'Udseende og sprog',
+        'de' => 'Darstellung und Sprache',
+        'ar' => 'المظهر واللغة',
+        _ => 'Appearance & language',
+      };
+
+  String get settingsAbout => switch (code) {
+        'tr' => 'Hakkında ve güncellemeler',
+        'da' => 'Om og opdateringer',
+        'de' => 'Info und Updates',
+        'ar' => 'حول والتحديثات',
+        _ => 'About & updates',
+      };
+
+  String get on => switch (code) {
+        'tr' => 'Açık',
+        'da' => 'Til',
+        'de' => 'An',
+        'ar' => 'مفعّل',
+        _ => 'On',
+      };
+
+  String get off => switch (code) {
+        'tr' => 'Kapalı',
+        'da' => 'Fra',
+        'de' => 'Aus',
+        'ar' => 'متوقف',
+        _ => 'Off',
+      };
+
+  String get back => switch (code) {
+        'tr' => 'Geri',
+        'da' => 'Tilbage',
+        'de' => 'Zurück',
+        'ar' => 'رجوع',
+        _ => 'Back',
       };
 
   String weekdayShort(int weekday) {

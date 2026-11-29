@@ -1,5 +1,8 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
+import '../l10n/app_strings.dart';
 import '../models/prayer_schedule.dart';
 
 class WidgetService {
@@ -9,47 +12,92 @@ class WidgetService {
     required PrayerSchedule schedule,
     required NextPrayer? nextPrayer,
     required bool useTurkish,
-    String widgetTheme = 'midnight',
-    String widgetAccent = 'gold',
-    bool widgetShowHeader = true,
-    String widgetTextSize = 'standard',
+    required AppStrings strings,
   }) async {
     if (!Platform.isAndroid) return;
-
     try {
-      final prayersList = schedule.items.map((item) {
-        final isNext = nextPrayer?.item.type == item.type;
-        return {
-          'type': item.type.englishName,
-          'name': item.type.displayName(useTurkish: useTurkish),
-          'time': item.time,
-          'isNext': isNext,
-        };
-      }).toList();
-
-      final nextName = nextPrayer?.item.type.displayName(useTurkish: useTurkish) ?? '';
-      final nextTime = nextPrayer?.item.time ?? '';
-      final nextRemaining = nextPrayer?.formattedRemaining ?? '';
-
-      await _channel.invokeMethod('updateWidgets', {
-        'city': schedule.city,
-        'country': schedule.country,
-        'hijriDate': schedule.hijriDate,
-        'gregorianDate': schedule.gregorianDate,
-        'useTurkish': useTurkish,
-        'nextName': nextName,
-        'nextArabic': nextPrayer?.item.type.arabicName ?? '',
-        'nextTime': nextTime,
-        'nextRemaining': nextRemaining,
-        'isTomorrowFajr': nextPrayer?.isTomorrowFajr ?? false,
-        'prayers': prayersList,
-        'widgetTheme': widgetTheme,
-        'widgetAccent': widgetAccent,
-        'widgetShowHeader': widgetShowHeader,
-        'widgetTextSize': widgetTextSize,
-      });
+      await initializeDateFormatting(strings.code);
+      await _channel.invokeMethod(
+        'updateWidgets',
+        widgetPayload(
+          schedule: schedule,
+          nextPrayer: nextPrayer,
+          useTurkish: useTurkish,
+          strings: strings,
+          now: DateTime.now(),
+        ),
+      );
     } catch (_) {
       // Non-fatal if platform channel is unhandled or in tests
     }
   }
+}
+
+Map<String, Object?> widgetPayload({
+  required PrayerSchedule schedule,
+  required NextPrayer? nextPrayer,
+  required bool useTurkish,
+  required AppStrings strings,
+  required DateTime now,
+}) {
+  final items = schedule.items;
+  String label(PrayerItem i) =>
+      '${i.type.displayName(useTurkish: useTurkish)} ${i.time}';
+
+  var previous = '';
+  var following = '';
+  var progress = 0;
+  final next = nextPrayer?.item;
+  final index =
+      next == null ? -1 : items.indexWhere((i) => i.type == next.type);
+  if (next != null && index >= 0 && items.isNotEmpty) {
+    final afterToday = next.dateTime.isAfter(items.last.dateTime);
+    final prevItem = afterToday || index == 0 ? items.last : items[index - 1];
+    final prevTime = afterToday || index > 0
+        ? prevItem.dateTime
+        : prevItem.dateTime.subtract(const Duration(days: 1));
+    previous = label(prevItem);
+    if (!afterToday && index + 1 < items.length)
+      following = label(items[index + 1]);
+    final span = next.dateTime.difference(prevTime).inSeconds;
+    if (span > 0) {
+      progress =
+          (now.difference(prevTime).inSeconds * 100 ~/ span).clamp(0, 100);
+    }
+  }
+
+  final hijriWords = schedule.hijriDate
+      .split(' ')
+      .where(
+          (w) => w.isNotEmpty && !RegExp(r'^\d{4}$').hasMatch(w) && w != 'AH')
+      .join(' ');
+
+  return {
+    'city': schedule.city,
+    'hijriShort': hijriWords,
+    'dateShort':
+        DateFormat('d MMM', strings.code).format(schedule.effectiveDate),
+    'todayLabel': strings.todaysPrayers,
+    'nextLabel': nextPrayer?.isTomorrowFajr == true
+        ? strings.tomorrowFajr
+        : strings.nextPrayer,
+    'nextName': next?.type.displayName(useTurkish: useTurkish) ?? '',
+    'nextArabic': next?.type.arabicName ?? '',
+    'nextTime': next?.time ?? '',
+    'nextRemaining': nextPrayer == null
+        ? ''
+        : strings.inDuration(nextPrayer.formatRemaining(strings)),
+    'progress': progress,
+    'previousPrayer': previous,
+    'followingPrayer': following,
+    'prayers': [
+      for (final item in items)
+        {
+          'name': item.type.displayName(useTurkish: useTurkish),
+          'arabic': item.type.arabicName,
+          'time': item.time,
+          'isNext': next?.type == item.type,
+        },
+    ],
+  };
 }

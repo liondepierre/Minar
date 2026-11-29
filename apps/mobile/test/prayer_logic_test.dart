@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minar_mobile/l10n/app_strings.dart';
 import 'package:minar_mobile/models/calculation_method.dart';
@@ -7,35 +5,9 @@ import 'package:minar_mobile/models/prayer_schedule.dart';
 import 'package:minar_mobile/models/prayer_type.dart';
 import 'package:minar_mobile/models/weekly_schedule.dart';
 import 'package:minar_mobile/services/geocoding_service.dart';
-import 'package:minar_mobile/services/modern_notification_card_renderer.dart';
-import 'package:minar_mobile/services/notification_card_renderer.dart';
 
 void main() {
   group('Minar Core Prayer Logic Tests', () {
-    test('Pinned notification renders bounded compact and expanded images', () async {
-      final item = PrayerItem(type: PrayerType.maghrib, time: '16:51', dateTime: DateTime(2026, 11, 29, 16, 51));
-      final schedule = PrayerSchedule(
-        city: 'A very long city name that should not overlap the date',
-        country: 'A very long country name',
-        method: CalculationMethod.diyanet,
-        hijriDate: 'A very long date that should stay within its column',
-        gregorianDate: '29 November',
-        items: [item],
-      );
-      final next = NextPrayer(item: item, remaining: const Duration(hours: 2));
-      final compact = await ModernNotificationCardRenderer.renderMinimal(schedule: schedule, nextPrayer: next, useTurkish: false);
-      final expanded = await ModernNotificationCardRenderer.renderExpanded(schedule: schedule, nextPrayer: next, useTurkish: false);
-      expect(compact, isNotNull);
-      expect(expanded, isNotNull);
-      for (final (bytes, height) in [(compact!, 176), (expanded!, 520)]) {
-        final codec = await ui.instantiateImageCodec(bytes);
-        final frame = await codec.getNextFrame();
-        expect(frame.image.width, 1040);
-        expect(frame.image.height, height);
-        frame.image.dispose();
-        codec.dispose();
-      }
-    });
     test('Default calculation method is Diyanet (13)', () {
       expect(CalculationMethod.diyanet.id, 13);
       expect(CalculationMethod.fromId(null), CalculationMethod.diyanet);
@@ -201,72 +173,64 @@ void main() {
       expect(GeocodingService.countriesMatch('Turkey', 'Türkiye'), true);
     });
 
-    test('NotificationCardRenderer generates valid PNG bitmaps for all 3 styles', () async {
-      final now = DateTime(2026, 10, 25, 12, 0);
-      final items = [
-        PrayerItem(type: PrayerType.fajr, time: '05:10', dateTime: now),
-        PrayerItem(type: PrayerType.sunrise, time: '07:08', dateTime: now),
-        PrayerItem(type: PrayerType.dhuhr, time: '12:12', dateTime: now),
-        PrayerItem(type: PrayerType.asr, time: '14:30', dateTime: now),
-        PrayerItem(type: PrayerType.maghrib, time: '17:07', dateTime: now),
-        PrayerItem(type: PrayerType.isha, time: '18:51', dateTime: now),
-      ];
-
-      final schedule = PrayerSchedule(
-        city: 'Tokyo',
-        country: 'Japan',
-        method: CalculationMethod.diyanet,
-        hijriDate: '14 Cemaziyelevvel 1448 AH',
-        gregorianDate: '25.10.2026',
-        items: items,
-      );
-
-      final next = schedule.nextPrayer(now);
-
-      final tableBytes = await NotificationCardRenderer.renderTableCard(
-        schedule: schedule,
-        nextPrayer: next,
-        useTurkish: true,
-      );
-      expect(tableBytes, isNotNull);
-      expect(tableBytes!.lengthInBytes, greaterThan(1000));
-
-      final compactBytes = await NotificationCardRenderer.renderCompactCard(
-        schedule: schedule,
-        nextPrayer: next,
-        useTurkish: true,
-      );
-      expect(compactBytes, isNotNull);
-      expect(compactBytes!.lengthInBytes, greaterThan(1000));
-
-      final minimalBytes = await NotificationCardRenderer.renderMinimalCard(
-        schedule: schedule,
-        nextPrayer: next,
-        useTurkish: true,
-      );
-      expect(minimalBytes, isNotNull);
-      expect(minimalBytes!.lengthInBytes, greaterThan(1000));
-    });
-
-    test('WeeklySchedule keeps active schedule for today while next prayer points to tomorrow after Isha', () {
-      final todayDate = DateTime(2026, 11, 25, 20, 30); // 20:30 (past 18:02 Isha)
+    test(
+        'WeeklySchedule keeps active schedule for today while next prayer points to tomorrow after Isha',
+        () {
+      final todayDate =
+          DateTime(2026, 11, 25, 20, 30); // 20:30 (past 18:02 Isha)
 
       final todayItems = [
-        PrayerItem(type: PrayerType.fajr, time: '06:03', dateTime: DateTime(2026, 11, 25, 6, 3)),
-        PrayerItem(type: PrayerType.sunrise, time: '08:13', dateTime: DateTime(2026, 11, 25, 8, 13)),
-        PrayerItem(type: PrayerType.dhuhr, time: '12:15', dateTime: DateTime(2026, 11, 25, 12, 15)),
-        PrayerItem(type: PrayerType.asr, time: '13:46', dateTime: DateTime(2026, 11, 25, 13, 46)),
-        PrayerItem(type: PrayerType.maghrib, time: '16:08', dateTime: DateTime(2026, 11, 25, 16, 8)),
-        PrayerItem(type: PrayerType.isha, time: '18:02', dateTime: DateTime(2026, 11, 25, 18, 2)),
+        PrayerItem(
+            type: PrayerType.fajr,
+            time: '06:03',
+            dateTime: DateTime(2026, 11, 25, 6, 3)),
+        PrayerItem(
+            type: PrayerType.sunrise,
+            time: '08:13',
+            dateTime: DateTime(2026, 11, 25, 8, 13)),
+        PrayerItem(
+            type: PrayerType.dhuhr,
+            time: '12:15',
+            dateTime: DateTime(2026, 11, 25, 12, 15)),
+        PrayerItem(
+            type: PrayerType.asr,
+            time: '13:46',
+            dateTime: DateTime(2026, 11, 25, 13, 46)),
+        PrayerItem(
+            type: PrayerType.maghrib,
+            time: '16:08',
+            dateTime: DateTime(2026, 11, 25, 16, 8)),
+        PrayerItem(
+            type: PrayerType.isha,
+            time: '18:02',
+            dateTime: DateTime(2026, 11, 25, 18, 2)),
       ];
 
       final tomorrowItems = [
-        PrayerItem(type: PrayerType.fajr, time: '06:05', dateTime: DateTime(2026, 11, 26, 6, 5)),
-        PrayerItem(type: PrayerType.sunrise, time: '08:15', dateTime: DateTime(2026, 11, 26, 8, 15)),
-        PrayerItem(type: PrayerType.dhuhr, time: '12:15', dateTime: DateTime(2026, 11, 26, 12, 15)),
-        PrayerItem(type: PrayerType.asr, time: '13:45', dateTime: DateTime(2026, 11, 26, 13, 45)),
-        PrayerItem(type: PrayerType.maghrib, time: '16:06', dateTime: DateTime(2026, 11, 26, 16, 6)),
-        PrayerItem(type: PrayerType.isha, time: '18:01', dateTime: DateTime(2026, 11, 26, 18, 1)),
+        PrayerItem(
+            type: PrayerType.fajr,
+            time: '06:05',
+            dateTime: DateTime(2026, 11, 26, 6, 5)),
+        PrayerItem(
+            type: PrayerType.sunrise,
+            time: '08:15',
+            dateTime: DateTime(2026, 11, 26, 8, 15)),
+        PrayerItem(
+            type: PrayerType.dhuhr,
+            time: '12:15',
+            dateTime: DateTime(2026, 11, 26, 12, 15)),
+        PrayerItem(
+            type: PrayerType.asr,
+            time: '13:45',
+            dateTime: DateTime(2026, 11, 26, 13, 45)),
+        PrayerItem(
+            type: PrayerType.maghrib,
+            time: '16:06',
+            dateTime: DateTime(2026, 11, 26, 16, 6)),
+        PrayerItem(
+            type: PrayerType.isha,
+            time: '18:01',
+            dateTime: DateTime(2026, 11, 26, 18, 1)),
       ];
 
       final todaySched = PrayerSchedule(
@@ -309,7 +273,9 @@ void main() {
       expect(midday.items.first.time, '06:03');
     });
 
-    test('AppStrings provides correct weekday abbreviations across all languages', () {
+    test(
+        'AppStrings provides correct weekday abbreviations across all languages',
+        () {
       final tr = AppStrings.get('tr');
       expect(tr.weekdayShort(1), 'Pzt');
       expect(tr.weekdayShort(2), 'Sal');
@@ -362,10 +328,8 @@ void main() {
       final tr = AppStrings.get('tr');
       expect(next.formatRemaining(tr), '7 sa 48 dk');
       expect(tr.remaining, 'kaldı');
-      expect(tr.tableView, 'Tablo Görünümü');
-      expect(tr.compactSummary, 'Kompakt Özet');
-      expect(tr.minimalSingleLine, 'Tek Satır Minimal');
-      expect(tr.expandableHero, 'Genişletilebilir Hero Kartı');
+      expect(tr.inDuration('7 sa 48 dk'), '7 sa 48 dk kaldı');
+      expect(tr.nextPrayerTitle, 'Sonraki vakit');
 
       expect(PrayerType.fajr.displayName(language: 'ar'), 'الفجر');
       expect(PrayerType.fajr.displayName(useTurkish: true), 'İmsak');

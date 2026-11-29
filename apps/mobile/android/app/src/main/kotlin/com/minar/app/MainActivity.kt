@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -34,29 +33,13 @@ class MainActivity : FlutterActivity() {
         private const val PINNED_NOTIF_ID = 888
         private const val PINNED_CHANNEL_ID = "minar_pinned_v4"
 
-        var lastTableBytes: ByteArray? = null
-        var lastCompactBytes: ByteArray? = null
-        var lastExpandedBytes: ByteArray? = null
+        var lastPinned: Triple<String, String, String>? = null
 
-        fun postTableNotification(
-            context: Context,
-            bytes: ByteArray? = null,
-            compactBytes: ByteArray? = null,
-            expandedBytes: ByteArray? = null
-        ) {
-            val effCompact = compactBytes ?: bytes ?: return
-            val effExpanded = expandedBytes ?: bytes ?: effCompact
-
-            lastCompactBytes = effCompact
-            lastExpandedBytes = effExpanded
-            lastTableBytes = effExpanded
-
-            val compactBitmap = BitmapFactory.decodeByteArray(effCompact, 0, effCompact.size) ?: return
-            val expandedBitmap = BitmapFactory.decodeByteArray(effExpanded, 0, effExpanded.size) ?: return
+        fun postPinnedNotification(context: Context, label: String, time: String, remaining: String) {
+            lastPinned = Triple(label, time, remaining)
             val nm = NotificationManagerCompat.from(context)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                // Delete previous high-importance channels to stop unwanted slide-down banners
                 nm.deleteNotificationChannel("minar_pinned_v3")
                 nm.deleteNotificationChannel("minar_pinned_v2")
                 nm.deleteNotificationChannel("minar_pinned_channel")
@@ -79,7 +62,7 @@ class MainActivity : FlutterActivity() {
                 context,
                 PINNED_NOTIF_ID,
                 launchIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
             val deleteIntent = Intent(context, PinnedNotificationRestoreReceiver::class.java)
@@ -87,22 +70,22 @@ class MainActivity : FlutterActivity() {
                 context,
                 PINNED_NOTIF_ID,
                 deleteIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val compactView = RemoteViews(context.packageName, R.layout.notification_compact)
-            compactView.setImageViewBitmap(R.id.notification_compact_image, compactBitmap)
+            val view = RemoteViews(context.packageName, R.layout.horizon_notification).apply {
+                setTextViewText(R.id.hz_notif_label, label)
+                setTextViewText(R.id.hz_notif_time, time)
+                setTextViewText(R.id.hz_notif_remaining, remaining)
+            }
 
-            val expandedView = RemoteViews(context.packageName, R.layout.notification_expanded)
-            expandedView.setImageViewBitmap(R.id.notification_expanded_image, expandedBitmap)
-
-            val transparentLargeIcon = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
-
+            // No big content view: the notification can never open expanded.
             val builder = NotificationCompat.Builder(context, PINNED_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notif_transparent)
-                .setLargeIcon(transparentLargeIcon)
-                .setCustomContentView(compactView)
-                .setCustomBigContentView(expandedView)
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(view)
+                .setContentTitle(label)
+                .setContentText("$time · $remaining")
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setSilent(true)
@@ -111,7 +94,7 @@ class MainActivity : FlutterActivity() {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentIntent(pendingIntent)
                 .setDeleteIntent(deletePendingIntent)
-                .setColor(0xFF0E1729.toInt())
+                .setColor(0xFF217563.toInt())
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 
             val notif = builder.build()
@@ -125,9 +108,7 @@ class MainActivity : FlutterActivity() {
         }
 
         fun cancelTableNotification(context: Context) {
-            lastTableBytes = null
-            lastCompactBytes = null
-            lastExpandedBytes = null
+            lastPinned = null
             val nm = NotificationManagerCompat.from(context)
             nm.cancel(PINNED_NOTIF_ID)
         }
@@ -155,15 +136,15 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NOTIFICATION_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "showPinnedTable" -> {
-                        val bytes = call.argument<ByteArray>("bytes")
-                        val compactBytes = call.argument<ByteArray>("compactBytes")
-                        val expandedBytes = call.argument<ByteArray>("expandedBytes")
-                        if (compactBytes != null || expandedBytes != null || bytes != null) {
-                            postTableNotification(this, bytes, compactBytes, expandedBytes)
+                    "showPinnedNotification" -> {
+                        val label = call.argument<String>("label")
+                        val time = call.argument<String>("time")
+                        val remaining = call.argument<String>("remaining")
+                        if (label != null && time != null && remaining != null) {
+                            postPinnedNotification(this, label, time, remaining)
                             result.success(true)
                         } else {
-                            result.error("INVALID_ARGS", "Missing image bytes", null)
+                            result.error("INVALID_ARGS", "Missing notification text", null)
                         }
                     }
                     "cancelPinnedTable" -> {

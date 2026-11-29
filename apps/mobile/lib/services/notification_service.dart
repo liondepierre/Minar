@@ -3,10 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../l10n/app_strings.dart';
 import '../models/prayer_schedule.dart';
 import '../models/weekly_schedule.dart';
-import '../ui/theme.dart';
-import 'modern_notification_card_renderer.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -95,111 +94,36 @@ class NotificationService {
     PrayerSchedule schedule,
     NextPrayer? nextPrayer, {
     required bool useTurkish,
-    String style = 'table',
+    required AppStrings strings,
   }) async {
+    if (nextPrayer == null) return;
+    final label =
+        '${strings.nextPrayerTitle} · ${nextPrayer.item.type.displayName(useTurkish: useTurkish)}';
+    final time = nextPrayer.item.time;
+    final remaining =
+        '${nextPrayer.formatRemaining(strings)} ${strings.remaining}';
     try {
+      if (Platform.isAndroid) {
+        await _nativeChannel.invokeMethod('showPinnedNotification', {
+          'label': label,
+          'time': time,
+          'remaining': remaining,
+        });
+        return;
+      }
+
       if (!_isInitialized) await init();
       if (!_isInitialized) return;
-
-      // All three styles render styled PNGs and push via the native channel
-      // so no Minar icon appears in the status bar or notification header.
-      if (Platform.isAndroid) {
-        Uint8List? compactBytes;
-        Uint8List? expandedBytes;
-
-        // The collapsed notification must stay deliberately compact.
-        // Keeping the 1x6 strip here prevents Android from expanding the
-        // ongoing notification automatically on first post.
-        compactBytes = await ModernNotificationCardRenderer.renderMinimal(
-          schedule: schedule,
-          nextPrayer: nextPrayer,
-          useTurkish: useTurkish,
-        );
-
-        // Expanded view (shows rich hero card with countdown like e-Diyanet when dropdown chevron is expanded)
-        expandedBytes = await ModernNotificationCardRenderer.renderExpanded(
-          schedule: schedule,
-          nextPrayer: nextPrayer,
-          useTurkish: useTurkish,
-        );
-
-        expandedBytes ??= await ModernNotificationCardRenderer.renderExpanded(
-          schedule: schedule,
-          nextPrayer: nextPrayer,
-          useTurkish: useTurkish,
-        );
-
-        if (compactBytes != null || expandedBytes != null) {
-          try {
-            await _nativeChannel.invokeMethod('showPinnedTable', {
-              'bytes': expandedBytes ?? compactBytes,
-              'compactBytes': compactBytes ?? expandedBytes,
-              'expandedBytes': expandedBytes ?? compactBytes,
-            });
-            return;
-          } catch (_) {}
-        }
-      }
-
-      // ── iOS / fallback text-only notification ──────────────────────────────
-      final nextName =
-          nextPrayer?.item.type.displayName(useTurkish: useTurkish);
-      final nextTitle = nextPrayer != null
-          ? 'Next: $nextName ${nextPrayer.item.time} (${nextPrayer.formattedRemaining})'
-          : 'Prayer Times';
-
-      final summary = schedule.items
-          .map((i) => '${i.type.displayName(useTurkish: useTurkish)} ${i.time}')
-          .join(' • ');
-
-      StyleInformation? styleInfo;
-      String contentTitle = nextTitle;
-      String contentBody = summary;
-
-      switch (style) {
-        case 'minimal':
-          contentBody = '${schedule.city} • $nextTitle';
-          styleInfo = null;
-          break;
-        case 'compact':
-        case 'table':
-        default:
-          styleInfo = BigTextStyleInformation(
-            summary,
-            contentTitle: nextTitle,
-            summaryText: '${schedule.city}, ${schedule.country}',
-          );
-          break;
-      }
-
-      final androidDetails = AndroidNotificationDetails(
-        'minar_pinned_schedule_v2',
-        'Pinned Prayer Schedule',
-        channelDescription:
-            'Ongoing pinned notification showing current prayer schedule',
-        importance: Importance.high,
-        priority: Priority.high,
-        ongoing: true,
-        autoCancel: false,
-        showWhen: false,
-        silent: true,
-        playSound: false,
-        enableVibration: false,
-        color: MinarTheme.surfaceSolid,
-        styleInformation: styleInfo,
-      );
-
       const darwinDetails = DarwinNotificationDetails(
         presentAlert: false,
         presentBadge: false,
         presentSound: false,
       );
-
       await _plugin.show(
         _pinnedNotificationId,
-        contentTitle,
-        contentBody,
-        NotificationDetails(android: androidDetails, iOS: darwinDetails),
+        label,
+        '$time · $remaining',
+        const NotificationDetails(iOS: darwinDetails),
       );
     } catch (_) {}
   }

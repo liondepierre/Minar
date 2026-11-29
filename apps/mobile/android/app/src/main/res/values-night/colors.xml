@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification text sits on the system shade, so it follows dark mode. -->
+    <color name="notif_text">#EEF3EF</color>
+    <color name="notif_muted">#A9BBB1</color>
+    <color name="notif_accent">#7CC9B2</color>
+</resources>
