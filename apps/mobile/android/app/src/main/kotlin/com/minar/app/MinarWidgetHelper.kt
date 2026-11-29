@@ -216,9 +216,9 @@ object MinarWidgetHelper {
                     else -> Triple(12.5f, 22.5f, 9f)
                 }
 
-                val nameSize = if (isSmallHeight) 11.5f else (if (isLarge) baseNameSize + 2f else baseNameSize)
-                val timeSize = if (isSmallHeight) 20f else (if (isLarge) baseTimeSize + 4f else baseTimeSize)
-                val remSize = if (isSmallHeight) 8.5f else (if (isLarge) baseRemSize + 1.5f else baseRemSize)
+                val nameSize = if (isSmallHeight) 11.5f else (if (isLarge) baseNameSize + 1f else baseNameSize)
+                val timeSize = if (isSmallHeight) 20f else (if (isLarge) baseTimeSize + 2f else baseTimeSize)
+                val remSize = if (isSmallHeight) 8.5f else (if (isLarge) baseRemSize + 0.5f else baseRemSize)
 
                 views.setTextViewText(R.id.widget_next_name, nextName.uppercase())
                 views.setTextColor(R.id.widget_next_name, style.accent.accentColor)
@@ -329,8 +329,8 @@ object MinarWidgetHelper {
                     else -> Pair(9f, 13f)
                 }
 
-                val nameSize = if (isSmallHeight) 8f else (if (isLarge) baseNameSize + 1.5f else baseNameSize)
-                val timeSize = if (isSmallHeight) 11.5f else (if (isLarge) baseTimeSize + 2.5f else baseTimeSize)
+                val nameSize = if (isSmallHeight) 8f else (if (isLarge) baseNameSize + 0.5f else baseNameSize)
+                val timeSize = if (isSmallHeight) 11.5f else (if (isLarge) baseTimeSize + 1f else baseTimeSize)
 
                 for (i in 0 until minOf(prayers.length(), 6)) {
                     val p = prayers.getJSONObject(i)
@@ -374,7 +374,7 @@ object MinarWidgetHelper {
                         "compact" -> 9f
                         else -> 9.5f
                     }
-                    val bottomTextSize = if (isLarge) baseBottomSize + 1.5f else baseBottomSize
+                    val bottomTextSize = if (isLarge) baseBottomSize + 0.5f else baseBottomSize
                     views.setTextViewText(R.id.widget_tt_bottom_text, remText)
                     views.setTextViewTextSize(R.id.widget_tt_bottom_text, TypedValue.COMPLEX_UNIT_SP, bottomTextSize)
                     views.setTextColor(R.id.widget_tt_bottom_text, style.accent.accentColor)
@@ -472,9 +472,9 @@ object MinarWidgetHelper {
                     else -> Triple(11f, 8.5f, 12.5f)
                 }
 
-                val vNameSize = if (isSmallHeight) 10f else (if (isLarge) baseNameSize + 1.5f else baseNameSize)
-                val vSubSize = if (isSmallHeight) 7.5f else (if (isLarge) baseSubSize + 1f else baseSubSize)
-                val vTimeSize = if (isSmallHeight) 11.5f else (if (isLarge) baseTimeSize + 2f else baseTimeSize)
+                val vNameSize = if (isSmallHeight) 10f else (if (isLarge) baseNameSize + 0.5f else baseNameSize)
+                val vSubSize = if (isSmallHeight) 7.5f else (if (isLarge) baseSubSize + 0.5f else baseSubSize)
+                val vTimeSize = if (isSmallHeight) 11.5f else (if (isLarge) baseTimeSize + 1f else baseTimeSize)
 
                 val englishSubs = arrayOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
                 val arabicSubs = arrayOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء")
@@ -572,8 +572,8 @@ object MinarWidgetHelper {
                     else -> Pair(8.5f, 11.5f)
                 }
 
-                val barNameSize = if (isSmallHeight) 7.5f else (if (isLarge) baseBarNameSize + 1.5f else baseBarNameSize)
-                val barTimeSize = if (isSmallHeight) 10.5f else (if (isLarge) baseBarTimeSize + 2f else baseBarTimeSize)
+                val barNameSize = if (isSmallHeight) 7.5f else (if (isLarge) baseBarNameSize + 0.5f else baseBarNameSize)
+                val barTimeSize = if (isSmallHeight) 10.5f else (if (isLarge) baseBarTimeSize + 1f else baseBarTimeSize)
 
                 for (i in 0 until minOf(prayers.length(), 6)) {
                     val p = prayers.getJSONObject(i)

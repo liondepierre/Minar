@@ -107,19 +107,14 @@ class NotificationService {
         Uint8List? compactBytes;
         Uint8List? expandedBytes;
 
-        if (style == 'grid') {
-          compactBytes = await NotificationCardRenderer.renderCompactCard(
-            schedule: schedule,
-            nextPrayer: nextPrayer,
-            useTurkish: useTurkish,
-          );
-        } else {
-          compactBytes = await NotificationCardRenderer.renderMinimalCard(
-            schedule: schedule,
-            nextPrayer: nextPrayer,
-            useTurkish: useTurkish,
-          );
-        }
+        // The collapsed notification must stay deliberately compact.
+        // Keeping the 1x6 strip here prevents Android from expanding the
+        // ongoing notification automatically on first post.
+        compactBytes = await NotificationCardRenderer.renderMinimalCard(
+          schedule: schedule,
+          nextPrayer: nextPrayer,
+          useTurkish: useTurkish,
+        );
 
         // Expanded view (shows rich hero card with countdown like e-Diyanet when dropdown chevron is expanded)
         expandedBytes = await NotificationCardRenderer.renderExpandedHeroCard(
@@ -154,8 +149,7 @@ class NotificationService {
           : 'Prayer Times';
 
       final summary = schedule.items
-          .map((i) =>
-              '${i.type.displayName(useTurkish: useTurkish)} ${i.time}')
+          .map((i) => '${i.type.displayName(useTurkish: useTurkish)} ${i.time}')
           .join(' • ');
 
       StyleInformation? styleInfo;
