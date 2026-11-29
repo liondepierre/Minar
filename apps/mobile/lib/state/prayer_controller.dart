@@ -118,9 +118,16 @@ class PrayerController extends ChangeNotifier {
   bool get notificationsEnabled => _storage.notificationsEnabled;
   bool get zoomEnhanced => _storage.zoomEnhanced;
   String get zoomLevel => _storage.zoomLevel;
-  double get zoomScale => zoomLevel == 'xlarge'
-      ? 1.30
-      : (zoomLevel == 'large' ? 1.15 : 1.0);
+  double get zoomScale => switch (zoomLevel) {
+        'compact' => 0.90,
+        'standard' => 1.00,
+        'default' => 1.08,
+        'medium' => 1.16,
+        'large' => 1.24,
+        'xlarge' => 1.32,
+        'max' => 1.40,
+        _ => 1.08,
+      };
   bool get autoLocation => _storage.autoLocationEnabled;
   String get locationMode => _storage.locationMode;
   bool get pinnedNotificationEnabled => _storage.pinnedNotificationEnabled;

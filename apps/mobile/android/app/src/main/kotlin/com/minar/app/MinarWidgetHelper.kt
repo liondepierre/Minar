@@ -188,9 +188,13 @@ object MinarWidgetHelper {
                 views.setTextViewTextSize(R.id.widget_next_hijri, TypedValue.COMPLEX_UNIT_SP, 9.5f)
 
                 val (nameSize, timeSize, remSize) = when (textSizeMode) {
-                    "xlarge" -> Triple(15.5f, 29f, 11f)
+                    "max" -> Triple(16f, 30f, 11.5f)
+                    "xlarge" -> Triple(15f, 28f, 11f)
                     "large" -> Triple(14f, 26f, 10f)
-                    else -> Triple(12.5f, 23f, 9f)
+                    "medium" -> Triple(13.5f, 24.5f, 9.5f)
+                    "default" -> Triple(13f, 23.5f, 9f)
+                    "compact" -> Triple(12f, 21f, 8.5f)
+                    else -> Triple(12.5f, 22.5f, 9f)
                 }
 
                 views.setTextViewText(R.id.widget_next_name, nextName.uppercase())
@@ -270,8 +274,12 @@ object MinarWidgetHelper {
                 )
 
                 val (nameSize, timeSize) = when (textSizeMode) {
-                    "xlarge" -> Pair(11f, 15.5f)
-                    "large" -> Pair(10f, 14.5f)
+                    "max" -> Pair(12f, 17f)
+                    "xlarge" -> Pair(11f, 16f)
+                    "large" -> Pair(10.5f, 15f)
+                    "medium" -> Pair(10f, 14.5f)
+                    "default" -> Pair(9.5f, 13.8f)
+                    "compact" -> Pair(8.5f, 12.2f)
                     else -> Pair(9f, 13f)
                 }
 
@@ -310,9 +318,13 @@ object MinarWidgetHelper {
                         "$nextName: $nextRemaining remaining"
                     }
                     val bottomTextSize = when (textSizeMode) {
+                        "max" -> 12f
                         "xlarge" -> 11.5f
                         "large" -> 11f
-                        else -> 10f
+                        "medium" -> 10.5f
+                        "default" -> 10.2f
+                        "compact" -> 9f
+                        else -> 9.5f
                     }
                     views.setTextViewText(R.id.widget_tt_bottom_text, remText)
                     views.setTextViewTextSize(R.id.widget_tt_bottom_text, TypedValue.COMPLEX_UNIT_SP, bottomTextSize)
@@ -384,8 +396,12 @@ object MinarWidgetHelper {
                 )
 
                 val (vNameSize, vSubSize, vTimeSize) = when (textSizeMode) {
-                    "xlarge" -> Triple(13.5f, 10.5f, 15f)
+                    "max" -> Triple(14f, 11f, 15.5f)
+                    "xlarge" -> Triple(13f, 10f, 14.5f)
                     "large" -> Triple(12.5f, 9.5f, 14f)
+                    "medium" -> Triple(12f, 9f, 13.5f)
+                    "default" -> Triple(11.5f, 8.8f, 13f)
+                    "compact" -> Triple(10.5f, 8f, 12f)
                     else -> Triple(11f, 8.5f, 12.5f)
                 }
 
@@ -459,9 +475,13 @@ object MinarWidgetHelper {
                 )
 
                 val (barNameSize, barTimeSize) = when (textSizeMode) {
+                    "max" -> Pair(11f, 14.5f)
                     "xlarge" -> Pair(10.5f, 13.5f)
-                    "large" -> Pair(9.5f, 12.5f)
-                    else -> Pair(8.5f, 11f)
+                    "large" -> Pair(10f, 13f)
+                    "medium" -> Pair(9.5f, 12.5f)
+                    "default" -> Pair(9f, 12f)
+                    "compact" -> Pair(8f, 10.5f)
+                    else -> Pair(8.5f, 11.5f)
                 }
 
                 for (i in 0 until minOf(prayers.length(), 6)) {

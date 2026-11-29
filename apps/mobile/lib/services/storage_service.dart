@@ -69,15 +69,15 @@ class StorageService {
   bool get zoomEnhanced => zoomLevel != 'standard';
   set zoomEnhanced(bool value) {
     _prefs.setBool(_kZoomEnhanced, value);
-    _prefs.setString(_kZoomLevel, value ? 'large' : 'standard');
+    _prefs.setString(_kZoomLevel, value ? 'default' : 'standard');
   }
 
   String get zoomLevel {
     final saved = _prefs.getString(_kZoomLevel);
     if (saved != null) return saved;
     final legacy = _prefs.getBool(_kZoomEnhanced);
-    if (legacy != null) return legacy ? 'large' : 'standard';
-    return 'large'; // Default to Large (+15%)
+    if (legacy != null) return legacy ? 'default' : 'standard';
+    return 'default'; // Default (+8%)
   }
 
   set zoomLevel(String value) {

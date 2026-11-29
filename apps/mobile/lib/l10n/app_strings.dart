@@ -281,28 +281,60 @@ class AppStrings {
         _ => 'Widget Font Size',
       };
 
+  String get compact => switch (code) {
+        'tr' => 'Kompakt (%90)',
+        'da' => 'Kompakt (90%)',
+        'de' => 'Kompakt (90%)',
+        'ar' => 'مضغوط (90%)',
+        _ => 'Compact (90%)',
+      };
+
   String get standard => switch (code) {
-        'tr' => 'Standart',
-        'da' => 'Standard',
-        'de' => 'Standard',
-        'ar' => 'قياسي',
-        _ => 'Standard',
+        'tr' => 'Standart (%100)',
+        'da' => 'Standard (100%)',
+        'de' => 'Standard (100%)',
+        'ar' => 'قياسي (100%)',
+        _ => 'Standard (100%)',
+      };
+
+  String get defaultZoom => switch (code) {
+        'tr' => 'Varsayılan (+%8)',
+        'da' => 'Standard (+8%)',
+        'de' => 'Standard (+8%)',
+        'ar' => 'افتراضي (+8%)',
+        _ => 'Default (+8%)',
+      };
+
+  String get medium => switch (code) {
+        'tr' => 'Orta (+%16)',
+        'da' => 'Mellem (+16%)',
+        'de' => 'Mittel (+16%)',
+        'ar' => 'متوسط (+16%)',
+        _ => 'Medium (+16%)',
       };
 
   String get large => switch (code) {
-        'tr' => 'Büyük (+%15)',
-        'da' => 'Stor (+15%)',
-        'de' => 'Groß (+15%)',
-        'ar' => 'كبير (+15%)',
-        _ => 'Large (+15%)',
+        'tr' => 'Büyük (+%24)',
+        'da' => 'Stor (+24%)',
+        'de' => 'Groß (+24%)',
+        'ar' => 'كبير (+24%)',
+        _ => 'Large (+24%)',
       };
 
   String get xlarge => switch (code) {
-        'tr' => 'Çok Büyük (+%30)',
-        'da' => 'Ekstra stor (+30%)',
-        'de' => 'Sehr groß (+30%)',
-        'ar' => 'كبير جداً (+30%)',
-        _ => 'X-Large (+30%)',
+        'tr' => 'Çok Büyük (+%32)',
+        'da' => 'Ekstra stor (+32%)',
+        'de' => 'Sehr groß (+32%)',
+        'ar' => 'كبير جداً (+32%)',
+        _ => 'Extra Large (+32%)',
+      };
+
+  String get maxZoom => switch (code) {
+        'tr' => 'Maksimum (+%40)',
+        'da' => 'Maksimum (+40%)',
+        'de' => 'Maximum (+40%)',
+        'ar' => 'أقصى (+40%)',
+        _ => 'Maximum (+40%)',
       };
 
   String get typography => switch (code) {

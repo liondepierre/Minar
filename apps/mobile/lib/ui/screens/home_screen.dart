@@ -38,10 +38,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.inactive) {
-      if (_isSettingsOpen && mounted) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (_isSettingsOpen && !SettingsSheet.isUpdating && mounted) {
         Navigator.of(context, rootNavigator: true).maybePop();
       }
     }

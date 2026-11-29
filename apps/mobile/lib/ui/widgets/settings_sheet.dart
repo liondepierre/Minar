@@ -7,8 +7,8 @@ import '../../models/calculation_method.dart';
 import '../../state/prayer_controller.dart';
 import '../theme.dart';
 
-const String kAppVersion = '1.1.9';
-const int kAppBuild = 10;
+const String kAppVersion = '1.2.1';
+const int kAppBuild = 12;
 
 const Map<String, List<String>> _popularLocations = {
   'Japan': [
@@ -91,6 +91,7 @@ const String _kOtherCountry = 'Other country...';
 
 class SettingsSheet extends StatefulWidget {
   final PrayerController controller;
+  static bool isUpdating = false;
 
   const SettingsSheet({super.key, required this.controller});
 
@@ -840,19 +841,50 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
-                      value: const ['standard', 'large', 'xlarge']
-                              .contains(c.zoomLevel)
+                      value: const [
+                        'compact',
+                        'standard',
+                        'default',
+                        'medium',
+                        'large',
+                        'xlarge',
+                        'max',
+                      ].contains(c.zoomLevel)
                           ? c.zoomLevel
-                          : 'standard',
+                          : 'default',
                       isExpanded: true,
                       dropdownColor: MinarTheme.surfaceSolid,
                       icon: Icon(Icons.arrow_drop_down,
                           color: MinarTheme.goldWarm),
                       items: [
                         DropdownMenuItem(
+                          value: 'compact',
+                          child: Text(
+                            c.strings.compact,
+                            style: const TextStyle(
+                                color: MinarTheme.textPrimary, fontSize: 13),
+                          ),
+                        ),
+                        DropdownMenuItem(
                           value: 'standard',
                           child: Text(
-                            '${c.strings.standard} (100%)',
+                            c.strings.standard,
+                            style: const TextStyle(
+                                color: MinarTheme.textPrimary, fontSize: 13),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'default',
+                          child: Text(
+                            c.strings.defaultZoom,
+                            style: const TextStyle(
+                                color: MinarTheme.textPrimary, fontSize: 13),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'medium',
+                          child: Text(
+                            c.strings.medium,
                             style: const TextStyle(
                                 color: MinarTheme.textPrimary, fontSize: 13),
                           ),
@@ -869,6 +901,14 @@ class _SettingsSheetState extends State<SettingsSheet> {
                           value: 'xlarge',
                           child: Text(
                             c.strings.xlarge,
+                            style: const TextStyle(
+                                color: MinarTheme.textPrimary, fontSize: 13),
+                          ),
+                        ),
+                        DropdownMenuItem(
+                          value: 'max',
+                          child: Text(
+                            c.strings.maxZoom,
                             style: const TextStyle(
                                 color: MinarTheme.textPrimary, fontSize: 13),
                           ),
@@ -1738,20 +1778,60 @@ class _SettingsSheetState extends State<SettingsSheet> {
 
         if (!context.mounted) return;
 
+        // Check if latest APK is already downloaded in cache
+        const updater = MethodChannel('com.minar.app/updater');
+        String? cachedApkPath;
+        try {
+          final cacheDir = await updater.invokeMethod<String>('getCacheDir');
+          final candidatePath =
+              '${cacheDir ?? '/data/user/0/com.minar.app/cache'}/minar-update.apk';
+          final candidateFile = File(candidatePath);
+          if (await candidateFile.exists() && await candidateFile.length() > 10000000) {
+            cachedApkPath = candidatePath;
+          }
+        } catch (_) {}
+
+        if (!context.mounted) return;
+
         showDialog(
           context: context,
           builder: (ctx) {
             bool isDownloading = false;
             double downloadProgress = 0.0;
-            bool isDownloaded = false;
-            String? downloadedPath;
+            bool isDownloaded = cachedApkPath != null;
+            String? downloadedPath = cachedApkPath;
             String? downloadError;
 
             return StatefulBuilder(
               builder: (ctx, setDialogState) {
+                Future<void> triggerInstallOnly() async {
+                  if (downloadedPath == null) return;
+                  SettingsSheet.isUpdating = true;
+                  try {
+                    final canInstall =
+                        await updater.invokeMethod<bool>('canRequestPackageInstalls') ?? true;
+                    if (!canInstall) {
+                      setDialogState(() {
+                        downloadError =
+                            'Please allow "Install unknown apps" for Minar, then tap Install Update.';
+                      });
+                      await updater.invokeMethod('openInstallPermissionSettings');
+                      return;
+                    }
+                    await updater.invokeMethod('installApk', {
+                      'filePath': downloadedPath,
+                    });
+                  } catch (e) {
+                    setDialogState(() {
+                      downloadError = 'Install error: $e';
+                    });
+                  }
+                }
+
                 Future<void> startDownloadAndInstall() async {
                   final targetApkUrl = apkUrl;
                   if (targetApkUrl == null) return;
+                  SettingsSheet.isUpdating = true;
                   setDialogState(() {
                     isDownloading = true;
                     downloadProgress = 0.0;
@@ -1759,7 +1839,6 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   });
 
                   try {
-                    const updater = MethodChannel('com.minar.app/updater');
                     final cacheDir =
                         await updater.invokeMethod<String>('getCacheDir');
                     final targetPath =
@@ -1797,24 +1876,14 @@ class _SettingsSheetState extends State<SettingsSheet> {
                       downloadProgress = 1.0;
                     });
 
-                    // Trigger system installer immediately
-                    await updater.invokeMethod('installApk', {
-                      'filePath': targetPath,
-                    });
+                    // Trigger install
+                    await triggerInstallOnly();
                   } catch (e) {
                     setDialogState(() {
                       isDownloading = false;
                       downloadError = 'In-app download error. You can still open GitHub.';
                     });
                   }
-                }
-
-                Future<void> triggerInstallOnly() async {
-                  if (downloadedPath == null) return;
-                  const updater = MethodChannel('com.minar.app/updater');
-                  await updater.invokeMethod('installApk', {
-                    'filePath': downloadedPath,
-                  });
                 }
 
                 return MediaQuery(
@@ -1943,6 +2012,14 @@ class _SettingsSheetState extends State<SettingsSheet> {
                       ],
                     ),
                     actions: [
+                      if (isNewer)
+                        TextButton(
+                          onPressed: () => _openUrl(releaseUrl),
+                          style: TextButton.styleFrom(
+                              foregroundColor: MinarTheme.textSecondary),
+                          child: const Text('GitHub',
+                              style: TextStyle(fontSize: 12)),
+                        ),
                       if (isNewer && apkUrl != null)
                         if (isDownloaded)
                           TextButton(
@@ -1964,10 +2041,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                           ),
                       TextButton(
                         onPressed: () {
+                          SettingsSheet.isUpdating = false;
                           Navigator.pop(ctx);
-                          if (isNewer && !isDownloaded && !isDownloading) {
-                            _openUrl(releaseUrl);
-                          }
                         },
                         style: TextButton.styleFrom(
                           foregroundColor: isNewer
@@ -1987,7 +2062,9 @@ class _SettingsSheetState extends State<SettingsSheet> {
               },
             );
           },
-        );
+        ).then((_) {
+          SettingsSheet.isUpdating = false;
+        });
       } else {
         _showUpdateErrorDialog(context, 'GitHub API returned status ${res.statusCode}');
       }

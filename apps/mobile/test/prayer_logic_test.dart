@@ -301,5 +301,21 @@ void main() {
       expect(en.weekdayShort(7), 'Sun');
       expect(en.daySchedule('TUE 1'), 'TUE 1 SCHEDULE');
     });
+
+    test('AppStrings supports all 7 zoom levels with Default (+8%)', () {
+      final en = AppStrings.get('en');
+      expect(en.compact, contains('Compact'));
+      expect(en.standard, contains('Standard'));
+      expect(en.defaultZoom, contains('Default'));
+      expect(en.medium, contains('Medium'));
+      expect(en.large, contains('Large'));
+      expect(en.xlarge, contains('Extra Large'));
+      expect(en.maxZoom, contains('Maximum'));
+
+      final tr = AppStrings.get('tr');
+      expect(tr.compact, contains('Kompakt'));
+      expect(tr.defaultZoom, contains('Varsayılan'));
+      expect(tr.large, contains('Büyük'));
+    });
   });
 }
