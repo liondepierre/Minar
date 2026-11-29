@@ -27,7 +27,8 @@ class CountdownCard extends StatelessWidget {
         child: Center(
           child: Text(
             strings?.updatingPrayerTimes ?? 'Updating prayer times...',
-            style: const TextStyle(color: MinarTheme.textSecondary, fontSize: 14),
+            style:
+                const TextStyle(color: MinarTheme.textSecondary, fontSize: 14),
           ),
         ),
       );
@@ -66,8 +67,8 @@ class CountdownCard extends StatelessWidget {
                   Text(
                     nextPrayerLabel ??
                         (nextPrayer!.isTomorrowFajr
-                            ? 'TOMORROW FAJR'
-                            : 'NEXT PRAYER'),
+                            ? (strings?.tomorrowFajr ?? 'Tomorrow Fajr')
+                            : (strings?.nextPrayer ?? 'Next Prayer')),
                     style: const TextStyle(
                       color: MinarTheme.sectionHeader,
                       fontSize: 11,

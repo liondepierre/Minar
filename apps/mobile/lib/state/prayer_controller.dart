@@ -132,6 +132,7 @@ class PrayerController extends ChangeNotifier {
   String get locationMode => _storage.locationMode;
   bool get pinnedNotificationEnabled => _storage.pinnedNotificationEnabled;
   String get pinnedNotificationStyle => _storage.pinnedNotificationStyle;
+  bool get pinnedExpandedByDefault => _storage.pinnedExpandedByDefault;
   String get fontFamily => _storage.fontFamily;
 
   /// Returns the live next prayer countdown.
@@ -233,6 +234,7 @@ class PrayerController extends ChangeNotifier {
         nextPrayer,
         useTurkish: useTurkish,
         style: pinnedNotificationStyle,
+        expandedByDefault: pinnedExpandedByDefault,
       );
     }
 
@@ -401,8 +403,9 @@ class PrayerController extends ChangeNotifier {
         city: cleanCity,
         country: cleanCountry,
       );
-      final diyanetDistrict =
-          place == null ? await _diyanetService.searchDistrict(cleanCity) : null;
+      final diyanetDistrict = place == null
+          ? await _diyanetService.searchDistrict(cleanCity)
+          : null;
 
       if (place == null && diyanetDistrict == null) {
         _errorMessage =
@@ -467,6 +470,7 @@ class PrayerController extends ChangeNotifier {
         nextPrayer,
         useTurkish: useTurkish,
         style: pinnedNotificationStyle,
+        expandedByDefault: pinnedExpandedByDefault,
       );
     } else {
       await _notifications.cancelPinnedNotification();
@@ -482,6 +486,21 @@ class PrayerController extends ChangeNotifier {
         nextPrayer,
         useTurkish: useTurkish,
         style: style,
+        expandedByDefault: pinnedExpandedByDefault,
+      );
+    }
+    notifyListeners();
+  }
+
+  Future<void> setPinnedExpandedByDefault(bool expanded) async {
+    _storage.pinnedExpandedByDefault = expanded;
+    if (pinnedNotificationEnabled && _schedule != null) {
+      await _notifications.updatePinnedNotification(
+        effectiveSchedule,
+        nextPrayer,
+        useTurkish: useTurkish,
+        style: pinnedNotificationStyle,
+        expandedByDefault: expanded,
       );
     }
     notifyListeners();
@@ -511,6 +530,7 @@ class PrayerController extends ChangeNotifier {
         nextPrayer,
         useTurkish: useTurkish,
         style: pinnedNotificationStyle,
+        expandedByDefault: pinnedExpandedByDefault,
       );
     }
     if (_schedule != null) {

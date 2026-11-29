@@ -10,7 +10,13 @@ class PinnedNotificationRestoreReceiver : BroadcastReceiver() {
         val compact = MainActivity.lastCompactBytes
         val expanded = MainActivity.lastExpandedBytes
         if (bytes != null || compact != null || expanded != null) {
-            MainActivity.postTableNotification(context, bytes, compact, expanded)
+            MainActivity.postTableNotification(
+                context,
+                bytes,
+                compact,
+                expanded,
+                MainActivity.lastExpandedByDefault,
+            )
         }
     }
 }

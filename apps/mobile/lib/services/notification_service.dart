@@ -6,7 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../models/prayer_schedule.dart';
 import '../models/weekly_schedule.dart';
 import '../ui/theme.dart';
-import 'notification_card_renderer.dart';
+import 'modern_notification_card_renderer.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -96,6 +96,7 @@ class NotificationService {
     NextPrayer? nextPrayer, {
     required bool useTurkish,
     String style = 'table',
+    bool expandedByDefault = false,
   }) async {
     try {
       if (!_isInitialized) await init();
@@ -110,20 +111,20 @@ class NotificationService {
         // The collapsed notification must stay deliberately compact.
         // Keeping the 1x6 strip here prevents Android from expanding the
         // ongoing notification automatically on first post.
-        compactBytes = await NotificationCardRenderer.renderMinimalCard(
+        compactBytes = await ModernNotificationCardRenderer.renderMinimal(
           schedule: schedule,
           nextPrayer: nextPrayer,
           useTurkish: useTurkish,
         );
 
         // Expanded view (shows rich hero card with countdown like e-Diyanet when dropdown chevron is expanded)
-        expandedBytes = await NotificationCardRenderer.renderExpandedHeroCard(
+        expandedBytes = await ModernNotificationCardRenderer.renderExpanded(
           schedule: schedule,
           nextPrayer: nextPrayer,
           useTurkish: useTurkish,
         );
 
-        expandedBytes ??= await NotificationCardRenderer.renderTableCard(
+        expandedBytes ??= await ModernNotificationCardRenderer.renderExpanded(
           schedule: schedule,
           nextPrayer: nextPrayer,
           useTurkish: useTurkish,
@@ -135,6 +136,7 @@ class NotificationService {
               'bytes': expandedBytes ?? compactBytes,
               'compactBytes': compactBytes ?? expandedBytes,
               'expandedBytes': expandedBytes ?? compactBytes,
+              'expandedByDefault': expandedByDefault,
             });
             return;
           } catch (_) {}

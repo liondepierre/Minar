@@ -37,12 +37,14 @@ class MainActivity : FlutterActivity() {
         var lastTableBytes: ByteArray? = null
         var lastCompactBytes: ByteArray? = null
         var lastExpandedBytes: ByteArray? = null
+        var lastExpandedByDefault: Boolean = false
 
         fun postTableNotification(
             context: Context,
             bytes: ByteArray? = null,
             compactBytes: ByteArray? = null,
-            expandedBytes: ByteArray? = null
+            expandedBytes: ByteArray? = null,
+            expandedByDefault: Boolean = false
         ) {
             val effCompact = compactBytes ?: bytes ?: return
             val effExpanded = expandedBytes ?: bytes ?: effCompact
@@ -50,6 +52,7 @@ class MainActivity : FlutterActivity() {
             lastCompactBytes = effCompact
             lastExpandedBytes = effExpanded
             lastTableBytes = effExpanded
+            lastExpandedByDefault = expandedByDefault
 
             val compactBitmap = BitmapFactory.decodeByteArray(effCompact, 0, effCompact.size) ?: return
             val expandedBitmap = BitmapFactory.decodeByteArray(effExpanded, 0, effExpanded.size) ?: return
@@ -102,7 +105,7 @@ class MainActivity : FlutterActivity() {
                 .setSmallIcon(R.drawable.ic_notif_transparent)
                 .setLargeIcon(transparentLargeIcon)
                 .setCustomContentView(compactView)
-                .setCustomBigContentView(expandedView)
+                .let { if (expandedByDefault) it.setCustomBigContentView(expandedView) else it }
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setSilent(true)
@@ -128,6 +131,7 @@ class MainActivity : FlutterActivity() {
             lastTableBytes = null
             lastCompactBytes = null
             lastExpandedBytes = null
+            lastExpandedByDefault = false
             val nm = NotificationManagerCompat.from(context)
             nm.cancel(PINNED_NOTIF_ID)
         }
@@ -159,8 +163,9 @@ class MainActivity : FlutterActivity() {
                         val bytes = call.argument<ByteArray>("bytes")
                         val compactBytes = call.argument<ByteArray>("compactBytes")
                         val expandedBytes = call.argument<ByteArray>("expandedBytes")
+                        val expandedByDefault = call.argument<Boolean>("expandedByDefault") ?: false
                         if (compactBytes != null || expandedBytes != null || bytes != null) {
-                            postTableNotification(this, bytes, compactBytes, expandedBytes)
+                            postTableNotification(this, bytes, compactBytes, expandedBytes, expandedByDefault)
                             result.success(true)
                         } else {
                             result.error("INVALID_ARGS", "Missing image bytes", null)

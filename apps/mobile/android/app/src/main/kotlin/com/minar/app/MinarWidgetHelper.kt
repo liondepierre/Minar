@@ -161,7 +161,7 @@ object MinarWidgetHelper {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val rawJson = prefs.getString(KEY_WIDGET_DATA, null)
 
-        val views = RemoteViews(context.packageName, R.layout.widget_next_prayer)
+        val views = RemoteViews(context.packageName, R.layout.widget_next_prayer_v2)
         views.setOnClickPendingIntent(R.id.widget_next_prayer_root, getLaunchPendingIntent(context))
 
         if (rawJson != null) {
@@ -259,7 +259,7 @@ object MinarWidgetHelper {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val rawJson = prefs.getString(KEY_WIDGET_DATA, null)
 
-        val views = RemoteViews(context.packageName, R.layout.widget_timetable)
+        val views = RemoteViews(context.packageName, R.layout.widget_timetable_v2)
         views.setOnClickPendingIntent(R.id.widget_timetable_root, getLaunchPendingIntent(context))
 
         if (rawJson != null) {
@@ -397,7 +397,7 @@ object MinarWidgetHelper {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val rawJson = prefs.getString(KEY_WIDGET_DATA, null)
 
-        val views = RemoteViews(context.packageName, R.layout.widget_vertical)
+        val views = RemoteViews(context.packageName, R.layout.widget_vertical_v2)
         views.setOnClickPendingIntent(R.id.widget_vertical_root, getLaunchPendingIntent(context))
 
         if (rawJson != null) {
@@ -529,7 +529,7 @@ object MinarWidgetHelper {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val rawJson = prefs.getString(KEY_WIDGET_DATA, null)
 
-        val views = RemoteViews(context.packageName, R.layout.widget_bar)
+        val views = RemoteViews(context.packageName, R.layout.widget_bar_v2)
         views.setOnClickPendingIntent(R.id.widget_bar_root, getLaunchPendingIntent(context))
 
         if (rawJson != null) {

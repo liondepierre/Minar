@@ -209,6 +209,22 @@ class AppStrings {
         _ => 'Persistent prayer times in shade • 0% background battery',
       };
 
+  String get expandNotificationByDefault => switch (code) {
+        'tr' => 'Bildirim Panelini Varsayılan Olarak Genişlet',
+        'da' => 'Udvid notifikationspanelet som standard',
+        'de' => 'Benachrichtigungsfeld standardmäßig erweitern',
+        'ar' => 'توسيع لوحة الإشعارات افتراضياً',
+        _ => 'Expand Notification by Default',
+      };
+
+  String get expandNotificationCaption => switch (code) {
+        'tr' => 'Bildirim ilk gösterildiğinde genişletilmiş görünümü açar',
+        'da' => 'Åbner den udvidede visning, når panelet vises',
+        'de' => 'Öffnet die erweiterte Ansicht beim ersten Anzeigen',
+        'ar' => 'يفتح العرض الموسع عند عرض الإشعار لأول مرة',
+        _ => 'Open the expanded view when the notification first appears',
+      };
+
   String get appearanceTheme => switch (code) {
         'tr' => 'GÖRÜNÜM VE TEMA',
         'da' => 'UDSEENDE & TEMA',
@@ -423,6 +439,71 @@ class AppStrings {
         'de' => 'Update verfügbar',
         'ar' => 'تحديث متاح',
         _ => 'Update Available',
+      };
+
+  String updateAvailableMessage(String latest, String installed) =>
+      switch (code) {
+        'tr' => 'Minar v$latest mevcut (şu an v$installed).',
+        'da' => 'Minar v$latest er tilgængelig (du har v$installed).',
+        'de' => 'Minar v$latest ist verfügbar (installiert: v$installed).',
+        'ar' => 'Minar v$latest متاح (لديك v$installed).',
+        _ => 'Minar v$latest is available (you have v$installed).',
+      };
+
+  String upToDateMessage(String installed) => switch (code) {
+        'tr' => 'Minar v$installed şu anda en güncel sürüm.',
+        'da' => 'Minar v$installed er den seneste udgave.',
+        'de' => 'Minar v$installed ist die aktuelle Version.',
+        'ar' => 'Minar v$installed هو الإصدار الأحدث حاليًا.',
+        _ => 'Minar v$installed is currently the latest release.',
+      };
+
+  String get downloadComplete => switch (code) {
+        'tr' => 'İndirme tamamlandı! Güncellemeye hazır.',
+        'da' => 'Download fuldført! Klar til opdatering.',
+        'de' => 'Download abgeschlossen! Bereit zum Aktualisieren.',
+        'ar' => 'اكتمل التنزيل! جاهز للتحديث.',
+        _ => 'Download complete! Ready to update.',
+      };
+
+  String get installPermissionNeeded => switch (code) {
+        'tr' =>
+          'Minar için bilinmeyen uygulama yükleme iznini açın, ardından Güncelle’yi seçin.',
+        'da' =>
+          'Tillad installation af ukendte apps for Minar, og tryk derefter på Opdater nu.',
+        'de' =>
+          'Erlauben Sie Minar die Installation unbekannter Apps und tippen Sie dann auf Jetzt aktualisieren.',
+        'ar' =>
+          'اسمح بتثبيت التطبيقات غير المعروفة لـ Minar، ثم اضغط تثبيت التحديث.',
+        _ =>
+          'Allow installation from unknown apps for Minar, then tap Install Update.',
+      };
+
+  String installError(String error) => switch (code) {
+        'tr' => 'Yükleme hatası: $error',
+        'da' => 'Installationsfejl: $error',
+        'de' => 'Installationsfehler: $error',
+        'ar' => 'خطأ في التثبيت: $error',
+        _ => 'Install error: $error',
+      };
+
+  String get downloadError => switch (code) {
+        'tr' =>
+          'Uygulama içi indirme hatası. GitHub üzerinden devam edebilirsiniz.',
+        'da' => 'Downloadfejl i appen. Du kan fortsat åbne GitHub.',
+        'de' => 'Fehler beim Download in der App. GitHub bleibt verfügbar.',
+        'ar' =>
+          'حدث خطأ أثناء التنزيل داخل التطبيق. يمكنك فتح GitHub بدلاً من ذلك.',
+        _ => 'In-app download error. You can still open GitHub.',
+      };
+
+  String get couldNotReachGithub => switch (code) {
+        'tr' => 'GitHub’a ulaşılamadı. İnternet bağlantınızı kontrol edin.',
+        'da' => 'Kunne ikke nå GitHub. Kontrollér din internetforbindelse.',
+        'de' =>
+          'GitHub konnte nicht erreicht werden. Prüfen Sie Ihre Internetverbindung.',
+        'ar' => 'تعذر الوصول إلى GitHub. تحقق من اتصال الإنترنت.',
+        _ => 'Could not reach GitHub. Check your internet connection.',
       };
 
   String get downloadApk => switch (code) {

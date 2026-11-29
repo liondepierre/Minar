@@ -18,6 +18,8 @@ class StorageService {
   static const String _kAutoLocation = 'minar_auto_location';
   static const String _kPinnedNotification = 'minar_pinned_notification';
   static const String _kPinnedStyle = 'minar_pinned_style';
+  static const String _kPinnedExpandedByDefault =
+      'minar_pinned_expanded_by_default';
   static const String _kLocationMode = 'minar_location_mode';
   static const String _kFontFamily = 'minar_font_family';
   static const String _kWidgetTheme = 'minar_widget_theme';
@@ -98,6 +100,11 @@ class StorageService {
       _prefs.getString(_kPinnedStyle) ?? 'table';
   set pinnedNotificationStyle(String value) =>
       _prefs.setString(_kPinnedStyle, value);
+
+  bool get pinnedExpandedByDefault =>
+      _prefs.getBool(_kPinnedExpandedByDefault) ?? false;
+  set pinnedExpandedByDefault(bool value) =>
+      _prefs.setBool(_kPinnedExpandedByDefault, value);
 
   /// Auto location mode: 'ip' (zero permission) or 'device' (coarse battery-saver)
   String get locationMode => _prefs.getString(_kLocationMode) ?? 'ip';

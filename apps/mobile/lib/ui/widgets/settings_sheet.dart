@@ -613,7 +613,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                           _applyLocation(val, _selectedCountry),
                                       decoration: InputDecoration(
                                         hintText:
-                                            'Enter city in $_selectedCountry...',
+                                            '${c.strings.selectCity}: $_selectedCountry...',
                                         hintStyle: const TextStyle(
                                           color: MinarTheme.textSecondary,
                                           fontSize: 13,
@@ -680,7 +680,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                         _customCountryCtrl.text,
                                       ),
                                       decoration: InputDecoration(
-                                        hintText: 'City name',
+                                        hintText: c.strings.customCityName,
                                         hintStyle: const TextStyle(
                                           color: MinarTheme.textSecondary,
                                           fontSize: 13,
@@ -713,7 +713,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                         _customCountryCtrl.text,
                                       ),
                                       decoration: InputDecoration(
-                                        hintText: 'Country name',
+                                        hintText: c.strings.customCountryName,
                                         hintStyle: const TextStyle(
                                           color: MinarTheme.textSecondary,
                                           fontSize: 13,
@@ -771,8 +771,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                           const SizedBox(height: 18),
 
                           // Calculation Method
-                          const Text(
-                            'CALCULATION METHOD',
+                          Text(
+                            c.strings.calculationMethod,
                             style: TextStyle(
                               color: MinarTheme.sectionHeader,
                               fontSize: 11,
@@ -1055,6 +1055,22 @@ class _SettingsSheetState extends State<SettingsSheet> {
                           ),
                           if (c.pinnedNotificationEnabled) ...[
                             const SizedBox(height: 4),
+                            SwitchListTile.adaptive(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(c.strings.expandNotificationByDefault,
+                                  style: const TextStyle(
+                                      color: MinarTheme.textPrimary,
+                                      fontSize: 13)),
+                              subtitle: Text(
+                                  c.strings.expandNotificationCaption,
+                                  style: const TextStyle(
+                                      color: MinarTheme.textSecondary,
+                                      fontSize: 10.5)),
+                              value: c.pinnedExpandedByDefault,
+                              activeColor: MinarTheme.goldWarm,
+                              onChanged: (expanded) =>
+                                  c.setPinnedExpandedByDefault(expanded),
+                            ),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 14, vertical: 2),
@@ -1906,7 +1922,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   if (!canInstall) {
                     setDialogState(() {
                       downloadError =
-                          'Please allow "Install unknown apps" for Minar, then tap Install Update.';
+                          widget.controller.strings.installPermissionNeeded;
                     });
                     await updater.invokeMethod('openInstallPermissionSettings');
                     return;
@@ -1916,7 +1932,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   });
                 } catch (e) {
                   setDialogState(() {
-                    downloadError = 'Install error: $e';
+                    downloadError =
+                        widget.controller.strings.installError(e.toString());
                   });
                 }
               }
@@ -1974,8 +1991,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                 } catch (e) {
                   setDialogState(() {
                     isDownloading = false;
-                    downloadError =
-                        'In-app download error. You can still open GitHub.';
+                    downloadError = widget.controller.strings.downloadError;
                   });
                 }
               }
@@ -2027,8 +2043,13 @@ class _SettingsSheetState extends State<SettingsSheet> {
                     children: [
                       Text(
                         isNewer
-                            ? 'Minar v$latestTag is available (you have v${updateResult.installedVersion}).'
-                            : 'Minar v${updateResult.installedVersion} is currently the latest release.',
+                            ? widget.controller.strings.updateAvailableMessage(
+                                latestTag,
+                                updateResult.installedVersion,
+                              )
+                            : widget.controller.strings.upToDateMessage(
+                                updateResult.installedVersion,
+                              ),
                         style: TextStyle(
                           color: isNewer
                               ? MinarTheme.textPrimary
@@ -2067,7 +2088,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Download complete! Ready to update.',
+                                widget.controller.strings.downloadComplete,
                                 style: TextStyle(
                                   color: MinarTheme.goldWarm,
                                   fontSize: 13,
@@ -2166,7 +2187,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
       Navigator.of(context, rootNavigator: true).pop();
       final message = error is UpdateCheckException
           ? error.message
-          : 'Could not reach GitHub. Check your internet connection.';
+          : widget.controller.strings.couldNotReachGithub;
       _showUpdateErrorDialog(context, message);
     }
   }
