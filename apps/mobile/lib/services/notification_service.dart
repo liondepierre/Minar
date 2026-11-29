@@ -52,6 +52,18 @@ class NotificationService {
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       await androidPlugin?.deleteNotificationChannel('minar_pinned_channel');
+
+      // Register high-priority prayer notification channel for reliable alerts
+      const prayerChannel = AndroidNotificationChannel(
+        'minar_prayer_channel',
+        'Minar Prayer Notifications',
+        description: 'Notifications for daily salah prayer times',
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+      );
+      await androidPlugin?.createNotificationChannel(prayerChannel);
+
       _isInitialized = true;
     } catch (e) {
       // Graceful fallback: notifications disabled on unsupported/misconfigured test hosts
@@ -65,10 +77,10 @@ class NotificationService {
             IOSFlutterLocalNotificationsPlugin>()
         ?.requestPermissions(alert: true, badge: true, sound: true);
 
-    await _plugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
+    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await androidPlugin?.requestNotificationsPermission();
+    await androidPlugin?.requestExactAlarmsPermission();
   }
 
   Future<void> cancelAll() async {
@@ -95,14 +107,14 @@ class NotificationService {
         Uint8List? compactBytes;
         Uint8List? expandedBytes;
 
-        if (style == 'minimal') {
-          compactBytes = await NotificationCardRenderer.renderMinimalCard(
+        if (style == 'grid') {
+          compactBytes = await NotificationCardRenderer.renderCompactCard(
             schedule: schedule,
             nextPrayer: nextPrayer,
             useTurkish: useTurkish,
           );
         } else {
-          compactBytes = await NotificationCardRenderer.renderCompactCard(
+          compactBytes = await NotificationCardRenderer.renderMinimalCard(
             schedule: schedule,
             nextPrayer: nextPrayer,
             useTurkish: useTurkish,
@@ -259,12 +271,20 @@ class NotificationService {
 
       final now = DateTime.now();
 
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final bool canExact =
+          await androidPlugin?.canScheduleExactNotifications() ?? false;
+      final scheduleMode = canExact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle;
+
       const androidDetails = AndroidNotificationDetails(
         'minar_prayer_channel',
         'Minar Prayer Notifications',
         channelDescription: 'Notifications for daily salah prayer times',
-        importance: Importance.high,
-        priority: Priority.high,
+        importance: Importance.max,
+        priority: Priority.max,
         playSound: true,
         enableVibration: true,
       );
@@ -288,7 +308,9 @@ class NotificationService {
           if (item.dateTime.isAfter(now)) {
             final prayerName = item.type.displayName(useTurkish: useTurkish);
             final title = '$prayerName (${item.time})';
-            final body = 'Time for $prayerName prayer.';
+            final body = useTurkish
+                ? '$prayerName vakti girdi.'
+                : 'Time for $prayerName prayer.';
 
             final scheduledTz = tz.TZDateTime(
               tz.local,
@@ -307,7 +329,7 @@ class NotificationService {
               body,
               scheduledTz,
               notificationDetails,
-              androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+              androidScheduleMode: scheduleMode,
               uiLocalNotificationDateInterpretation:
                   UILocalNotificationDateInterpretation.absoluteTime,
             );
@@ -332,33 +354,43 @@ class NotificationService {
 
       final now = DateTime.now();
 
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final bool canExact =
+          await androidPlugin?.canScheduleExactNotifications() ?? false;
+      final scheduleMode = canExact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle;
+
+      const androidDetails = AndroidNotificationDetails(
+        'minar_prayer_channel',
+        'Minar Prayer Notifications',
+        channelDescription: 'Notifications for daily salah prayer times',
+        importance: Importance.max,
+        priority: Priority.max,
+        playSound: true,
+        enableVibration: true,
+      );
+
+      const darwinDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentSound: true,
+      );
+
+      const notificationDetails = NotificationDetails(
+        android: androidDetails,
+        iOS: darwinDetails,
+        macOS: darwinDetails,
+      );
+
       for (int i = 0; i < schedule.items.length; i++) {
         final item = schedule.items[i];
         if (item.dateTime.isAfter(now)) {
           final prayerName = item.type.displayName(useTurkish: useTurkish);
           final title = '$prayerName (${item.time})';
-          final body = 'Time for $prayerName prayer.';
-
-          const androidDetails = AndroidNotificationDetails(
-            'minar_prayer_channel',
-            'Minar Prayer Notifications',
-            channelDescription: 'Notifications for daily salah prayer times',
-            importance: Importance.high,
-            priority: Priority.high,
-            playSound: true,
-            enableVibration: true,
-          );
-
-          const darwinDetails = DarwinNotificationDetails(
-            presentAlert: true,
-            presentSound: true,
-          );
-
-          const notificationDetails = NotificationDetails(
-            android: androidDetails,
-            iOS: darwinDetails,
-            macOS: darwinDetails,
-          );
+          final body = useTurkish
+              ? '$prayerName vakti girdi.'
+              : 'Time for $prayerName prayer.';
 
           final scheduledTz = tz.TZDateTime(
             tz.local,
@@ -375,7 +407,7 @@ class NotificationService {
             body,
             scheduledTz,
             notificationDetails,
-            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            androidScheduleMode: scheduleMode,
             uiLocalNotificationDateInterpretation:
                 UILocalNotificationDateInterpretation.absoluteTime,
           );

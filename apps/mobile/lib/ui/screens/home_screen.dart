@@ -14,15 +14,15 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final PageController _pageController;
   final ScrollController _pillsScrollController = ScrollController();
-
-  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  bool _isSettingsOpen = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pageController = PageController(
       initialPage: widget.controller.selectedDayIndex,
     );
@@ -30,9 +30,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     _pillsScrollController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.inactive) {
+      if (_isSettingsOpen && mounted) {
+        Navigator.of(context, rootNavigator: true).maybePop();
+      }
+    }
   }
 
   void _scrollPillsTo(int index) {
@@ -55,10 +67,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (index == 0) return c.strings.today;
     if (index == 1) return c.strings.tomorrow;
     if (dt != null) {
-      final wd = _weekdays[dt.weekday - 1];
+      final wd = c.strings.weekdayShort(dt.weekday);
       return '$wd ${dt.day}';
     }
-    return 'Day ${index + 1}';
+    return '${c.strings.day} ${index + 1}';
   }
 
   @override
@@ -158,10 +170,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                         size: 20,
                                       ),
                                       onPressed: () {
+                                        _isSettingsOpen = true;
                                         showModalBottomSheet(
                                           context: context,
                                           isScrollControlled: true,
-                                          enableDrag: false,
+                                          enableDrag: true,
                                           backgroundColor: Colors.transparent,
                                           shape: const RoundedRectangleBorder(
                                             borderRadius: BorderRadius.vertical(
@@ -170,7 +183,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                           ),
                                           builder: (_) =>
                                               SettingsSheet(controller: c),
-                                        );
+                                        ).then((_) {
+                                          if (mounted) _isSettingsOpen = false;
+                                        });
                                       },
                                     ),
                                   ],
@@ -301,7 +316,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ? c.strings.todaySchedule
                                       : (c.selectedDayIndex == 1
                                           ? c.strings.tomorrowSchedule
-                                          : "${_formatDayLabel(c.selectedDayIndex, weekly?.days[c.selectedDayIndex].items.firstOrNull?.dateTime, c).toUpperCase()} SCHEDULE"),
+                                          : c.strings.daySchedule(_formatDayLabel(c.selectedDayIndex, weekly?.days[c.selectedDayIndex].items.firstOrNull?.dateTime, c).toUpperCase())),
                                   style: const TextStyle(
                                     color: MinarTheme.sectionHeader,
                                     fontSize: 11,

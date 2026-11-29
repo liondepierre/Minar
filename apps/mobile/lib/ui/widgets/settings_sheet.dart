@@ -100,7 +100,6 @@ class SettingsSheet extends StatefulWidget {
 
 class _SettingsSheetState extends State<SettingsSheet> {
   bool _isDismissing = false;
-  bool _dragStartedAtTop = false;
 
   void _dismissSheet() {
     if (_isDismissing || !mounted) return;
@@ -324,90 +323,54 @@ class _SettingsSheetState extends State<SettingsSheet> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Pinned Drag Handle & Header (Pinned at top, outside scroll view)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onVerticalDragUpdate: (details) {
-                    if (details.primaryDelta != null && details.primaryDelta! > 2) {
-                      _dismissSheet();
-                    }
-                  },
-                  onVerticalDragEnd: (details) {
-                    if (details.primaryVelocity != null && details.primaryVelocity! > 50) {
-                      _dismissSheet();
-                    }
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 52,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: MinarTheme.textSecondary.withOpacity(0.4),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 52,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: MinarTheme.textSecondary.withOpacity(0.4),
+                            borderRadius: BorderRadius.circular(3),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              c.strings.settings,
-                              style: const TextStyle(
-                                color: MinarTheme.textPrimary,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            c.strings.settings,
+                            style: const TextStyle(
+                              color: MinarTheme.textPrimary,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
                             ),
-                            IconButton(
-                              onPressed: _dismissSheet,
-                              icon: const Icon(Icons.close_rounded,
-                                  color: MinarTheme.textSecondary, size: 20),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                          IconButton(
+                            onPressed: _dismissSheet,
+                            icon: const Icon(Icons.close_rounded,
+                                color: MinarTheme.textSecondary, size: 20),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
                 Flexible(
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (notification) {
-                      if (notification is ScrollStartNotification) {
-                        _dragStartedAtTop = notification.metrics.pixels <= 0 &&
-                            notification.dragDetails != null;
-                      } else if (notification is OverscrollNotification) {
-                        if (_dragStartedAtTop && notification.overscroll < 0) {
-                          _dismissSheet();
-                          return true;
-                        }
-                      } else if (notification is ScrollUpdateNotification) {
-                        if (_dragStartedAtTop &&
-                            notification.metrics.pixels <= 0 &&
-                            notification.scrollDelta != null &&
-                            notification.scrollDelta! < -8) {
-                          _dismissSheet();
-                          return true;
-                        }
-                      } else if (notification is ScrollEndNotification) {
-                        _dragStartedAtTop = false;
-                      }
-                      return false;
-                    },
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.only(
-                        left: 20,
-                        right: 20,
-                        top: 4,
-                        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-                      ),
-                      child: Column(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.only(
+                      left: 20,
+                      right: 20,
+                      top: 4,
+                      bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                    ),
+                    child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                 // Location Section
@@ -1458,7 +1421,6 @@ class _SettingsSheetState extends State<SettingsSheet> {
             ),
           ),
         ),
-      ),
     ],
   ),
 ),

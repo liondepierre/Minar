@@ -188,9 +188,9 @@ object MinarWidgetHelper {
                 views.setTextViewTextSize(R.id.widget_next_hijri, TypedValue.COMPLEX_UNIT_SP, 9.5f)
 
                 val (nameSize, timeSize, remSize) = when (textSizeMode) {
-                    "xlarge" -> Triple(14f, 27f, 10f)
-                    "large" -> Triple(13.5f, 25f, 9.5f)
-                    else -> Triple(13f, 23f, 9f)
+                    "xlarge" -> Triple(15.5f, 29f, 11f)
+                    "large" -> Triple(14f, 26f, 10f)
+                    else -> Triple(12.5f, 23f, 9f)
                 }
 
                 views.setTextViewText(R.id.widget_next_name, nextName.uppercase())
@@ -270,9 +270,9 @@ object MinarWidgetHelper {
                 )
 
                 val (nameSize, timeSize) = when (textSizeMode) {
-                    "xlarge" -> Pair(9.5f, 13.5f)
-                    "large" -> Pair(9f, 13f)
-                    else -> Pair(8.5f, 12.5f)
+                    "xlarge" -> Pair(11f, 15.5f)
+                    "large" -> Pair(10f, 14.5f)
+                    else -> Pair(9f, 13f)
                 }
 
                 for (i in 0 until minOf(prayers.length(), 6)) {
@@ -305,11 +305,17 @@ object MinarWidgetHelper {
 
                 if (nextName.isNotEmpty()) {
                     val remText = if (useTurkish) {
-                        "$nextName vaktine kalan: $nextRemaining"
+                        "$nextName vaktine kalan süre: $nextRemaining"
                     } else {
-                        "Next: $nextName in $nextRemaining"
+                        "$nextName: $nextRemaining remaining"
+                    }
+                    val bottomTextSize = when (textSizeMode) {
+                        "xlarge" -> 11.5f
+                        "large" -> 11f
+                        else -> 10f
                     }
                     views.setTextViewText(R.id.widget_tt_bottom_text, remText)
+                    views.setTextViewTextSize(R.id.widget_tt_bottom_text, TypedValue.COMPLEX_UNIT_SP, bottomTextSize)
                     views.setTextColor(R.id.widget_tt_bottom_text, style.accent.accentColor)
                     views.setViewVisibility(R.id.widget_tt_bottom_pill, View.VISIBLE)
                 } else {
@@ -378,8 +384,8 @@ object MinarWidgetHelper {
                 )
 
                 val (vNameSize, vSubSize, vTimeSize) = when (textSizeMode) {
-                    "xlarge" -> Triple(12f, 9.5f, 13.5f)
-                    "large" -> Triple(11.5f, 9f, 13f)
+                    "xlarge" -> Triple(13.5f, 10.5f, 15f)
+                    "large" -> Triple(12.5f, 9.5f, 14f)
                     else -> Triple(11f, 8.5f, 12.5f)
                 }
 
@@ -453,9 +459,9 @@ object MinarWidgetHelper {
                 )
 
                 val (barNameSize, barTimeSize) = when (textSizeMode) {
-                    "xlarge" -> Pair(8.5f, 11f)
-                    "large" -> Pair(8f, 10.5f)
-                    else -> Pair(7.5f, 10f)
+                    "xlarge" -> Pair(10.5f, 13.5f)
+                    "large" -> Pair(9.5f, 12.5f)
+                    else -> Pair(8.5f, 11f)
                 }
 
                 for (i in 0 until minOf(prayers.length(), 6)) {

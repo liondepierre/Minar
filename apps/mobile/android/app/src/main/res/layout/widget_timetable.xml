@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_midnight"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="6dp">
 
     <!-- Top Row: Live Clock (Left) + Location & Date (Right) -->
     <LinearLayout
@@ -14,7 +14,7 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingBottom="4dp">
+        android:paddingBottom="2dp">
 
         <TextClock
             android:id="@+id/widget_tt_clock"
@@ -22,9 +22,8 @@
             android:layout_height="wrap_content"
             android:format12Hour="hh:mm"
             android:format24Hour="HH:mm"
-
             android:textColor="#FFFFFF"
-            android:textSize="26sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <FrameLayout
@@ -44,7 +43,6 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-
                 android:text="Minar"
                 android:textColor="#E8C582"
                 android:textSize="11.5sp"
@@ -56,10 +54,9 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-
                 android:text="27 Nov • 18 Cemaziyelahir"
                 android:textColor="#7E8EA6"
-                android:textSize="9sp" />
+                android:textSize="9.5sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -71,12 +68,12 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <!-- 0: Fajr -->
+        <!-- 0: Fajr / İmsak -->
         <LinearLayout
             android:id="@+id/widget_cell_0"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="2dp"
+            android:layout_marginEnd="1.5dp"
             android:layout_weight="1"
             android:background="@drawable/widget_cell_active_gold"
             android:gravity="center"
@@ -91,10 +88,9 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="1"
-
                 android:text="İMSAK"
                 android:textColor="#E8C582"
-                android:textSize="8.5sp"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -103,23 +99,21 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:gravity="center"
-
                 android:maxLines="1"
-
                 android:text="06:06"
                 android:textColor="#F4DC9F"
-                android:textSize="12.5sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 1: Sunrise -->
+        <!-- 1: Sunrise / Güneş -->
         <LinearLayout
             android:id="@+id/widget_cell_1"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="2dp"
+            android:layout_marginEnd="1.5dp"
             android:layout_weight="1"
-            android:background="@drawable/widget_cell_normal_amoled"
+            android:background="@drawable/widget_cell_normal"
             android:gravity="center"
             android:orientation="vertical"
             android:paddingHorizontal="1dp"
@@ -132,10 +126,9 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="1"
-
                 android:text="GÜNEŞ"
                 android:textColor="#7E8EA6"
-                android:textSize="8.5sp" />
+                android:textSize="9.5sp" />
 
             <TextView
                 android:id="@+id/widget_time_1"
@@ -143,23 +136,21 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:gravity="center"
-
                 android:maxLines="1"
-
                 android:text="08:16"
                 android:textColor="#FFFFFF"
-                android:textSize="12.5sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 2: Dhuhr -->
+        <!-- 2: Dhuhr / Öğle -->
         <LinearLayout
             android:id="@+id/widget_cell_2"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="2dp"
+            android:layout_marginEnd="1.5dp"
             android:layout_weight="1"
-            android:background="@drawable/widget_cell_normal_amoled"
+            android:background="@drawable/widget_cell_normal"
             android:gravity="center"
             android:orientation="vertical"
             android:paddingHorizontal="1dp"
@@ -172,10 +163,9 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="1"
-
                 android:text="ÖĞLE"
                 android:textColor="#7E8EA6"
-                android:textSize="8.5sp" />
+                android:textSize="9.5sp" />
 
             <TextView
                 android:id="@+id/widget_time_2"
@@ -183,23 +173,21 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:gravity="center"
-
                 android:maxLines="1"
-
                 android:text="12:16"
                 android:textColor="#FFFFFF"
-                android:textSize="12.5sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 3: Asr -->
+        <!-- 3: Asr / İkindi -->
         <LinearLayout
             android:id="@+id/widget_cell_3"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="2dp"
+            android:layout_marginEnd="1.5dp"
             android:layout_weight="1"
-            android:background="@drawable/widget_cell_normal_amoled"
+            android:background="@drawable/widget_cell_normal"
             android:gravity="center"
             android:orientation="vertical"
             android:paddingHorizontal="1dp"
@@ -212,10 +200,9 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="1"
-
                 android:text="İKİNDİ"
                 android:textColor="#7E8EA6"
-                android:textSize="8.5sp" />
+                android:textSize="9.5sp" />
 
             <TextView
                 android:id="@+id/widget_time_3"
@@ -223,23 +210,21 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:gravity="center"
-
                 android:maxLines="1"
-
                 android:text="13:45"
                 android:textColor="#FFFFFF"
-                android:textSize="12.5sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 4: Maghrib -->
+        <!-- 4: Maghrib / Akşam -->
         <LinearLayout
             android:id="@+id/widget_cell_4"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="2dp"
+            android:layout_marginEnd="1.5dp"
             android:layout_weight="1"
-            android:background="@drawable/widget_cell_normal_amoled"
+            android:background="@drawable/widget_cell_normal"
             android:gravity="center"
             android:orientation="vertical"
             android:paddingHorizontal="1dp"
@@ -252,10 +237,9 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="1"
-
                 android:text="AKŞAM"
                 android:textColor="#7E8EA6"
-                android:textSize="8.5sp" />
+                android:textSize="9.5sp" />
 
             <TextView
                 android:id="@+id/widget_time_4"
@@ -263,22 +247,20 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:gravity="center"
-
                 android:maxLines="1"
-
                 android:text="16:05"
                 android:textColor="#FFFFFF"
-                android:textSize="12.5sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 5: Isha -->
+        <!-- 5: Isha / Yatsı -->
         <LinearLayout
             android:id="@+id/widget_cell_5"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="@drawable/widget_cell_normal_amoled"
+            android:background="@drawable/widget_cell_normal"
             android:gravity="center"
             android:orientation="vertical"
             android:paddingHorizontal="1dp"
@@ -291,10 +273,9 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="1"
-
                 android:text="YATSI"
                 android:textColor="#7E8EA6"
-                android:textSize="8.5sp" />
+                android:textSize="9.5sp" />
 
             <TextView
                 android:id="@+id/widget_time_5"
@@ -302,12 +283,10 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:gravity="center"
-
                 android:maxLines="1"
-
                 android:text="18:01"
                 android:textColor="#FFFFFF"
-                android:textSize="12.5sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
@@ -317,11 +296,11 @@
         android:id="@+id/widget_tt_bottom_pill"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
+        android:layout_marginTop="3dp"
         android:background="@drawable/widget_pill_container"
         android:gravity="center"
         android:paddingHorizontal="8dp"
-        android:paddingVertical="4dp">
+        android:paddingVertical="3dp">
 
         <TextView
             android:id="@+id/widget_tt_bottom_text"
@@ -329,10 +308,9 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-
-            android:text="İmsak vaktine kalan: 8:01"
+            android:text="İmsak vaktine kalan süre: 8:01"
             android:textColor="#E8C582"
-            android:textSize="10sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

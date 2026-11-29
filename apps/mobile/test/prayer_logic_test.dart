@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minar_mobile/l10n/app_strings.dart';
 import 'package:minar_mobile/models/calculation_method.dart';
 import 'package:minar_mobile/models/prayer_schedule.dart';
 import 'package:minar_mobile/models/prayer_type.dart';
@@ -279,6 +280,26 @@ void main() {
       final midday = weekly.effectiveSchedule(DateTime(2026, 11, 25, 12, 0));
       expect(midday.gregorianDate, '25.11.2026');
       expect(midday.items.first.time, '06:03');
+    });
+
+    test('AppStrings provides correct weekday abbreviations across all languages', () {
+      final tr = AppStrings.get('tr');
+      expect(tr.weekdayShort(1), 'Pzt');
+      expect(tr.weekdayShort(2), 'Sal');
+      expect(tr.weekdayShort(5), 'Cum');
+      expect(tr.weekdayShort(7), 'Paz');
+      expect(tr.daySchedule('SAL 1'), 'SAL 1 VAKİTLERİ');
+      expect(tr.day, 'Gün');
+
+      final da = AppStrings.get('da');
+      expect(da.weekdayShort(1), 'Man');
+      expect(da.weekdayShort(7), 'Søn');
+      expect(da.daySchedule('TIR 1'), 'TIR 1 TIDER');
+
+      final en = AppStrings.get('en');
+      expect(en.weekdayShort(1), 'Mon');
+      expect(en.weekdayShort(7), 'Sun');
+      expect(en.daySchedule('TUE 1'), 'TUE 1 SCHEDULE');
     });
   });
 }

@@ -75,7 +75,9 @@ class StorageService {
   String get zoomLevel {
     final saved = _prefs.getString(_kZoomLevel);
     if (saved != null) return saved;
-    return (_prefs.getBool(_kZoomEnhanced) ?? false) ? 'large' : 'standard';
+    final legacy = _prefs.getBool(_kZoomEnhanced);
+    if (legacy != null) return legacy ? 'large' : 'standard';
+    return 'large'; // Default to Large (+15%)
   }
 
   set zoomLevel(String value) {

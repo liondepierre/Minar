@@ -521,4 +521,80 @@ class AppStrings {
         'ar' => 'تم إرسال إشعار الاختبار',
         _ => 'Test notification sent',
       };
+
+  String get day => switch (code) {
+        'tr' => 'Gün',
+        'da' => 'Dag',
+        'de' => 'Tag',
+        'ar' => 'يوم',
+        _ => 'Day',
+      };
+
+  String daySchedule(String label) => switch (code) {
+        'tr' => '$label VAKİTLERİ',
+        'da' => '$label TIDER',
+        'de' => '$label PLAN',
+        'ar' => 'جدول $label',
+        _ => '$label SCHEDULE',
+      };
+
+  String weekdayShort(int weekday) {
+    switch (code) {
+      case 'tr':
+        return switch (weekday) {
+          1 => 'Pzt',
+          2 => 'Sal',
+          3 => 'Çar',
+          4 => 'Per',
+          5 => 'Cum',
+          6 => 'Cmt',
+          7 => 'Paz',
+          _ => '',
+        };
+      case 'da':
+        return switch (weekday) {
+          1 => 'Man',
+          2 => 'Tir',
+          3 => 'Ons',
+          4 => 'Tor',
+          5 => 'Fre',
+          6 => 'Lør',
+          7 => 'Søn',
+          _ => '',
+        };
+      case 'de':
+        return switch (weekday) {
+          1 => 'Mo',
+          2 => 'Di',
+          3 => 'Mi',
+          4 => 'Do',
+          5 => 'Fr',
+          6 => 'Sa',
+          7 => 'So',
+          _ => '',
+        };
+      case 'ar':
+        return switch (weekday) {
+          1 => 'إثنين',
+          2 => 'ثلاثاء',
+          3 => 'أربعاء',
+          4 => 'خميس',
+          5 => 'جمعة',
+          6 => 'سبت',
+          7 => 'أحد',
+          _ => '',
+        };
+      default:
+        return switch (weekday) {
+          1 => 'Mon',
+          2 => 'Tue',
+          3 => 'Wed',
+          4 => 'Thu',
+          5 => 'Fri',
+          6 => 'Sat',
+          7 => 'Sun',
+          _ => '',
+        };
+    }
+  }
 }
