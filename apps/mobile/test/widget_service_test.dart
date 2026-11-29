@@ -4,6 +4,7 @@ import 'package:minar_mobile/l10n/app_strings.dart';
 import 'package:minar_mobile/models/calculation_method.dart';
 import 'package:minar_mobile/models/prayer_schedule.dart';
 import 'package:minar_mobile/models/prayer_type.dart';
+import 'package:minar_mobile/services/notification_service.dart';
 import 'package:minar_mobile/services/widget_service.dart';
 
 void main() {
@@ -41,7 +42,17 @@ void main() {
       useTurkish: false,
       strings: AppStrings.en,
       now: now,
+      appTheme: 'emerald',
+      appAccent: 'rose',
+      widgetStyle: 'transparent',
+      showHeader: false,
+      textSize: 'large',
     );
+    expect(payload['appTheme'], 'emerald');
+    expect(payload['appAccent'], 'rose');
+    expect(payload['widgetStyle'], 'transparent');
+    expect(payload['showHeader'], false);
+    expect(payload['textSize'], 'large');
     expect(payload['nextName'], 'Asr');
     expect(payload['nextArabic'], 'العصر');
     expect(payload['nextLabel'], 'NEXT PRAYER');
@@ -69,5 +80,22 @@ void main() {
     expect(payload['previousPrayer'], 'Isha 18:19');
     expect(payload['followingPrayer'], '');
     expect(payload['progress'], inInclusiveRange(0, 100));
+  });
+
+  test('Pinned timetable includes all six localized prayers', () {
+    final now = day.add(const Duration(hours: 13, minutes: 23));
+    final payload = pinnedNotificationPayload(
+      schedule,
+      schedule.nextPrayer(now)!,
+      useTurkish: true,
+      strings: AppStrings.tr,
+      style: 'schedule',
+    );
+    expect(payload['style'], 'schedule');
+    expect(payload['names'],
+        ['İmsak', 'Güneş', 'Öğle', 'İkindi', 'Akşam', 'Yatsı']);
+    expect(payload['times'],
+        ['06:05', '07:38', '12:14', '14:32', '16:51', '18:19']);
+    expect(payload['nextIndex'], 3);
   });
 }

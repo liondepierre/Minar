@@ -22,6 +22,10 @@ class StorageService {
   static const String _kAppTheme = 'minar_app_theme';
   static const String _kAppAccent = 'minar_app_accent';
   static const String _kAppLanguage = 'minar_app_language';
+  static const String _kWidgetStyle = 'minar_widget_style_v2';
+  static const String _kWidgetHeader = 'minar_widget_show_header';
+  static const String _kWidgetTextSize = 'minar_widget_text_size';
+  static const String _kPinnedStyle = 'minar_pinned_style_v2';
 
   final SharedPreferences _prefs;
 
@@ -87,6 +91,20 @@ class StorageService {
       _prefs.getBool(_kPinnedNotification) ?? false;
   set pinnedNotificationEnabled(bool value) =>
       _prefs.setBool(_kPinnedNotification, value);
+
+  String get pinnedNotificationStyle =>
+      _prefs.getString(_kPinnedStyle) ?? 'next';
+  set pinnedNotificationStyle(String value) =>
+      _prefs.setString(_kPinnedStyle, value);
+
+  String get widgetStyle => _prefs.getString(_kWidgetStyle) ?? 'theme';
+  set widgetStyle(String value) => _prefs.setString(_kWidgetStyle, value);
+
+  bool get widgetShowHeader => _prefs.getBool(_kWidgetHeader) ?? true;
+  set widgetShowHeader(bool value) => _prefs.setBool(_kWidgetHeader, value);
+
+  String get widgetTextSize => _prefs.getString(_kWidgetTextSize) ?? 'standard';
+  set widgetTextSize(String value) => _prefs.setString(_kWidgetTextSize, value);
 
   /// Auto location mode: 'ip' (zero permission) or 'device' (coarse battery-saver)
   String get locationMode => _prefs.getString(_kLocationMode) ?? 'ip';

@@ -3,12 +3,13 @@
     android:id="@+id/hz_tt_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/horizon_card"
+    android:background="@drawable/horizon_card_midnight"
     android:orientation="vertical"
     android:paddingHorizontal="13dp"
     android:paddingVertical="15dp">
 
     <LinearLayout
+        android:id="@+id/hz_tt_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingHorizontal="4dp"
@@ -59,7 +60,7 @@
         </LinearLayout>
         <LinearLayout android:id="@+id/hz_tt_cell_3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="3dp" android:layout_weight="1" android:background="@drawable/horizon_active_cell" android:gravity="center" android:orientation="vertical" android:paddingVertical="9dp">
             <TextView android:id="@+id/hz_tt_name_3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="Asr" android:textColor="@color/horizon_on_accent_muted" android:textSize="8sp" />
-            <TextView android:id="@+id/hz_tt_time_3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:maxLines="1" android:text="14:32" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+            <TextView android:id="@+id/hz_tt_time_3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:maxLines="1" android:text="14:32" android:textColor="#21332E" android:textSize="11sp" android:textStyle="bold" />
         </LinearLayout>
         <LinearLayout android:id="@+id/hz_tt_cell_4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="3dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingVertical="9dp">
             <TextView android:id="@+id/hz_tt_name_4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:text="Maghrib" android:textColor="@color/horizon_muted" android:textSize="8sp" />

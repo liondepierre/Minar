@@ -3,7 +3,7 @@
     android:id="@+id/hz_bar_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/horizon_card"
+    android:background="@drawable/horizon_card_midnight"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingHorizontal="6dp"

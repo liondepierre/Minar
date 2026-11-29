@@ -33,10 +33,11 @@ class MainActivity : FlutterActivity() {
         private const val PINNED_NOTIF_ID = 888
         private const val PINNED_CHANNEL_ID = "minar_pinned_v4"
 
-        var lastPinned: Triple<String, String, String>? = null
+        data class PinnedContent(val label: String, val time: String, val remaining: String, val style: String, val names: List<String>, val times: List<String>, val nextIndex: Int)
+        var lastPinned: PinnedContent? = null
 
-        fun postPinnedNotification(context: Context, label: String, time: String, remaining: String) {
-            lastPinned = Triple(label, time, remaining)
+        fun postPinnedNotification(context: Context, content: PinnedContent) {
+            lastPinned = content
             val nm = NotificationManagerCompat.from(context)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -73,10 +74,26 @@ class MainActivity : FlutterActivity() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val view = RemoteViews(context.packageName, R.layout.horizon_notification).apply {
-                setTextViewText(R.id.hz_notif_label, label)
-                setTextViewText(R.id.hz_notif_time, time)
-                setTextViewText(R.id.hz_notif_remaining, remaining)
+            val view = when (content.style) {
+                "schedule" -> RemoteViews(context.packageName, R.layout.horizon_notification_schedule).apply {
+                    val ids = intArrayOf(R.id.notif_prayer_0, R.id.notif_prayer_1, R.id.notif_prayer_2, R.id.notif_prayer_3, R.id.notif_prayer_4, R.id.notif_prayer_5)
+                    ids.forEachIndexed { index, id ->
+                        val name = content.names.getOrNull(index) ?: ""
+                        val shortName = if (name.length > 5) name.take(3) else name
+                        val time = content.times.getOrNull(index) ?: ""
+                        setTextViewText(id, if (shortName.isEmpty() && time.isEmpty()) "" else "$shortName\n$time")
+                        setTextColor(id, ContextCompat.getColor(context, if (index == content.nextIndex) R.color.notif_accent else R.color.notif_text))
+                    }
+                }
+                "compact" -> RemoteViews(context.packageName, R.layout.horizon_notification_compact).apply {
+                    setTextViewText(R.id.notif_compact_label, "${content.label} · ${content.time}")
+                    setTextViewText(R.id.notif_compact_times, content.times.joinToString("  ·  "))
+                }
+                else -> RemoteViews(context.packageName, R.layout.horizon_notification).apply {
+                    setTextViewText(R.id.hz_notif_label, content.label)
+                    setTextViewText(R.id.hz_notif_time, content.time)
+                    setTextViewText(R.id.hz_notif_remaining, content.remaining)
+                }
             }
 
             // No big content view: the notification can never open expanded.
@@ -84,8 +101,8 @@ class MainActivity : FlutterActivity() {
                 .setSmallIcon(R.drawable.ic_notif_transparent)
                 .setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomContentView(view)
-                .setContentTitle(label)
-                .setContentText("$time · $remaining")
+                .setContentTitle(content.label)
+                .setContentText("${content.time} · ${content.remaining}")
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setSilent(true)
@@ -141,7 +158,11 @@ class MainActivity : FlutterActivity() {
                         val time = call.argument<String>("time")
                         val remaining = call.argument<String>("remaining")
                         if (label != null && time != null && remaining != null) {
-                            postPinnedNotification(this, label, time, remaining)
+                            val style = call.argument<String>("style") ?: "next"
+                            val names = call.argument<List<String>>("names") ?: emptyList()
+                            val times = call.argument<List<String>>("times") ?: emptyList()
+                            val nextIndex = call.argument<Int>("nextIndex") ?: -1
+                            postPinnedNotification(this, PinnedContent(label, time, remaining, style, names, times, nextIndex))
                             result.success(true)
                         } else {
                             result.error("INVALID_ARGS", "Missing notification text", null)

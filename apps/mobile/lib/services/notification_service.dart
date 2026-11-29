@@ -7,6 +7,28 @@ import '../l10n/app_strings.dart';
 import '../models/prayer_schedule.dart';
 import '../models/weekly_schedule.dart';
 
+Map<String, Object> pinnedNotificationPayload(
+  PrayerSchedule schedule,
+  NextPrayer nextPrayer, {
+  required bool useTurkish,
+  required AppStrings strings,
+  required String style,
+}) =>
+    {
+      'label':
+          '${strings.nextPrayerTitle} · ${nextPrayer.item.type.displayName(useTurkish: useTurkish)}',
+      'time': nextPrayer.item.time,
+      'remaining':
+          '${nextPrayer.formatRemaining(strings)} ${strings.remaining}',
+      'style': style,
+      'names': schedule.items
+          .map((item) => item.type.displayName(useTurkish: useTurkish))
+          .toList(),
+      'times': schedule.items.map((item) => item.time).toList(),
+      'nextIndex': schedule.items
+          .indexWhere((item) => item.type == nextPrayer.item.type),
+    };
+
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
   factory NotificationService() => _instance;
@@ -95,6 +117,7 @@ class NotificationService {
     NextPrayer? nextPrayer, {
     required bool useTurkish,
     required AppStrings strings,
+    String style = 'next',
   }) async {
     if (nextPrayer == null) return;
     final label =
@@ -104,11 +127,10 @@ class NotificationService {
         '${nextPrayer.formatRemaining(strings)} ${strings.remaining}';
     try {
       if (Platform.isAndroid) {
-        await _nativeChannel.invokeMethod('showPinnedNotification', {
-          'label': label,
-          'time': time,
-          'remaining': remaining,
-        });
+        await _nativeChannel.invokeMethod(
+            'showPinnedNotification',
+            pinnedNotificationPayload(schedule, nextPrayer,
+                useTurkish: useTurkish, strings: strings, style: style));
         return;
       }
 

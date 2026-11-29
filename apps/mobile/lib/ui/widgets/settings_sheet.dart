@@ -85,7 +85,7 @@ const Map<String, List<String>> _popularLocations = {
 const String _kOtherCity = 'Other city...';
 const String _kOtherCountry = 'Other country...';
 
-enum _SettingsPage { location, notifications, appearance, about }
+enum _SettingsPage { location, notifications, widgets, appearance, about }
 
 class SettingsSheet extends StatefulWidget {
   final PrayerController controller;
@@ -104,6 +104,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
   String _pageTitle(_SettingsPage page, PrayerController c) => switch (page) {
         _SettingsPage.location => c.strings.settingsLocation,
         _SettingsPage.notifications => c.strings.settingsNotifications,
+        _SettingsPage.widgets => c.strings.settingsWidgets,
         _SettingsPage.appearance => c.strings.settingsAppearance,
         _SettingsPage.about => c.strings.settingsAbout,
       };
@@ -127,6 +128,11 @@ class _SettingsSheetState extends State<SettingsSheet> {
         Icons.notifications_none_rounded,
         '${c.strings.prayerNotifications}: ${c.notificationsEnabled ? c.strings.on : c.strings.off} · '
             '${c.strings.pinnedShadeNotification}: ${c.pinnedNotificationEnabled ? c.strings.on : c.strings.off}',
+      ),
+      (
+        _SettingsPage.widgets,
+        Icons.widgets_outlined,
+        c.strings.widgetStyle,
       ),
       (
         _SettingsPage.appearance,
@@ -1181,6 +1187,50 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                   onChanged: (_) =>
                                       c.togglePinnedNotification(),
                                 ),
+                                if (c.pinnedNotificationEnabled)
+                                  _settingsDropdown(
+                                    label: c.strings.pinnedStyle,
+                                    value: c.pinnedNotificationStyle,
+                                    options: {
+                                      'next': c.strings.pinnedNext,
+                                      'schedule': c.strings.pinnedSchedule,
+                                      'compact': c.strings.pinnedCompact,
+                                    },
+                                    onChanged: c.setPinnedNotificationStyle,
+                                  ),
+                              ],
+                              if (_page == _SettingsPage.widgets) ...[
+                                _settingsDropdown(
+                                  label: c.strings.widgetStyle,
+                                  value: c.widgetStyle,
+                                  options: {
+                                    'theme': c.strings.followAppTheme,
+                                    'light': c.strings.lightStyle,
+                                    'transparent': c.strings.transparentStyle,
+                                  },
+                                  onChanged: c.setWidgetStyle,
+                                ),
+                                const SizedBox(height: 16),
+                                _settingsDropdown(
+                                  label: c.strings.widgetTextSize,
+                                  value: c.widgetTextSize,
+                                  options: {
+                                    'standard': c.strings.widgetStandard,
+                                    'large': c.strings.widgetLarge,
+                                    'xlarge': c.strings.widgetExtraLarge,
+                                  },
+                                  onChanged: c.setWidgetTextSize,
+                                ),
+                                SwitchListTile.adaptive(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(c.strings.widgetHeader,
+                                      style: const TextStyle(
+                                          color: MinarTheme.textPrimary,
+                                          fontSize: 14)),
+                                  value: c.widgetShowHeader,
+                                  activeColor: MinarTheme.goldWarm,
+                                  onChanged: c.setWidgetShowHeader,
+                                ),
                               ],
                               if (_page == _SettingsPage.appearance) ...[
                                 const SizedBox(height: 18),
@@ -1569,6 +1619,43 @@ class _SettingsSheetState extends State<SettingsSheet> {
           ),
         );
       },
+    );
+  }
+
+  Widget _settingsDropdown({
+    required String label,
+    required String value,
+    required Map<String, String> options,
+    required ValueChanged<String> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style:
+                const TextStyle(color: MinarTheme.textPrimary, fontSize: 13)),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          value: options.containsKey(value) ? value : options.keys.first,
+          dropdownColor: MinarTheme.surfaceSolid,
+          style: const TextStyle(color: MinarTheme.textPrimary, fontSize: 14),
+          isExpanded: true,
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: MinarTheme.surfaceSubtle,
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide.none),
+          ),
+          items: options.entries
+              .map((entry) =>
+                  DropdownMenuItem(value: entry.key, child: Text(entry.value)))
+              .toList(),
+          onChanged: (selected) {
+            if (selected != null) onChanged(selected);
+          },
+        ),
+      ],
     );
   }
 

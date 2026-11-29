@@ -699,6 +699,106 @@ class AppStrings {
         _ => 'Notifications',
       };
 
+  String get settingsWidgets => switch (code) {
+        'tr' => 'Ana ekran bileşenleri',
+        'da' => 'Hjemmeskærmswidgets',
+        'de' => 'Startbildschirm-Widgets',
+        'ar' => 'أدوات الشاشة الرئيسية',
+        _ => 'Home screen widgets',
+      };
+
+  String get widgetStyle => switch (code) {
+        'tr' => 'Bileşen stili',
+        'da' => 'Widgetstil',
+        'de' => 'Widget-Stil',
+        'ar' => 'نمط الأدوات',
+        _ => 'Widget style',
+      };
+  String get followAppTheme => switch (code) {
+        'tr' => 'Uygulama temasını kullan',
+        'da' => 'Følg appens tema',
+        'de' => 'App-Design verwenden',
+        'ar' => 'اتباع سمة التطبيق',
+        _ => 'Follow app theme',
+      };
+  String get lightStyle => switch (code) {
+        'tr' => 'Açık',
+        'da' => 'Lys',
+        'de' => 'Hell',
+        'ar' => 'فاتح',
+        _ => 'Light',
+      };
+  String get transparentStyle => switch (code) {
+        'tr' => 'Şeffaf',
+        'da' => 'Gennemsigtig',
+        'de' => 'Transparent',
+        'ar' => 'شفاف',
+        _ => 'Transparent',
+      };
+  String get widgetHeader => switch (code) {
+        'tr' => 'Konum ve tarih başlığını göster',
+        'da' => 'Vis placering og dato',
+        'de' => 'Standort und Datum anzeigen',
+        'ar' => 'إظهار الموقع والتاريخ',
+        _ => 'Show location and date',
+      };
+  String get widgetTextSize => switch (code) {
+        'tr' => 'Bileşen yazı boyutu',
+        'da' => 'Widgettekststørrelse',
+        'de' => 'Widget-Schriftgröße',
+        'ar' => 'حجم خط الأدوات',
+        _ => 'Widget text size',
+      };
+  String get widgetStandard => switch (code) {
+        'tr' => 'Standart',
+        'da' => 'Standard',
+        'de' => 'Standard',
+        'ar' => 'قياسي',
+        _ => 'Standard',
+      };
+  String get widgetLarge => switch (code) {
+        'tr' => 'Büyük',
+        'da' => 'Stor',
+        'de' => 'Groß',
+        'ar' => 'كبير',
+        _ => 'Large',
+      };
+  String get widgetExtraLarge => switch (code) {
+        'tr' => 'Çok büyük',
+        'da' => 'Ekstra stor',
+        'de' => 'Sehr groß',
+        'ar' => 'كبير جداً',
+        _ => 'Extra large',
+      };
+  String get pinnedStyle => switch (code) {
+        'tr' => 'Sabit bildirim stili',
+        'da' => 'Fastgjort notifikationsstil',
+        'de' => 'Stil der fixierten Benachrichtigung',
+        'ar' => 'نمط الإشعار المثبت',
+        _ => 'Pinned notification style',
+      };
+  String get pinnedNext => switch (code) {
+        'tr' => 'Sonraki vakit',
+        'da' => 'Næste bøn',
+        'de' => 'Nächstes Gebet',
+        'ar' => 'الصلاة القادمة',
+        _ => 'Next prayer',
+      };
+  String get pinnedSchedule => switch (code) {
+        'tr' => 'Tüm vakitler',
+        'da' => 'Alle bønnetider',
+        'de' => 'Alle Gebetszeiten',
+        'ar' => 'جميع مواقيت الصلاة',
+        _ => 'All prayer times',
+      };
+  String get pinnedCompact => switch (code) {
+        'tr' => 'Kompakt özet',
+        'da' => 'Kompakt oversigt',
+        'de' => 'Kompakte Übersicht',
+        'ar' => 'ملخص مضغوط',
+        _ => 'Compact summary',
+      };
+
   String get settingsAppearance => switch (code) {
         'tr' => 'Görünüm ve dil',
         'da' => 'Udseende og sprog',

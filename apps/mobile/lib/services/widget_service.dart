@@ -13,6 +13,11 @@ class WidgetService {
     required NextPrayer? nextPrayer,
     required bool useTurkish,
     required AppStrings strings,
+    String appTheme = 'midnight',
+    String appAccent = 'gold',
+    String widgetStyle = 'theme',
+    bool showHeader = true,
+    String textSize = 'standard',
   }) async {
     if (!Platform.isAndroid) return;
     try {
@@ -25,6 +30,11 @@ class WidgetService {
           useTurkish: useTurkish,
           strings: strings,
           now: DateTime.now(),
+          appTheme: appTheme,
+          appAccent: appAccent,
+          widgetStyle: widgetStyle,
+          showHeader: showHeader,
+          textSize: textSize,
         ),
       );
     } catch (_) {
@@ -39,6 +49,11 @@ Map<String, Object?> widgetPayload({
   required bool useTurkish,
   required AppStrings strings,
   required DateTime now,
+  String appTheme = 'midnight',
+  String appAccent = 'gold',
+  String widgetStyle = 'theme',
+  bool showHeader = true,
+  String textSize = 'standard',
 }) {
   final items = schedule.items;
   String label(PrayerItem i) =>
@@ -74,6 +89,11 @@ Map<String, Object?> widgetPayload({
 
   return {
     'city': schedule.city,
+    'appTheme': appTheme,
+    'appAccent': appAccent,
+    'widgetStyle': widgetStyle,
+    'showHeader': showHeader,
+    'textSize': textSize,
     'hijriShort': hijriWords,
     'dateShort':
         DateFormat('d MMM', strings.code).format(schedule.effectiveDate),

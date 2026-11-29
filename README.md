@@ -25,19 +25,18 @@ Built with Flutter and high-performance native Android AppWidget providers.
 
 ### Key Highlights
 - **4 Native Home Screen Widgets**:
-  - **2x2 Next Prayer Card**: Large clock display, dynamic live countdown pill, NEXT/Tomorrow badge, and Hijri calendar date.
-  - **2x3 Panoramic Timetable**: Clean 6-cell grid with active prayer highlight that perfectly adapts to all launcher sizes.
+  - **2x2 Next Prayer Card**: Next prayer, countdown, progress, and Hijri date.
+  - **Panoramic Timetable**: Six prayer times with a next-prayer highlight.
   - **Vertical Timetable List**: Clean daily prayer schedule with Turkish names and Arabic script (`الفجر`, `الشروق`, `الظهر`, `العصر`, `المغرب`, `العشاء`).
   - **Minimal Bar Strip**: Compact single-row widget designed for minimal home screen layouts.
 - **Widget Customization**:
-  - **Themes**: *Midnight*, *AMOLED Black*, *Glass Frost*, and *Transparent*.
-  - **Accent Colors**: *Gold Warm*, *Emerald*, *Pure White*, and *Sky Blue*.
-  - **Font Size Scaling**: Standard, Large (+15%), and X-Large (+30%) with proportional auto-sizing.
-  - **Header Toggle**: Choose to show or hide the city name and Hijri date header bar.
+  - **Styles**: Follow the app theme, light, or transparent; the accent follows the app accent.
+  - **Text Size and Header**: Choose a text size and show or hide location and date headers.
+  - **Resizable Layouts**: Widget text and secondary details adjust to the available size.
 - **Pinned Notification Shade**:
-  - Persistent, non-intrusive timetable in your Android notification shade.
-  - Zero background battery drain (rendered as cached bitmaps, 0% CPU wakeups).
-  - 3 customizable rendering styles: *Table View*, *Compact Cards*, and *Minimal Strip*.
+  - Persistent notification in your Android notification shade.
+  - Choose next prayer, all prayer times, or a compact summary.
+  - Widget and notification countdowns refresh when the schedule is synchronized, rather than continuously.
 - **Full App Theming**:
   - 4 app background themes (*Midnight*, *AMOLED Black*, *Emerald Night*, *Royal Navy*).
   - 5 vibrant accents (*Gold*, *Emerald*, *White*, *Sky Blue*, *Rose*).

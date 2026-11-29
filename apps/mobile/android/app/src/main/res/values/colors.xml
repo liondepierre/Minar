@@ -2,11 +2,11 @@
 <resources>
     <color name="ic_launcher_background">#0C1424</color>
     <color name="horizon_surface">#F5F7F3</color>
-    <color name="horizon_ink">#21332E</color>
-    <color name="horizon_muted">#6D7F75</color>
-    <color name="horizon_accent">#217563</color>
-    <color name="horizon_line">#DBE5DC</color>
-    <color name="horizon_on_accent_muted">#E3F4EA</color>
+    <color name="horizon_ink">#F3F5F8</color>
+    <color name="horizon_muted">#B2C0D0</color>
+    <color name="horizon_accent">#E8C582</color>
+    <color name="horizon_line">#354258</color>
+    <color name="horizon_on_accent_muted">#21332E</color>
     <color name="notif_text">#22342F</color>
     <color name="notif_muted">#5E7268</color>
     <color name="notif_accent">#217563</color>

@@ -3,11 +3,12 @@
     android:id="@+id/hz_next_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/horizon_card"
+    android:background="@drawable/horizon_card_midnight"
     android:orientation="vertical"
     android:padding="17dp">
 
     <LinearLayout
+        android:id="@+id/hz_next_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal">
@@ -129,6 +130,7 @@
         android:progressDrawable="@drawable/horizon_progress" />
 
     <LinearLayout
+        android:id="@+id/hz_next_footer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
