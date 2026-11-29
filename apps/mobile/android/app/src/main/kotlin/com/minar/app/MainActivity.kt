@@ -45,14 +45,14 @@ class MainActivity : FlutterActivity() {
             expandedBytes: ByteArray? = null
         ) {
             val effCompact = compactBytes ?: bytes ?: return
-            val effExpanded = expandedBytes ?: bytes ?: effCompact
+            val effExpanded = if (expandedBytes != null && !expandedBytes.contentEquals(effCompact)) expandedBytes else null
 
             lastCompactBytes = effCompact
             lastExpandedBytes = effExpanded
-            lastTableBytes = effExpanded
+            lastTableBytes = effExpanded ?: effCompact
 
             val compactBitmap = BitmapFactory.decodeByteArray(effCompact, 0, effCompact.size) ?: return
-            val expandedBitmap = BitmapFactory.decodeByteArray(effExpanded, 0, effExpanded.size) ?: return
+            val expandedBitmap = effExpanded?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
             val nm = NotificationManagerCompat.from(context)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -93,17 +93,20 @@ class MainActivity : FlutterActivity() {
             val compactView = RemoteViews(context.packageName, R.layout.notification_compact)
             compactView.setImageViewBitmap(R.id.notification_compact_image, compactBitmap)
 
-            val expandedView = RemoteViews(context.packageName, R.layout.notification_expanded)
-            expandedView.setImageViewBitmap(R.id.notification_expanded_image, expandedBitmap)
-
             val transparentLargeIcon = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
 
             val builder = NotificationCompat.Builder(context, PINNED_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notif_transparent)
                 .setLargeIcon(transparentLargeIcon)
                 .setCustomContentView(compactView)
-                .setCustomBigContentView(expandedView)
-                .setOngoing(true)
+
+            if (expandedBitmap != null) {
+                val expandedView = RemoteViews(context.packageName, R.layout.notification_expanded)
+                expandedView.setImageViewBitmap(R.id.notification_expanded_image, expandedBitmap)
+                builder.setCustomBigContentView(expandedView)
+            }
+
+            builder.setOngoing(true)
                 .setAutoCancel(false)
                 .setSilent(true)
                 .setShowWhen(false)

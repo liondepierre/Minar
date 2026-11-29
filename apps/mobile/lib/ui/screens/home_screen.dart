@@ -295,6 +295,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               nextPrayer: nextPrayer,
                               useTurkish: c.useTurkish,
                               zoomEnhanced: c.zoomEnhanced,
+                              strings: c.strings,
                               nextPrayerLabel: nextPrayer != null
                                   ? (nextPrayer.isTomorrowFajr
                                       ? c.strings.tomorrowFajr
@@ -441,10 +442,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   : schedule;
 
                               if (daySchedule == null) {
-                                return const Center(
+                                return Center(
                                   child: Text(
-                                    'No prayer times available.',
-                                    style: TextStyle(
+                                    c.strings.noPrayerTimesAvailable,
+                                    style: const TextStyle(
                                         color: MinarTheme.textSecondary),
                                   ),
                                 );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../l10n/app_strings.dart';
 import '../../models/prayer_schedule.dart';
 import '../theme.dart';
 
@@ -7,6 +8,7 @@ class CountdownCard extends StatelessWidget {
   final bool useTurkish;
   final bool zoomEnhanced;
   final String? nextPrayerLabel;
+  final AppStrings? strings;
 
   const CountdownCard({
     super.key,
@@ -14,17 +16,18 @@ class CountdownCard extends StatelessWidget {
     required this.useTurkish,
     this.zoomEnhanced = false,
     this.nextPrayerLabel,
+    this.strings,
   });
 
   @override
   Widget build(BuildContext context) {
     if (nextPrayer == null) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
         child: Center(
           child: Text(
-            'Updating prayer times...',
-            style: TextStyle(color: MinarTheme.textSecondary, fontSize: 14),
+            strings?.updatingPrayerTimes ?? 'Updating prayer times...',
+            style: const TextStyle(color: MinarTheme.textSecondary, fontSize: 14),
           ),
         ),
       );
@@ -145,7 +148,7 @@ class CountdownCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                nextPrayer!.formattedRemaining,
+                nextPrayer!.formatRemaining(strings),
                 style: TextStyle(
                   color: MinarTheme.goldWarm,
                   fontSize: zoomEnhanced ? 17 : 13,
@@ -155,7 +158,7 @@ class CountdownCard extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                'remaining',
+                strings?.remaining ?? 'remaining',
                 style: TextStyle(
                   color: MinarTheme.textSecondary,
                   fontSize: zoomEnhanced ? 15 : 12,

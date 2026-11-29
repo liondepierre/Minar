@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -151,7 +152,12 @@ object MinarWidgetHelper {
         )
     }
 
-    fun updateNextPrayerWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
+    fun updateNextPrayerWidget(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        options: Bundle? = null
+    ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val rawJson = prefs.getString(KEY_WIDGET_DATA, null)
 
@@ -165,7 +171,19 @@ object MinarWidgetHelper {
                 val textSizeMode = json.optString("widgetTextSize", "standard")
 
                 views.setInt(R.id.widget_next_prayer_root, "setBackgroundResource", style.bgRes)
-                views.setViewVisibility(R.id.widget_next_header, if (style.showHeader) View.VISIBLE else View.GONE)
+
+                val opts = options ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
+                val minWidth = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+                val minHeight = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
+
+                val isSmallHeight = minHeight in 1..95
+                val isLarge = minHeight >= 150 && minWidth >= 160
+
+                if (isSmallHeight) {
+                    views.setViewVisibility(R.id.widget_next_header, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.widget_next_header, if (style.showHeader) View.VISIBLE else View.GONE)
+                }
 
                 val city = json.optString("city", "Tokyo")
                 val hijri = json.optString("hijriDate", "")
@@ -173,6 +191,7 @@ object MinarWidgetHelper {
                 val nextTime = json.optString("nextTime", "06:05")
                 val nextRemaining = json.optString("nextRemaining", "")
                 val isTomorrow = json.optBoolean("isTomorrowFajr", false)
+                val useTurkish = json.optBoolean("useTurkish", false)
 
                 // Shorten hijri date for clean header fit
                 val shortHijri = if (hijri.isNotEmpty()) {
@@ -182,12 +201,12 @@ object MinarWidgetHelper {
 
                 views.setTextViewText(R.id.widget_next_city, "Minar • $city")
                 views.setTextColor(R.id.widget_next_city, style.accent.accentColor)
-                views.setTextViewTextSize(R.id.widget_next_city, TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                views.setTextViewTextSize(R.id.widget_next_city, TypedValue.COMPLEX_UNIT_SP, if (isLarge) 12f else 10.5f)
 
                 views.setTextViewText(R.id.widget_next_hijri, shortHijri)
-                views.setTextViewTextSize(R.id.widget_next_hijri, TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                views.setTextViewTextSize(R.id.widget_next_hijri, TypedValue.COMPLEX_UNIT_SP, if (isLarge) 11f else 9.5f)
 
-                val (nameSize, timeSize, remSize) = when (textSizeMode) {
+                val (baseNameSize, baseTimeSize, baseRemSize) = when (textSizeMode) {
                     "max" -> Triple(16f, 30f, 11.5f)
                     "xlarge" -> Triple(15f, 28f, 11f)
                     "large" -> Triple(14f, 26f, 10f)
@@ -197,6 +216,10 @@ object MinarWidgetHelper {
                     else -> Triple(12.5f, 22.5f, 9f)
                 }
 
+                val nameSize = if (isSmallHeight) 11.5f else (if (isLarge) baseNameSize + 2f else baseNameSize)
+                val timeSize = if (isSmallHeight) 20f else (if (isLarge) baseTimeSize + 4f else baseTimeSize)
+                val remSize = if (isSmallHeight) 8.5f else (if (isLarge) baseRemSize + 1.5f else baseRemSize)
+
                 views.setTextViewText(R.id.widget_next_name, nextName.uppercase())
                 views.setTextColor(R.id.widget_next_name, style.accent.accentColor)
                 views.setTextViewTextSize(R.id.widget_next_name, TypedValue.COMPLEX_UNIT_SP, nameSize)
@@ -205,14 +228,15 @@ object MinarWidgetHelper {
                 views.setTextViewTextSize(R.id.widget_next_time, TypedValue.COMPLEX_UNIT_SP, timeSize)
                 views.setTextColor(R.id.widget_next_time, 0xFFFFFFFF.toInt())
 
-                val badgeText = if (isTomorrow) "TOMORROW" else "NEXT"
+                val badgeText = if (isTomorrow) (if (useTurkish) "YARIN" else "TOMORROW") else (if (useTurkish) "SONRAKİ" else "NEXT")
                 views.setTextViewText(R.id.widget_next_badge, badgeText)
                 views.setInt(R.id.widget_next_badge, "setBackgroundResource", style.accent.pillRes)
                 views.setTextColor(R.id.widget_next_badge, style.accent.accentColor)
-                views.setTextViewTextSize(R.id.widget_next_badge, TypedValue.COMPLEX_UNIT_SP, 8f)
+                views.setTextViewTextSize(R.id.widget_next_badge, TypedValue.COMPLEX_UNIT_SP, if (isLarge) 9.5f else 8f)
 
                 if (nextRemaining.isNotEmpty()) {
-                    views.setTextViewText(R.id.widget_next_remaining, "in $nextRemaining")
+                    val remText = if (useTurkish) "$nextRemaining kaldı" else "in $nextRemaining"
+                    views.setTextViewText(R.id.widget_next_remaining, remText)
                     views.setInt(R.id.widget_next_remaining_container, "setBackgroundResource", style.accent.pillRes)
                     views.setTextColor(R.id.widget_next_remaining, style.accent.accentLightColor)
                     views.setTextViewTextSize(R.id.widget_next_remaining, TypedValue.COMPLEX_UNIT_SP, remSize)
@@ -226,7 +250,12 @@ object MinarWidgetHelper {
         appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
-    fun updateTimetableWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
+    fun updateTimetableWidget(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        options: Bundle? = null
+    ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val rawJson = prefs.getString(KEY_WIDGET_DATA, null)
 
@@ -240,17 +269,34 @@ object MinarWidgetHelper {
                 val textSizeMode = json.optString("widgetTextSize", "standard")
 
                 views.setInt(R.id.widget_timetable_root, "setBackgroundResource", style.bgRes)
-                views.setViewVisibility(R.id.widget_tt_header, if (style.showHeader) View.VISIBLE else View.GONE)
+
+                val opts = options ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
+                val minWidth = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+                val minHeight = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
+
+                val isSmallHeight = minHeight in 1..95
+                val isTinyHeight = minHeight in 1..75
+                val isLarge = minHeight >= 140 && minWidth >= 280
+
+                if (isTinyHeight) {
+                    views.setViewVisibility(R.id.widget_tt_header, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.widget_tt_header, if (style.showHeader) View.VISIBLE else View.GONE)
+                }
+
+                val effClockSize = if (isTinyHeight) 17f else (if (isSmallHeight) 19f else (if (isLarge) 26f else 22f))
+                views.setTextViewTextSize(R.id.widget_tt_clock, TypedValue.COMPLEX_UNIT_SP, effClockSize)
 
                 val city = json.optString("city", "Tokyo")
                 val hijri = json.optString("hijriDate", "")
                 val gregorian = json.optString("gregorianDate", "")
                 val isTomorrow = json.optBoolean("isTomorrowFajr", false)
                 val prayers = json.optJSONArray("prayers") ?: JSONArray()
+                val useTurkish = json.optBoolean("useTurkish", false)
 
                 views.setTextViewText(R.id.widget_tt_title, "Minar • $city")
                 views.setTextColor(R.id.widget_tt_title, style.accent.accentColor)
-                views.setTextViewTextSize(R.id.widget_tt_title, TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                views.setTextViewTextSize(R.id.widget_tt_title, TypedValue.COMPLEX_UNIT_SP, if (isLarge) 13f else 11.5f)
 
                 val shortDate = if (hijri.isNotEmpty()) {
                     val parts = hijri.split(" ")
@@ -258,7 +304,7 @@ object MinarWidgetHelper {
                 } else gregorian
 
                 views.setTextViewText(R.id.widget_tt_date, shortDate)
-                views.setTextViewTextSize(R.id.widget_tt_date, TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                views.setTextViewTextSize(R.id.widget_tt_date, TypedValue.COMPLEX_UNIT_SP, if (isLarge) 11f else 9.5f)
 
                 val cellIds = intArrayOf(
                     R.id.widget_cell_0, R.id.widget_cell_1, R.id.widget_cell_2,
@@ -273,7 +319,7 @@ object MinarWidgetHelper {
                     R.id.widget_time_3, R.id.widget_time_4, R.id.widget_time_5
                 )
 
-                val (nameSize, timeSize) = when (textSizeMode) {
+                val (baseNameSize, baseTimeSize) = when (textSizeMode) {
                     "max" -> Pair(12f, 17f)
                     "xlarge" -> Pair(11f, 16f)
                     "large" -> Pair(10.5f, 15f)
@@ -282,6 +328,9 @@ object MinarWidgetHelper {
                     "compact" -> Pair(8.5f, 12.2f)
                     else -> Pair(9f, 13f)
                 }
+
+                val nameSize = if (isSmallHeight) 8f else (if (isLarge) baseNameSize + 1.5f else baseNameSize)
+                val timeSize = if (isSmallHeight) 11.5f else (if (isLarge) baseTimeSize + 2.5f else baseTimeSize)
 
                 for (i in 0 until minOf(prayers.length(), 6)) {
                     val p = prayers.getJSONObject(i)
@@ -309,15 +358,14 @@ object MinarWidgetHelper {
                 // Bottom Pill: Next Prayer countdown
                 val nextName = json.optString("nextName", "")
                 val nextRemaining = json.optString("nextRemaining", "")
-                val useTurkish = json.optBoolean("useTurkish", false)
 
-                if (nextName.isNotEmpty()) {
+                if (nextName.isNotEmpty() && !isSmallHeight) {
                     val remText = if (useTurkish) {
-                        "$nextName vaktine kalan süre: $nextRemaining"
+                        "$nextName vaktine kalan: $nextRemaining"
                     } else {
                         "$nextName: $nextRemaining remaining"
                     }
-                    val bottomTextSize = when (textSizeMode) {
+                    val baseBottomSize = when (textSizeMode) {
                         "max" -> 12f
                         "xlarge" -> 11.5f
                         "large" -> 11f
@@ -326,6 +374,7 @@ object MinarWidgetHelper {
                         "compact" -> 9f
                         else -> 9.5f
                     }
+                    val bottomTextSize = if (isLarge) baseBottomSize + 1.5f else baseBottomSize
                     views.setTextViewText(R.id.widget_tt_bottom_text, remText)
                     views.setTextViewTextSize(R.id.widget_tt_bottom_text, TypedValue.COMPLEX_UNIT_SP, bottomTextSize)
                     views.setTextColor(R.id.widget_tt_bottom_text, style.accent.accentColor)
@@ -339,7 +388,12 @@ object MinarWidgetHelper {
         appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
-    fun updateVerticalWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
+    fun updateVerticalWidget(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        options: Bundle? = null
+    ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val rawJson = prefs.getString(KEY_WIDGET_DATA, null)
 
@@ -353,18 +407,31 @@ object MinarWidgetHelper {
                 val textSizeMode = json.optString("widgetTextSize", "standard")
 
                 views.setInt(R.id.widget_vertical_root, "setBackgroundResource", style.bgRes)
-                views.setViewVisibility(R.id.widget_v_header, if (style.showHeader) View.VISIBLE else View.GONE)
+
+                val opts = options ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
+                val minWidth = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+                val minHeight = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
+
+                val isSmallHeight = minHeight in 1..175
+                val isLarge = minHeight >= 250 && minWidth >= 280
+
+                if (isSmallHeight) {
+                    views.setViewVisibility(R.id.widget_v_header, View.GONE)
+                } else {
+                    views.setViewVisibility(R.id.widget_v_header, if (style.showHeader) View.VISIBLE else View.GONE)
+                }
 
                 val city = json.optString("city", "Tokyo")
                 val hijri = json.optString("hijriDate", "")
                 val gregorian = json.optString("gregorianDate", "")
                 val isTomorrow = json.optBoolean("isTomorrowFajr", false)
                 val prayers = json.optJSONArray("prayers") ?: JSONArray()
+                val useTurkish = json.optBoolean("useTurkish", false)
 
-                val prefix = if (isTomorrow) "Tomorrow • " else "Minar • "
+                val prefix = if (isTomorrow) (if (useTurkish) "Yarın • " else "Tomorrow • ") else "Minar • "
                 views.setTextViewText(R.id.widget_v_title, "$prefix$city")
                 views.setTextColor(R.id.widget_v_title, style.accent.accentColor)
-                views.setTextViewTextSize(R.id.widget_v_title, TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                views.setTextViewTextSize(R.id.widget_v_title, TypedValue.COMPLEX_UNIT_SP, if (isLarge) 13f else 11.5f)
 
                 val shortDate = if (hijri.isNotEmpty()) {
                     val parts = hijri.split(" ")
@@ -372,7 +439,7 @@ object MinarWidgetHelper {
                 } else gregorian
 
                 views.setTextViewText(R.id.widget_v_date, shortDate)
-                views.setTextViewTextSize(R.id.widget_v_date, TypedValue.COMPLEX_UNIT_SP, 10f)
+                views.setTextViewTextSize(R.id.widget_v_date, TypedValue.COMPLEX_UNIT_SP, if (isLarge) 11.5f else 10f)
 
                 val rowIds = intArrayOf(
                     R.id.widget_v_row_0, R.id.widget_v_row_1, R.id.widget_v_row_2,
@@ -395,7 +462,7 @@ object MinarWidgetHelper {
                     R.id.widget_v_time_3, R.id.widget_v_time_4, R.id.widget_v_time_5
                 )
 
-                val (vNameSize, vSubSize, vTimeSize) = when (textSizeMode) {
+                val (baseNameSize, baseSubSize, baseTimeSize) = when (textSizeMode) {
                     "max" -> Triple(14f, 11f, 15.5f)
                     "xlarge" -> Triple(13f, 10f, 14.5f)
                     "large" -> Triple(12.5f, 9.5f, 14f)
@@ -404,6 +471,10 @@ object MinarWidgetHelper {
                     "compact" -> Triple(10.5f, 8f, 12f)
                     else -> Triple(11f, 8.5f, 12.5f)
                 }
+
+                val vNameSize = if (isSmallHeight) 10f else (if (isLarge) baseNameSize + 1.5f else baseNameSize)
+                val vSubSize = if (isSmallHeight) 7.5f else (if (isLarge) baseSubSize + 1f else baseSubSize)
+                val vTimeSize = if (isSmallHeight) 11.5f else (if (isLarge) baseTimeSize + 2f else baseTimeSize)
 
                 val englishSubs = arrayOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
                 val arabicSubs = arrayOf("الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء")
@@ -414,15 +485,20 @@ object MinarWidgetHelper {
                     val pTime = p.optString("time", "")
                     val isNext = p.optBoolean("isNext", false)
 
-                    val subText = if (pName.equals(englishSubs[i], ignoreCase = true)) arabicSubs[i] else arabicSubs[i]
-
                     views.setTextViewText(nameIds[i], pName)
-                    views.setTextViewText(subIds[i], subText)
                     views.setTextViewText(timeIds[i], pTime)
 
                     views.setTextViewTextSize(nameIds[i], TypedValue.COMPLEX_UNIT_SP, vNameSize)
-                    views.setTextViewTextSize(subIds[i], TypedValue.COMPLEX_UNIT_SP, vSubSize)
                     views.setTextViewTextSize(timeIds[i], TypedValue.COMPLEX_UNIT_SP, vTimeSize)
+
+                    if (isSmallHeight) {
+                        views.setViewVisibility(subIds[i], View.GONE)
+                    } else {
+                        val subText = arabicSubs[i]
+                        views.setTextViewText(subIds[i], subText)
+                        views.setTextViewTextSize(subIds[i], TypedValue.COMPLEX_UNIT_SP, vSubSize)
+                        views.setViewVisibility(subIds[i], View.VISIBLE)
+                    }
 
                     if (isNext) {
                         views.setInt(rowIds[i], "setBackgroundResource", style.accent.activeRowRes)
@@ -444,7 +520,12 @@ object MinarWidgetHelper {
         appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
-    fun updateBarWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
+    fun updateBarWidget(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        options: Bundle? = null
+    ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val rawJson = prefs.getString(KEY_WIDGET_DATA, null)
 
@@ -458,6 +539,13 @@ object MinarWidgetHelper {
                 val textSizeMode = json.optString("widgetTextSize", "standard")
 
                 views.setInt(R.id.widget_bar_root, "setBackgroundResource", style.bgRes)
+
+                val opts = options ?: appWidgetManager.getAppWidgetOptions(appWidgetId)
+                val minWidth = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+                val minHeight = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
+
+                val isSmallHeight = minHeight in 1..55
+                val isLarge = minHeight >= 70
 
                 val prayers = json.optJSONArray("prayers") ?: JSONArray()
 
@@ -474,7 +562,7 @@ object MinarWidgetHelper {
                     R.id.widget_bar_time_3, R.id.widget_bar_time_4, R.id.widget_bar_time_5
                 )
 
-                val (barNameSize, barTimeSize) = when (textSizeMode) {
+                val (baseBarNameSize, baseBarTimeSize) = when (textSizeMode) {
                     "max" -> Pair(11f, 14.5f)
                     "xlarge" -> Pair(10.5f, 13.5f)
                     "large" -> Pair(10f, 13f)
@@ -483,6 +571,9 @@ object MinarWidgetHelper {
                     "compact" -> Pair(8f, 10.5f)
                     else -> Pair(8.5f, 11.5f)
                 }
+
+                val barNameSize = if (isSmallHeight) 7.5f else (if (isLarge) baseBarNameSize + 1.5f else baseBarNameSize)
+                val barTimeSize = if (isSmallHeight) 10.5f else (if (isLarge) baseBarTimeSize + 2f else baseBarTimeSize)
 
                 for (i in 0 until minOf(prayers.length(), 6)) {
                     val p = prayers.getJSONObject(i)

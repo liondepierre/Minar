@@ -317,5 +317,32 @@ void main() {
       expect(tr.defaultZoom, contains('Varsayılan'));
       expect(tr.large, contains('Büyük'));
     });
+
+    test('Localizes countdown remaining and prayer types correctly', () {
+      final next = NextPrayer(
+        item: PrayerItem(
+          type: PrayerType.fajr,
+          time: '06:08',
+          dateTime: DateTime(2026, 11, 29, 6, 8),
+        ),
+        remaining: const Duration(hours: 7, minutes: 48),
+      );
+
+      final en = AppStrings.get('en');
+      expect(next.formatRemaining(en), '7h 48m');
+      expect(en.remaining, 'remaining');
+
+      final tr = AppStrings.get('tr');
+      expect(next.formatRemaining(tr), '7 sa 48 dk');
+      expect(tr.remaining, 'kaldı');
+      expect(tr.tableView, 'Tablo Görünümü');
+      expect(tr.compactSummary, 'Kompakt Özet');
+      expect(tr.minimalSingleLine, 'Tek Satır Minimal');
+      expect(tr.expandableHero, 'Genişletilebilir Hero Kartı');
+
+      expect(PrayerType.fajr.displayName(language: 'ar'), 'الفجر');
+      expect(PrayerType.fajr.displayName(useTurkish: true), 'İmsak');
+      expect(PrayerType.fajr.displayName(useTurkish: false), 'Fajr');
+    });
   });
 }

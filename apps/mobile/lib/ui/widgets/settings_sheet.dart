@@ -7,8 +7,8 @@ import '../../models/calculation_method.dart';
 import '../../state/prayer_controller.dart';
 import '../theme.dart';
 
-const String kAppVersion = '1.2.1';
-const int kAppBuild = 12;
+const String kAppVersion = '1.2.2';
+const int kAppBuild = 13;
 
 const Map<String, List<String>> _popularLocations = {
   'Japan': [
@@ -616,8 +616,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                               vertical: 12,
                             ),
                           ),
-                          child: const Text('Apply',
-                              style: TextStyle(
+                          child: Text(c.strings.apply,
+                              style: const TextStyle(
                                   fontSize: 13, fontWeight: FontWeight.bold)),
                         ),
                       ],
@@ -711,8 +711,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
-                        child: const Text('Apply Custom Location',
-                            style: TextStyle(
+                        child: Text(c.strings.applyCustomLocation,
+                            style: const TextStyle(
                                 fontSize: 13, fontWeight: FontWeight.bold)),
                       ),
                     ),
@@ -999,7 +999,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
-                        value: const ['table', 'compact', 'minimal']
+                        value: const ['table', 'compact', 'minimal', 'hero']
                                 .contains(c.pinnedNotificationStyle)
                             ? c.pinnedNotificationStyle
                             : 'table',
@@ -1007,28 +1007,36 @@ class _SettingsSheetState extends State<SettingsSheet> {
                         dropdownColor: MinarTheme.surfaceSolid,
                         icon: Icon(Icons.arrow_drop_down,
                             color: MinarTheme.goldWarm),
-                        items: const [
+                        items: [
                           DropdownMenuItem(
                             value: 'table',
                             child: Text(
-                              'Table View',
-                              style: TextStyle(
+                              c.strings.tableView,
+                              style: const TextStyle(
                                   color: MinarTheme.textPrimary, fontSize: 13),
                             ),
                           ),
                           DropdownMenuItem(
                             value: 'compact',
                             child: Text(
-                              'Compact Summary',
-                              style: TextStyle(
+                              c.strings.compactSummary,
+                              style: const TextStyle(
                                   color: MinarTheme.textPrimary, fontSize: 13),
                             ),
                           ),
                           DropdownMenuItem(
                             value: 'minimal',
                             child: Text(
-                              'Minimal Single Line',
-                              style: TextStyle(
+                              c.strings.minimalSingleLine,
+                              style: const TextStyle(
+                                  color: MinarTheme.textPrimary, fontSize: 13),
+                            ),
+                          ),
+                          DropdownMenuItem(
+                            value: 'hero',
+                            child: Text(
+                              c.strings.expandableHero,
+                              style: const TextStyle(
                                   color: MinarTheme.textPrimary, fontSize: 13),
                             ),
                           ),
@@ -1335,7 +1343,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                         foregroundColor: MinarTheme.goldLight,
                         side: BorderSide(
                           color: _justSynced
-                              ? Colors.greenAccent
+                              ? MinarTheme.goldWarm
                               : MinarTheme.goldWarm.withOpacity(0.5),
                         ),
                         shape: RoundedRectangleBorder(
@@ -1355,16 +1363,16 @@ class _SettingsSheetState extends State<SettingsSheet> {
                               ),
                             )
                           : _justSynced
-                              ? const Row(
+                              ? Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(Icons.check_rounded,
-                                        size: 14, color: Colors.greenAccent),
-                                    SizedBox(width: 4),
-                                    Text('Synced!',
+                                        size: 14, color: MinarTheme.goldWarm),
+                                    const SizedBox(width: 4),
+                                    Text(c.strings.synced,
                                         style: TextStyle(
                                             fontSize: 12,
-                                            color: Colors.greenAccent)),
+                                            color: MinarTheme.goldWarm)),
                                   ],
                                 )
                               : Text(c.strings.resync,
@@ -1690,8 +1698,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
           borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: MinarTheme.borderFaint),
         ),
-        title: const Text('Update Check Failed',
-            style: TextStyle(color: MinarTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text(widget.controller.strings.updateCheckFailed,
+            style: const TextStyle(color: MinarTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
         content: Text(
           '$error\n\nYou can manually check releases at:\ngithub.com/liondepierre/Minar/releases',
           style: const TextStyle(color: MinarTheme.textSecondary, fontSize: 12.5, height: 1.45),
@@ -1703,12 +1711,12 @@ class _SettingsSheetState extends State<SettingsSheet> {
               _openUrl('https://github.com/liondepierre/Minar/releases');
             },
             style: TextButton.styleFrom(foregroundColor: MinarTheme.goldWarm),
-            child: const Text('Open GitHub'),
+            child: Text(widget.controller.strings.openGithub),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             style: TextButton.styleFrom(foregroundColor: MinarTheme.textSecondary),
-            child: const Text('Dismiss'),
+            child: Text(widget.controller.strings.dismiss),
           ),
         ],
       ),
@@ -1908,9 +1916,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                             isNewer
                                 ? Icons.system_update_rounded
                                 : Icons.check_circle_outline_rounded,
-                            color: isNewer
-                                ? MinarTheme.goldWarm
-                                : Colors.greenAccent,
+                            color: MinarTheme.goldWarm,
                             size: 22,
                           ),
                         ),
@@ -1964,16 +1970,16 @@ class _SettingsSheetState extends State<SettingsSheet> {
                           const SizedBox(height: 6),
                         ] else if (isDownloaded) ...[
                           const SizedBox(height: 6),
-                          const Row(
+                          Row(
                             children: [
                               Icon(Icons.check_circle_rounded,
-                                  color: Colors.greenAccent, size: 18),
-                              SizedBox(width: 8),
+                                  color: MinarTheme.goldWarm, size: 18),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   'Download complete! Ready to update.',
                                   style: TextStyle(
-                                    color: Colors.greenAccent,
+                                    color: MinarTheme.goldWarm,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                   ),

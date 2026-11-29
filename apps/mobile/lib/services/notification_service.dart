@@ -107,39 +107,53 @@ class NotificationService {
         Uint8List? compactBytes;
         Uint8List? expandedBytes;
 
-        if (style == 'grid') {
-          compactBytes = await NotificationCardRenderer.renderCompactCard(
-            schedule: schedule,
-            nextPrayer: nextPrayer,
-            useTurkish: useTurkish,
-          );
-        } else {
-          compactBytes = await NotificationCardRenderer.renderMinimalCard(
-            schedule: schedule,
-            nextPrayer: nextPrayer,
-            useTurkish: useTurkish,
-          );
+        switch (style) {
+          case 'hero':
+            compactBytes = await NotificationCardRenderer.renderMinimalCard(
+              schedule: schedule,
+              nextPrayer: nextPrayer,
+              useTurkish: useTurkish,
+            );
+            expandedBytes = await NotificationCardRenderer.renderExpandedHeroCard(
+              schedule: schedule,
+              nextPrayer: nextPrayer,
+              useTurkish: useTurkish,
+            );
+            break;
+          case 'compact':
+          case 'grid':
+            compactBytes = await NotificationCardRenderer.renderCompactCard(
+              schedule: schedule,
+              nextPrayer: nextPrayer,
+              useTurkish: useTurkish,
+            );
+            expandedBytes = null;
+            break;
+          case 'minimal':
+            compactBytes = await NotificationCardRenderer.renderMinimalCard(
+              schedule: schedule,
+              nextPrayer: nextPrayer,
+              useTurkish: useTurkish,
+            );
+            expandedBytes = null;
+            break;
+          case 'table':
+          default:
+            compactBytes = await NotificationCardRenderer.renderTableCard(
+              schedule: schedule,
+              nextPrayer: nextPrayer,
+              useTurkish: useTurkish,
+            );
+            expandedBytes = null;
+            break;
         }
-
-        // Expanded view (shows rich hero card with countdown like e-Diyanet when dropdown chevron is expanded)
-        expandedBytes = await NotificationCardRenderer.renderExpandedHeroCard(
-          schedule: schedule,
-          nextPrayer: nextPrayer,
-          useTurkish: useTurkish,
-        );
-
-        expandedBytes ??= await NotificationCardRenderer.renderTableCard(
-          schedule: schedule,
-          nextPrayer: nextPrayer,
-          useTurkish: useTurkish,
-        );
 
         if (compactBytes != null || expandedBytes != null) {
           try {
             await _nativeChannel.invokeMethod('showPinnedTable', {
-              'bytes': expandedBytes ?? compactBytes,
-              'compactBytes': compactBytes ?? expandedBytes,
-              'expandedBytes': expandedBytes ?? compactBytes,
+              'bytes': compactBytes ?? expandedBytes,
+              'compactBytes': compactBytes,
+              'expandedBytes': expandedBytes,
             });
             return;
           } catch (_) {}

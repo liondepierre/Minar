@@ -562,6 +562,126 @@ class AppStrings {
         _ => 'Day',
       };
 
+  String get synced => switch (code) {
+        'tr' => 'Eşitlendi!',
+        'da' => 'Synkroniseret!',
+        'de' => 'Synchronisiert!',
+        'ar' => 'تمت المزامنة!',
+        _ => 'Synced!',
+      };
+
+  String get downloadCompleteReady => switch (code) {
+        'tr' => 'İndirme tamamlandı! Güncellemeye hazır.',
+        'da' => 'Download fuldført! Klar til opdatering.',
+        'de' => 'Download abgeschlossen! Bereit zum Aktualisieren.',
+        'ar' => 'اكتمل التنزيل! جاهز للتحديث.',
+        _ => 'Download complete! Ready to update.',
+      };
+
+  String get tableView => switch (code) {
+        'tr' => 'Tablo Görünümü',
+        'da' => 'Tabelvisning',
+        'de' => 'Tabellenansicht',
+        'ar' => 'عرض الجدول',
+        _ => 'Table View',
+      };
+
+  String get compactSummary => switch (code) {
+        'tr' => 'Kompakt Özet',
+        'da' => 'Kompakt oversigt',
+        'de' => 'Kompakte Übersicht',
+        'ar' => 'ملخص مضغوط',
+        _ => 'Compact Summary',
+      };
+
+  String get minimalSingleLine => switch (code) {
+        'tr' => 'Tek Satır Minimal',
+        'da' => 'Minimal enkeltlinje',
+        'de' => 'Minimale Einzelzeile',
+        'ar' => 'سطر واحد بسيط',
+        _ => 'Minimal Single Line',
+      };
+
+  String get expandableHero => switch (code) {
+        'tr' => 'Genişletilebilir Hero Kartı',
+        'da' => 'Udvideligt herokort',
+        'de' => 'Erweiterbare Hero-Karte',
+        'ar' => 'بطاقة قابلة للتوسيع',
+        _ => 'Expandable Hero Card',
+      };
+
+  String get apply => switch (code) {
+        'tr' => 'Uygula',
+        'da' => 'Anvend',
+        'de' => 'Anwenden',
+        'ar' => 'تطبيق',
+        _ => 'Apply',
+      };
+
+  String get applyCustomLocation => switch (code) {
+        'tr' => 'Özel Konumu Uygula',
+        'da' => 'Anvend brugerdefineret placering',
+        'de' => 'Benutzerdefinierten Standort anwenden',
+        'ar' => 'تطبيق الموقع المخصص',
+        _ => 'Apply Custom Location',
+      };
+
+  String get updateCheckFailed => switch (code) {
+        'tr' => 'Güncelleme Kontrolü Başarısız',
+        'da' => 'Opdateringstjek mislykkedes',
+        'de' => 'Update-Prüfung fehlgeschlagen',
+        'ar' => 'فشل التحقق من التحديث',
+        _ => 'Update Check Failed',
+      };
+
+  String get openGithub => switch (code) {
+        'tr' => 'GitHub\'ı Aç',
+        'da' => 'Åbn GitHub',
+        'de' => 'GitHub öffnen',
+        'ar' => 'فتح GitHub',
+        _ => 'Open GitHub',
+      };
+
+  String get dismiss => switch (code) {
+        'tr' => 'Kapat',
+        'da' => 'Luk',
+        'de' => 'Schließen',
+        'ar' => 'إغلاق',
+        _ => 'Dismiss',
+      };
+
+  String get noPrayerTimesAvailable => switch (code) {
+        'tr' => 'Namaz vakitleri bulunamadı.',
+        'da' => 'Ingen bedetider tilgængelige.',
+        'de' => 'Keine Gebetszeiten verfügbar.',
+        'ar' => 'لا توجد أوقات صلاة متاحة.',
+        _ => 'No prayer times available.',
+      };
+
+  String get hourUnit => switch (code) {
+        'tr' => ' sa',
+        'da' => 't',
+        'de' => ' Std',
+        'ar' => ' س',
+        _ => 'h',
+      };
+
+  String get minUnit => switch (code) {
+        'tr' => ' dk',
+        'da' => 'm',
+        'de' => ' Min',
+        'ar' => ' د',
+        _ => 'm',
+      };
+
+  String get secUnit => switch (code) {
+        'tr' => ' sn',
+        'da' => 's',
+        'de' => ' Sek',
+        'ar' => ' ث',
+        _ => 's',
+      };
+
   String daySchedule(String label) => switch (code) {
         'tr' => '$label VAKİTLERİ',
         'da' => '$label TIDER',

@@ -1,3 +1,4 @@
+import '../l10n/app_strings.dart';
 import 'calculation_method.dart';
 import 'prayer_type.dart';
 
@@ -38,19 +39,25 @@ class NextPrayer {
     this.isTomorrowFajr = false,
   });
 
-  String get formattedRemaining {
+  String formatRemaining([AppStrings? strings]) {
     final hours = remaining.inHours;
     final mins = remaining.inMinutes % 60;
     final secs = remaining.inSeconds % 60;
 
+    final h = strings?.hourUnit ?? 'h';
+    final m = strings?.minUnit ?? 'm';
+    final s = strings?.secUnit ?? 's';
+
     if (hours > 0) {
-      return '${hours}h ${mins}m';
+      return '$hours$h $mins$m';
     } else if (mins > 0) {
-      return '${mins}m ${secs}s';
+      return '$mins$m $secs$s';
     } else {
-      return '${secs}s';
+      return '$secs$s';
     }
   }
+
+  String get formattedRemaining => formatRemaining();
 }
 
 class PrayerSchedule {

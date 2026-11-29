@@ -12,7 +12,8 @@ enum PrayerType {
 
   const PrayerType(this.englishName, this.turkishName, this.arabicName);
 
-  String displayName({required bool useTurkish}) {
+  String displayName({bool useTurkish = false, String? language}) {
+    if (language == 'ar') return arabicName;
     return useTurkish ? turkishName : englishName;
   }
 
