@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +11,7 @@ class MinarRelease {
     required this.releaseUrl,
     required this.notes,
     this.apkUrl,
+    this.apkSize,
   });
 
   final String version;
@@ -17,6 +19,7 @@ class MinarRelease {
   final String releaseUrl;
   final String notes;
   final String? apkUrl;
+  final int? apkSize;
 }
 
 class UpdateResult {
@@ -94,6 +97,7 @@ class UpdateService {
     final notes = (json['body'] as String?)?.trim() ?? '';
 
     String? apkUrl;
+    int? apkSize;
     final assets = json['assets'];
     if (assets is List) {
       for (final asset in assets) {
@@ -102,6 +106,7 @@ class UpdateService {
         final downloadUrl = asset['browser_download_url'] as String?;
         if (name.endsWith('.apk') && downloadUrl != null) {
           apkUrl = downloadUrl;
+          apkSize = asset['size'] as int?;
           break;
         }
       }
@@ -117,8 +122,88 @@ class UpdateService {
         releaseUrl: releaseUrl,
         notes: notes,
         apkUrl: apkUrl,
+        apkSize: apkSize,
       ),
     );
+  }
+
+  File _apkFile(Directory cache, MinarRelease release) =>
+      File('${cache.path}/minar-update-${release.version}.apk');
+
+  Future<File?> cachedApk(Directory cache, MinarRelease release) async {
+    final file = _apkFile(cache, release);
+    if (!await file.exists()) return null;
+    final size = await file.length();
+    if (size < 4 || (release.apkSize != null && size != release.apkSize)) {
+      return null;
+    }
+    final input = await file.open();
+    try {
+      final header = await input.read(4);
+      return header.length == 4 &&
+              header[0] == 0x50 &&
+              header[1] == 0x4b &&
+              header[2] == 0x03 &&
+              header[3] == 0x04
+          ? file
+          : null;
+    } finally {
+      await input.close();
+    }
+  }
+
+  Future<File> downloadApk(
+    Directory cache,
+    MinarRelease release, {
+    void Function(double?)? onProgress,
+  }) async {
+    final url = release.apkUrl;
+    if (url == null) throw const UpdateCheckException('No APK in release');
+    final file = _apkFile(cache, release);
+    final partial = File('${file.path}.part');
+    try {
+      final response = await _client
+          .send(http.Request('GET', Uri.parse(url)))
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode != 200) {
+        throw UpdateCheckException(
+            'APK download returned status ${response.statusCode}');
+      }
+      final total = response.contentLength ?? release.apkSize;
+      var received = 0;
+      final sink = partial.openWrite();
+      try {
+        await for (final chunk
+            in response.stream.timeout(const Duration(seconds: 30))) {
+          sink.add(chunk);
+          received += chunk.length;
+          onProgress?.call(total != null && total > 0
+              ? (received / total).clamp(0.0, 1.0)
+              : null);
+        }
+      } finally {
+        await sink.close();
+      }
+      if ((total != null && received != total) ||
+          (release.apkSize != null && received != release.apkSize)) {
+        throw const UpdateCheckException('Incomplete APK download');
+      }
+      if (received < 4)
+        throw const UpdateCheckException('Invalid APK download');
+      final input = await partial.open();
+      final header = await input.read(4);
+      await input.close();
+      if (header.length != 4 ||
+          header[0] != 0x50 ||
+          header[1] != 0x4b ||
+          header[2] != 3 ||
+          header[3] != 4) {
+        throw const UpdateCheckException('Invalid APK download');
+      }
+      return await partial.rename(file.path);
+    } finally {
+      if (await partial.exists()) await partial.delete();
+    }
   }
 
   void close() => _client.close();

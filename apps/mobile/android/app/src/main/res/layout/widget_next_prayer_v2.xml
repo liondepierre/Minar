@@ -43,7 +43,7 @@
         android:layout_weight="1" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
@@ -52,9 +52,7 @@
             android:id="@+id/widget_next_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_gold"
-            android:paddingHorizontal="7dp"
-            android:paddingVertical="3dp"
+            android:paddingVertical="2dp"
             android:text="NEXT"
             android:textColor="#E8C582"
             android:textSize="8sp"
@@ -73,17 +71,33 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/widget_next_time"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:text="06:05"
-        android:textColor="#FFFFFF"
-        android:textSize="32sp"
-        android:textStyle="bold" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/widget_next_time"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="06:05"
+            android:textColor="#FFFFFF"
+            android:textSize="32sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_next_arabic"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="الفجر"
+            android:textColor="#E8C582"
+            android:textSize="18sp" />
+    </LinearLayout>
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -94,9 +108,7 @@
         android:id="@+id/widget_next_remaining_container"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="@drawable/widget_pill_gold"
-        android:paddingHorizontal="9dp"
-        android:paddingVertical="4dp">
+        android:paddingVertical="2dp">
 
         <TextView
             android:id="@+id/widget_next_remaining"

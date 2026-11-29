@@ -209,22 +209,6 @@ class AppStrings {
         _ => 'Persistent prayer times in shade • 0% background battery',
       };
 
-  String get expandNotificationByDefault => switch (code) {
-        'tr' => 'Bildirim Panelini Varsayılan Olarak Genişlet',
-        'da' => 'Udvid notifikationspanelet som standard',
-        'de' => 'Benachrichtigungsfeld standardmäßig erweitern',
-        'ar' => 'توسيع لوحة الإشعارات افتراضياً',
-        _ => 'Expand Notification by Default',
-      };
-
-  String get expandNotificationCaption => switch (code) {
-        'tr' => 'Bildirim ilk gösterildiğinde genişletilmiş görünümü açar',
-        'da' => 'Åbner den udvidede visning, når panelet vises',
-        'de' => 'Öffnet die erweiterte Ansicht beim ersten Anzeigen',
-        'ar' => 'يفتح العرض الموسع عند عرض الإشعار لأول مرة',
-        _ => 'Open the expanded view when the notification first appears',
-      };
-
   String get appearanceTheme => switch (code) {
         'tr' => 'GÖRÜNÜM VE TEMA',
         'da' => 'UDSEENDE & TEMA',

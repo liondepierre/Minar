@@ -64,63 +64,48 @@ class ModernNotificationCardRenderer {
     NextPrayer? nextPrayer,
     bool useTurkish,
   ) {
-    const padding = 14.0;
-    const gap = 8.0;
-    const height = 148.0;
-    const cellWidth = (width - padding * 2 - gap * 5) / 6;
-
-    for (var i = 0; i < schedule.items.length && i < 6; i++) {
-      final item = schedule.items[i];
-      final isNext = nextPrayer?.item.type == item.type;
-      final rect = Rect.fromLTWH(
-        padding + i * (cellWidth + gap),
-        14,
-        cellWidth,
-        height,
-      );
-      final rrect = RRect.fromRectAndRadius(
-        rect,
-        const Radius.circular(12),
-      );
-
-      canvas.drawRRect(
-        rrect,
-        Paint()
-          ..color = isNext ? const Color(0xFF1B241B) : const Color(0xFF101827),
-      );
-      canvas.drawRRect(
-        rrect,
-        Paint()
-          ..color = isNext ? const Color(0xFFE8C582) : const Color(0x1FFFFFFF)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = isNext ? 2 : 1,
-      );
-
-      _centerText(
+    final name =
+        nextPrayer?.item.type.displayName(useTurkish: useTurkish) ?? '';
+    _text(
         canvas,
-        item.type.displayName(useTurkish: useTurkish).toUpperCase(),
-        rect.center.dx,
-        rect.top + 24,
-        TextStyle(
-          color: isNext ? const Color(0xFFF4DC9F) : const Color(0xFF93A1B5),
-          fontSize: 21,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0,
+        name,
+        const Offset(32, 22),
+        const TextStyle(
+          color: Color(0xFFE8C582),
+          fontSize: 31,
+          fontWeight: FontWeight.w700,
         ),
-      );
-      _centerText(
+        maxWidth: 450);
+    _text(
         canvas,
-        item.time,
-        rect.center.dx,
-        rect.top + 72,
-        TextStyle(
-          color: isNext ? Colors.white : const Color(0xFFF3F5F8),
-          fontSize: 42,
-          fontWeight: isNext ? FontWeight.w900 : FontWeight.w700,
-          fontFeatures: const [FontFeature.tabularFigures()],
+        nextPrayer?.item.time ?? '',
+        const Offset(32, 64),
+        const TextStyle(
+          color: Colors.white,
+          fontSize: 66,
+          fontWeight: FontWeight.w700,
+          fontFeatures: [FontFeature.tabularFigures()],
         ),
-      );
-    }
+        maxWidth: 450);
+    _text(
+        canvas,
+        schedule.city,
+        const Offset(590, 34),
+        const TextStyle(
+          color: Color(0xFF93A1B5),
+          fontSize: 28,
+        ),
+        maxWidth: 418);
+    _text(
+        canvas,
+        nextPrayer?.formattedRemaining ?? '',
+        const Offset(590, 85),
+        const TextStyle(
+          color: Color(0xFFF4DC9F),
+          fontSize: 34,
+          fontWeight: FontWeight.w600,
+        ),
+        maxWidth: 418);
   }
 
   static void _drawExpanded(
@@ -151,6 +136,7 @@ class ModernNotificationCardRenderer {
         fontWeight: FontWeight.w800,
         letterSpacing: 0,
       ),
+      maxWidth: 480,
     );
 
     final datePainter = TextPainter(
@@ -166,36 +152,47 @@ class ModernNotificationCardRenderer {
         ),
       ),
       textDirection: TextDirection.ltr,
-    )..layout();
+      maxLines: 1,
+      ellipsis: '...',
+    )..layout(maxWidth: 460);
     datePainter.paint(canvas, Offset(width - 28 - datePainter.width, 29));
 
-    _centerText(
+    _text(
       canvas,
-      useTurkish
-          ? '${nextName.toUpperCase()} VAKTİNE'
-          : 'NEXT  •  ${nextName.toUpperCase()}',
-      width / 2,
-      112,
+      nextName,
+      const Offset(28, 102),
       const TextStyle(
         color: Color(0xFFF4DC9F),
-        fontSize: 21,
+        fontSize: 28,
         fontWeight: FontWeight.w800,
         letterSpacing: 0,
       ),
+      maxWidth: 450,
     );
 
-    _centerText(
+    _text(
       canvas,
-      remaining.isNotEmpty ? remaining : nextPrayer?.item.time ?? '',
-      width / 2,
-      148,
+      nextPrayer?.item.time ?? '',
+      const Offset(28, 145),
       const TextStyle(
         color: Colors.white,
-        fontSize: 82,
-        fontWeight: FontWeight.w900,
+        fontSize: 68,
+        fontWeight: FontWeight.w700,
         letterSpacing: 0,
         fontFeatures: [FontFeature.tabularFigures()],
       ),
+      maxWidth: 450,
+    );
+    _text(
+      canvas,
+      remaining,
+      const Offset(590, 168),
+      const TextStyle(
+        color: Color(0xFFF4DC9F),
+        fontSize: 36,
+        fontWeight: FontWeight.w600,
+      ),
+      maxWidth: 418,
     );
 
     const padding = 18.0;
@@ -260,12 +257,15 @@ class ModernNotificationCardRenderer {
     Canvas canvas,
     String text,
     Offset offset,
-    TextStyle style,
-  ) {
+    TextStyle style, {
+    double maxWidth = width,
+  }) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
-    )..layout();
+      maxLines: 1,
+      ellipsis: '...',
+    )..layout(maxWidth: maxWidth);
     painter.paint(canvas, offset);
   }
 
@@ -274,12 +274,15 @@ class ModernNotificationCardRenderer {
     String text,
     double centerX,
     double topY,
-    TextStyle style,
-  ) {
+    TextStyle style, {
+    double maxWidth = (width - 68) / 6,
+  }) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
-    )..layout();
+      maxLines: 1,
+      ellipsis: '...',
+    )..layout(maxWidth: maxWidth);
     painter.paint(canvas, Offset(centerX - painter.width / 2, topY));
   }
 }

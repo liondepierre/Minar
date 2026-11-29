@@ -15,7 +15,6 @@ class PinnedNotificationRestoreReceiver : BroadcastReceiver() {
                 bytes,
                 compact,
                 expanded,
-                MainActivity.lastExpandedByDefault,
             )
         }
     }

@@ -96,7 +96,6 @@ class NotificationService {
     NextPrayer? nextPrayer, {
     required bool useTurkish,
     String style = 'table',
-    bool expandedByDefault = false,
   }) async {
     try {
       if (!_isInitialized) await init();
@@ -136,7 +135,6 @@ class NotificationService {
               'bytes': expandedBytes ?? compactBytes,
               'compactBytes': compactBytes ?? expandedBytes,
               'expandedBytes': expandedBytes ?? compactBytes,
-              'expandedByDefault': expandedByDefault,
             });
             return;
           } catch (_) {}

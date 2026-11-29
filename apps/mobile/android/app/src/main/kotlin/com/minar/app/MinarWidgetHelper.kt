@@ -188,6 +188,7 @@ object MinarWidgetHelper {
                 val city = json.optString("city", "Tokyo")
                 val hijri = json.optString("hijriDate", "")
                 val nextName = json.optString("nextName", "İMSAK")
+                val nextArabic = json.optString("nextArabic", "")
                 val nextTime = json.optString("nextTime", "06:05")
                 val nextRemaining = json.optString("nextRemaining", "")
                 val isTomorrow = json.optBoolean("isTomorrowFajr", false)
@@ -227,17 +228,18 @@ object MinarWidgetHelper {
                 views.setTextViewText(R.id.widget_next_time, nextTime)
                 views.setTextViewTextSize(R.id.widget_next_time, TypedValue.COMPLEX_UNIT_SP, timeSize)
                 views.setTextColor(R.id.widget_next_time, 0xFFFFFFFF.toInt())
+                views.setTextViewText(R.id.widget_next_arabic, nextArabic)
+                views.setTextColor(R.id.widget_next_arabic, style.accent.accentColor)
+                views.setViewVisibility(R.id.widget_next_arabic, if (minWidth < 130 || isSmallHeight) View.GONE else View.VISIBLE)
 
                 val badgeText = if (isTomorrow) (if (useTurkish) "YARIN" else "TOMORROW") else (if (useTurkish) "SONRAKİ" else "NEXT")
                 views.setTextViewText(R.id.widget_next_badge, badgeText)
-                views.setInt(R.id.widget_next_badge, "setBackgroundResource", style.accent.pillRes)
                 views.setTextColor(R.id.widget_next_badge, style.accent.accentColor)
                 views.setTextViewTextSize(R.id.widget_next_badge, TypedValue.COMPLEX_UNIT_SP, if (isLarge) 9.5f else 8f)
 
                 if (nextRemaining.isNotEmpty()) {
                     val remText = if (useTurkish) "$nextRemaining kaldı" else "in $nextRemaining"
                     views.setTextViewText(R.id.widget_next_remaining, remText)
-                    views.setInt(R.id.widget_next_remaining_container, "setBackgroundResource", style.accent.pillRes)
                     views.setTextColor(R.id.widget_next_remaining, style.accent.accentLightColor)
                     views.setTextViewTextSize(R.id.widget_next_remaining, TypedValue.COMPLEX_UNIT_SP, remSize)
                     views.setViewVisibility(R.id.widget_next_remaining_container, View.VISIBLE)
@@ -284,15 +286,10 @@ object MinarWidgetHelper {
                     views.setViewVisibility(R.id.widget_tt_header, if (style.showHeader) View.VISIBLE else View.GONE)
                 }
 
-                val effClockSize = if (isTinyHeight) 17f else (if (isSmallHeight) 19f else (if (isLarge) 26f else 22f))
-                views.setTextViewTextSize(R.id.widget_tt_clock, TypedValue.COMPLEX_UNIT_SP, effClockSize)
-
                 val city = json.optString("city", "Tokyo")
                 val hijri = json.optString("hijriDate", "")
                 val gregorian = json.optString("gregorianDate", "")
-                val isTomorrow = json.optBoolean("isTomorrowFajr", false)
                 val prayers = json.optJSONArray("prayers") ?: JSONArray()
-                val useTurkish = json.optBoolean("useTurkish", false)
 
                 views.setTextViewText(R.id.widget_tt_title, "Minar • $city")
                 views.setTextColor(R.id.widget_tt_title, style.accent.accentColor)
@@ -338,7 +335,7 @@ object MinarWidgetHelper {
                     val pTime = p.optString("time", "")
                     val isNext = p.optBoolean("isNext", false)
 
-                    views.setTextViewText(nameIds[i], pName.uppercase())
+                    views.setTextViewText(nameIds[i], pName)
                     views.setTextViewText(timeIds[i], pTime)
 
                     views.setTextViewTextSize(nameIds[i], TypedValue.COMPLEX_UNIT_SP, nameSize)
@@ -349,39 +346,12 @@ object MinarWidgetHelper {
                         views.setTextColor(nameIds[i], style.accent.accentColor)
                         views.setTextColor(timeIds[i], style.accent.accentLightColor)
                     } else {
-                        views.setInt(cellIds[i], "setBackgroundResource", style.normalCellRes)
+                        views.setInt(cellIds[i], "setBackgroundResource", 0)
                         views.setTextColor(nameIds[i], style.labelColor)
                         views.setTextColor(timeIds[i], style.normalTextColor)
                     }
                 }
 
-                // Bottom Pill: Next Prayer countdown
-                val nextName = json.optString("nextName", "")
-                val nextRemaining = json.optString("nextRemaining", "")
-
-                if (nextName.isNotEmpty() && !isSmallHeight) {
-                    val remText = if (useTurkish) {
-                        "$nextName vaktine kalan: $nextRemaining"
-                    } else {
-                        "$nextName: $nextRemaining remaining"
-                    }
-                    val baseBottomSize = when (textSizeMode) {
-                        "max" -> 12f
-                        "xlarge" -> 11.5f
-                        "large" -> 11f
-                        "medium" -> 10.5f
-                        "default" -> 10.2f
-                        "compact" -> 9f
-                        else -> 9.5f
-                    }
-                    val bottomTextSize = if (isLarge) baseBottomSize + 0.5f else baseBottomSize
-                    views.setTextViewText(R.id.widget_tt_bottom_text, remText)
-                    views.setTextViewTextSize(R.id.widget_tt_bottom_text, TypedValue.COMPLEX_UNIT_SP, bottomTextSize)
-                    views.setTextColor(R.id.widget_tt_bottom_text, style.accent.accentColor)
-                    views.setViewVisibility(R.id.widget_tt_bottom_pill, View.VISIBLE)
-                } else {
-                    views.setViewVisibility(R.id.widget_tt_bottom_pill, View.GONE)
-                }
             } catch (_: Exception) {}
         }
 
@@ -490,6 +460,7 @@ object MinarWidgetHelper {
 
                     views.setTextViewTextSize(nameIds[i], TypedValue.COMPLEX_UNIT_SP, vNameSize)
                     views.setTextViewTextSize(timeIds[i], TypedValue.COMPLEX_UNIT_SP, vTimeSize)
+                    views.setViewVisibility(dotIds[i], View.GONE)
 
                     if (isSmallHeight) {
                         views.setViewVisibility(subIds[i], View.GONE)
@@ -501,8 +472,7 @@ object MinarWidgetHelper {
                     }
 
                     if (isNext) {
-                        views.setInt(rowIds[i], "setBackgroundResource", style.accent.activeRowRes)
-                        views.setImageViewResource(dotIds[i], style.accent.dotRes)
+                        views.setInt(rowIds[i], "setBackgroundResource", 0)
                         views.setTextColor(nameIds[i], style.accent.accentColor)
                         views.setTextColor(subIds[i], style.accent.accentColor)
                         views.setTextColor(timeIds[i], style.accent.accentLightColor)
@@ -581,7 +551,7 @@ object MinarWidgetHelper {
                     val pTime = p.optString("time", "")
                     val isNext = p.optBoolean("isNext", false)
 
-                    val shortName = if (pName.length > 3) pName.substring(0, 3).uppercase() else pName.uppercase()
+                    val shortName = if (minWidth in 1..250 && pName.length > 3) pName.substring(0, 3) else pName
                     views.setTextViewText(nameIds[i], shortName)
                     views.setTextViewText(timeIds[i], pTime)
 
@@ -589,11 +559,11 @@ object MinarWidgetHelper {
                     views.setTextViewTextSize(timeIds[i], TypedValue.COMPLEX_UNIT_SP, barTimeSize)
 
                     if (isNext) {
-                        views.setInt(cellIds[i], "setBackgroundResource", style.accent.activeCellRes)
+                        views.setInt(cellIds[i], "setBackgroundResource", 0)
                         views.setTextColor(nameIds[i], style.accent.accentColor)
                         views.setTextColor(timeIds[i], style.accent.accentLightColor)
                     } else {
-                        views.setInt(cellIds[i], "setBackgroundResource", style.normalCellRes)
+                        views.setInt(cellIds[i], "setBackgroundResource", 0)
                         views.setTextColor(nameIds[i], style.labelColor)
                         views.setTextColor(timeIds[i], style.normalTextColor)
                     }

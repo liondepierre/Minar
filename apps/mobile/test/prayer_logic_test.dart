@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minar_mobile/l10n/app_strings.dart';
 import 'package:minar_mobile/models/calculation_method.dart';
@@ -5,10 +7,35 @@ import 'package:minar_mobile/models/prayer_schedule.dart';
 import 'package:minar_mobile/models/prayer_type.dart';
 import 'package:minar_mobile/models/weekly_schedule.dart';
 import 'package:minar_mobile/services/geocoding_service.dart';
+import 'package:minar_mobile/services/modern_notification_card_renderer.dart';
 import 'package:minar_mobile/services/notification_card_renderer.dart';
 
 void main() {
   group('Minar Core Prayer Logic Tests', () {
+    test('Pinned notification renders bounded compact and expanded images', () async {
+      final item = PrayerItem(type: PrayerType.maghrib, time: '16:51', dateTime: DateTime(2026, 11, 29, 16, 51));
+      final schedule = PrayerSchedule(
+        city: 'A very long city name that should not overlap the date',
+        country: 'A very long country name',
+        method: CalculationMethod.diyanet,
+        hijriDate: 'A very long date that should stay within its column',
+        gregorianDate: '29 November',
+        items: [item],
+      );
+      final next = NextPrayer(item: item, remaining: const Duration(hours: 2));
+      final compact = await ModernNotificationCardRenderer.renderMinimal(schedule: schedule, nextPrayer: next, useTurkish: false);
+      final expanded = await ModernNotificationCardRenderer.renderExpanded(schedule: schedule, nextPrayer: next, useTurkish: false);
+      expect(compact, isNotNull);
+      expect(expanded, isNotNull);
+      for (final (bytes, height) in [(compact!, 176), (expanded!, 520)]) {
+        final codec = await ui.instantiateImageCodec(bytes);
+        final frame = await codec.getNextFrame();
+        expect(frame.image.width, 1040);
+        expect(frame.image.height, height);
+        frame.image.dispose();
+        codec.dispose();
+      }
+    });
     test('Default calculation method is Diyanet (13)', () {
       expect(CalculationMethod.diyanet.id, 13);
       expect(CalculationMethod.fromId(null), CalculationMethod.diyanet);

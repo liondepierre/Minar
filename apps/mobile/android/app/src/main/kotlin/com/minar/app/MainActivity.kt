@@ -37,14 +37,12 @@ class MainActivity : FlutterActivity() {
         var lastTableBytes: ByteArray? = null
         var lastCompactBytes: ByteArray? = null
         var lastExpandedBytes: ByteArray? = null
-        var lastExpandedByDefault: Boolean = false
 
         fun postTableNotification(
             context: Context,
             bytes: ByteArray? = null,
             compactBytes: ByteArray? = null,
-            expandedBytes: ByteArray? = null,
-            expandedByDefault: Boolean = false
+            expandedBytes: ByteArray? = null
         ) {
             val effCompact = compactBytes ?: bytes ?: return
             val effExpanded = expandedBytes ?: bytes ?: effCompact
@@ -52,7 +50,6 @@ class MainActivity : FlutterActivity() {
             lastCompactBytes = effCompact
             lastExpandedBytes = effExpanded
             lastTableBytes = effExpanded
-            lastExpandedByDefault = expandedByDefault
 
             val compactBitmap = BitmapFactory.decodeByteArray(effCompact, 0, effCompact.size) ?: return
             val expandedBitmap = BitmapFactory.decodeByteArray(effExpanded, 0, effExpanded.size) ?: return
@@ -105,7 +102,7 @@ class MainActivity : FlutterActivity() {
                 .setSmallIcon(R.drawable.ic_notif_transparent)
                 .setLargeIcon(transparentLargeIcon)
                 .setCustomContentView(compactView)
-                .let { if (expandedByDefault) it.setCustomBigContentView(expandedView) else it }
+                .setCustomBigContentView(expandedView)
                 .setOngoing(true)
                 .setAutoCancel(false)
                 .setSilent(true)
@@ -131,7 +128,6 @@ class MainActivity : FlutterActivity() {
             lastTableBytes = null
             lastCompactBytes = null
             lastExpandedBytes = null
-            lastExpandedByDefault = false
             val nm = NotificationManagerCompat.from(context)
             nm.cancel(PINNED_NOTIF_ID)
         }
@@ -163,9 +159,8 @@ class MainActivity : FlutterActivity() {
                         val bytes = call.argument<ByteArray>("bytes")
                         val compactBytes = call.argument<ByteArray>("compactBytes")
                         val expandedBytes = call.argument<ByteArray>("expandedBytes")
-                        val expandedByDefault = call.argument<Boolean>("expandedByDefault") ?: false
                         if (compactBytes != null || expandedBytes != null || bytes != null) {
-                            postTableNotification(this, bytes, compactBytes, expandedBytes, expandedByDefault)
+                            postTableNotification(this, bytes, compactBytes, expandedBytes)
                             result.success(true)
                         } else {
                             result.error("INVALID_ARGS", "Missing image bytes", null)
@@ -257,22 +252,53 @@ class MainActivity : FlutterActivity() {
                     }
                     "installApk" -> {
                         val filePath = call.argument<String>("filePath")
-                        if (filePath != null) {
-                            installApk(filePath, result)
+                        val version = call.argument<String>("version")
+                        if (filePath != null && version != null) {
+                            installApk(filePath, version, result)
                         } else {
-                            result.error("INVALID_ARGS", "Missing filePath", null)
+                            result.error("INVALID_ARGS", "Missing filePath or version", null)
                         }
+                    }
+                    "validateApk" -> {
+                        val filePath = call.argument<String>("filePath")
+                        val version = call.argument<String>("version")
+                        result.success(filePath != null && version != null && isValidUpdate(filePath, version))
                     }
                     else -> result.notImplemented()
                 }
             }
     }
 
-    private fun installApk(filePath: String, result: MethodChannel.Result) {
+    @Suppress("DEPRECATION")
+    private fun isValidUpdate(filePath: String, version: String): Boolean {
+        return try {
+            val file = java.io.File(filePath).canonicalFile
+            if (file.parentFile != cacheDir.canonicalFile || !file.isFile) return false
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+            val archive = packageManager.getPackageArchiveInfo(file.path, flags) ?: return false
+            val installed = packageManager.getPackageInfo(packageName, flags)
+            if (archive.packageName != packageName || archive.versionName != version) return false
+            val archiveCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) archive.longVersionCode else archive.versionCode.toLong()
+            val installedCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installed.longVersionCode else installed.versionCode.toLong()
+            if (archiveCode <= installedCode) return false
+            val archiveSigners = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) archive.signingInfo?.apkContentsSigners else archive.signatures
+            val installedSigners = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installed.signingInfo?.apkContentsSigners else installed.signatures
+            archiveSigners != null && installedSigners != null && archiveSigners.isNotEmpty() &&
+                archiveSigners.size == installedSigners.size && archiveSigners.toSet() == installedSigners.toSet()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun installApk(filePath: String, version: String, result: MethodChannel.Result) {
         try {
             val file = java.io.File(filePath)
             if (!file.exists()) {
                 result.error("FILE_NOT_FOUND", "APK file does not exist", null)
+                return
+            }
+            if (!isValidUpdate(filePath, version)) {
+                result.error("INVALID_APK", "APK package, version, or signature does not match the installed app", null)
                 return
             }
 
@@ -295,6 +321,7 @@ class MainActivity : FlutterActivity() {
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(contentUri, "application/vnd.android.package-archive")
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+                clipData = android.content.ClipData.newRawUri("Minar update", contentUri)
             }
             startActivity(intent)
             result.success(true)

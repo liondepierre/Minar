@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import '../../models/calculation_method.dart';
 import '../../services/update_service.dart';
 import '../../state/prayer_controller.dart';
@@ -1055,22 +1054,6 @@ class _SettingsSheetState extends State<SettingsSheet> {
                           ),
                           if (c.pinnedNotificationEnabled) ...[
                             const SizedBox(height: 4),
-                            SwitchListTile.adaptive(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(c.strings.expandNotificationByDefault,
-                                  style: const TextStyle(
-                                      color: MinarTheme.textPrimary,
-                                      fontSize: 13)),
-                              subtitle: Text(
-                                  c.strings.expandNotificationCaption,
-                                  style: const TextStyle(
-                                      color: MinarTheme.textSecondary,
-                                      fontSize: 10.5)),
-                              value: c.pinnedExpandedByDefault,
-                              activeColor: MinarTheme.goldWarm,
-                              onChanged: (expanded) =>
-                                  c.setPinnedExpandedByDefault(expanded),
-                            ),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 14, vertical: 2),
@@ -1885,17 +1868,18 @@ class _SettingsSheetState extends State<SettingsSheet> {
 
       if (!context.mounted) return;
 
-      // Check if latest APK is already downloaded in cache
       const updater = MethodChannel('com.minar.app/updater');
       String? cachedApkPath;
       try {
         final cacheDir = await updater.invokeMethod<String>('getCacheDir');
-        final candidatePath =
-            '${cacheDir ?? '/data/user/0/com.minar.app/cache'}/minar-update.apk';
-        final candidateFile = File(candidatePath);
-        if (await candidateFile.exists() &&
-            await candidateFile.length() > 10000000) {
-          cachedApkPath = candidatePath;
+        if (isNewer && cacheDir != null) {
+          final candidate = await _updateService.cachedApk(Directory(cacheDir), updateResult.release);
+          if (candidate != null && await updater.invokeMethod<bool>('validateApk', {
+                'filePath': candidate.path,
+                'version': latestTag,
+              }) == true) {
+            cachedApkPath = candidate.path;
+          }
         }
       } catch (_) {}
 
@@ -1919,6 +1903,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   final canInstall = await updater
                           .invokeMethod<bool>('canRequestPackageInstalls') ??
                       true;
+                    if (!ctx.mounted) return;
                   if (!canInstall) {
                     setDialogState(() {
                       downloadError =
@@ -1929,8 +1914,10 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   }
                   await updater.invokeMethod('installApk', {
                     'filePath': downloadedPath,
+                    'version': latestTag,
                   });
                 } catch (e) {
+                  if (!ctx.mounted) return;
                   setDialogState(() {
                     downloadError =
                         widget.controller.strings.installError(e.toString());
@@ -1949,37 +1936,24 @@ class _SettingsSheetState extends State<SettingsSheet> {
                 });
 
                 try {
-                  final cacheDir =
-                      await updater.invokeMethod<String>('getCacheDir');
-                  final targetPath =
-                      '${cacheDir ?? '/data/user/0/com.minar.app/cache'}/minar-update.apk';
-                  final targetFile = File(targetPath);
-                  if (await targetFile.exists()) {
-                    await targetFile.delete();
+                  final cacheDir = await updater.invokeMethod<String>('getCacheDir');
+                  if (cacheDir == null) throw StateError('Cache unavailable');
+                  final file = await _updateService.downloadApk(
+                    Directory(cacheDir), updateResult.release,
+                    onProgress: (progress) {
+                      if (ctx.mounted) setDialogState(() => downloadProgress = progress ?? 0);
+                    },
+                  );
+                  final valid = await updater.invokeMethod<bool>('validateApk', {
+                    'filePath': file.path,
+                    'version': latestTag,
+                  });
+                  if (valid != true) {
+                    await file.delete();
+                    throw StateError('APK package, version, or signature does not match');
                   }
-
-                  final client = http.Client();
-                  final req = http.Request('GET', Uri.parse(targetApkUrl));
-                  final streamedRes = await client.send(req);
-                  final totalBytes = streamedRes.contentLength ?? 0;
-                  int receivedBytes = 0;
-
-                  final sink = targetFile.openWrite();
-                  await streamedRes.stream.listen((chunk) {
-                    sink.add(chunk);
-                    receivedBytes += chunk.length;
-                    if (totalBytes > 0) {
-                      final p = (receivedBytes / totalBytes).clamp(0.0, 1.0);
-                      setDialogState(() {
-                        downloadProgress = p;
-                      });
-                    }
-                  }).asFuture();
-                  await sink.flush();
-                  await sink.close();
-                  client.close();
-
-                  downloadedPath = targetPath;
+                  if (!ctx.mounted) return;
+                  downloadedPath = file.path;
                   setDialogState(() {
                     isDownloading = false;
                     isDownloaded = true;
@@ -1989,6 +1963,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   // Trigger install
                   await triggerInstallOnly();
                 } catch (e) {
+                  if (!ctx.mounted) return;
                   setDialogState(() {
                     isDownloading = false;
                     downloadError = widget.controller.strings.downloadError;
@@ -2131,7 +2106,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   actions: [
                     if (isNewer)
                       TextButton(
-                        onPressed: () => _openUrl(releaseUrl),
+                        onPressed: () => _openUrl(apkUrl ?? releaseUrl),
                         style: TextButton.styleFrom(
                             foregroundColor: MinarTheme.textSecondary),
                         child: const Text('GitHub',

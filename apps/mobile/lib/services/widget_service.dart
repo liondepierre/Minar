@@ -38,6 +38,7 @@ class WidgetService {
         'gregorianDate': schedule.gregorianDate,
         'useTurkish': useTurkish,
         'nextName': nextName,
+        'nextArabic': nextPrayer?.item.type.arabicName ?? '',
         'nextTime': nextTime,
         'nextRemaining': nextRemaining,
         'isTomorrowFajr': nextPrayer?.isTomorrowFajr ?? false,
