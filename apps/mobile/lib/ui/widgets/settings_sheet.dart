@@ -7,8 +7,8 @@ import '../../models/calculation_method.dart';
 import '../../state/prayer_controller.dart';
 import '../theme.dart';
 
-const String kAppVersion = '1.2.2';
-const int kAppBuild = 13;
+const String kAppVersion = '1.2.3';
+const int kAppBuild = 14;
 
 const Map<String, List<String>> _popularLocations = {
   'Japan': [
@@ -999,7 +999,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                     ),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
-                        value: const ['table', 'compact', 'minimal', 'hero']
+                        value: const ['table', 'compact', 'minimal']
                                 .contains(c.pinnedNotificationStyle)
                             ? c.pinnedNotificationStyle
                             : 'table',
@@ -1028,14 +1028,6 @@ class _SettingsSheetState extends State<SettingsSheet> {
                             value: 'minimal',
                             child: Text(
                               c.strings.minimalSingleLine,
-                              style: const TextStyle(
-                                  color: MinarTheme.textPrimary, fontSize: 13),
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: 'hero',
-                            child: Text(
-                              c.strings.expandableHero,
                               style: const TextStyle(
                                   color: MinarTheme.textPrimary, fontSize: 13),
                             ),
