@@ -292,7 +292,13 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
     val accent = LocalAccent.current
     val gold = Color(accent.color)
     val bright = Color(accent.bright)
-    val showHeader = height >= 125 && (data.scale <= 1.2f || height >= 200)
+    val grid = data.scale > 1.2f && height >= 125
+    val showHeader = height >= 125 && (!grid || height >= 260)
+    val gridScale = if (grid) minOf(data.scale,
+        (((height - 40f) / 2f / maxOf(context.resources.configuration.fontScale, 1.5f) - 7f) / 20f)
+            .coerceAtLeast(.7f)) else data.scale
+    val current = data.today.firstOrNull { it.timestamp == data.previous?.timestamp }
+        ?: data.today.firstOrNull { it.timestamp == data.next?.timestamp }
     Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
         if (showHeader) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
@@ -301,28 +307,31 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
             }
             Spacer(GlanceModifier.height(6.dp))
         }
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-            for (p in data.today.take(6)) {
-                val active = p.id == data.next?.id && p.timestamp == data.next.timestamp
-                Column(
-                    GlanceModifier.defaultWeight().then(
-                        if (active) GlanceModifier.background(ImageProvider(accent.pill))
-                        else GlanceModifier
-                    ).padding(vertical = 3.dp),
-                    horizontalAlignment = Alignment.Horizontal.CenterHorizontally
-                ) {
-                    Label(if (active) "●" else " ", 7f, gold)
-                    val columnWidth = (width - if (height < 100 || width < 180) 16f else 28f) / 6f - 6f
-                    Label(data.name(p), fitSize(context, data.name(p), 9f * data.scale, columnWidth),
-                        if (active) gold else secondary,
-                        align = TextAlign.Center)
-                    if (width >= 390 && data.dual) {
-                        Label(data.otherName(p), fitSize(context, data.otherName(p), 8f * data.scale, columnWidth),
-                            muted, align = TextAlign.Center)
+        val groups = if (grid) data.today.take(6).chunked(3) else listOf(data.today.take(6))
+        for (group in groups) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
+                for (p in group) {
+                    val active = p.timestamp == current?.timestamp
+                    Column(
+                        GlanceModifier.defaultWeight().then(
+                            if (active) GlanceModifier.background(ImageProvider(accent.pill))
+                            else GlanceModifier
+                        ).padding(vertical = if (grid) 1.dp else 3.dp),
+                        horizontalAlignment = Alignment.Horizontal.CenterHorizontally
+                    ) {
+                        if (!grid) Label(if (active) "●" else " ", 7f, gold)
+                        val columnWidth = (width - if (height < 100 || width < 180) 16f else 28f) / group.size - 6f
+                        Label(data.name(p), fitSize(context, data.name(p), 9f * gridScale, columnWidth),
+                            if (active) gold else secondary,
+                            align = TextAlign.Center)
+                        if (!grid && width >= 390 && data.dual) {
+                            Label(data.otherName(p), fitSize(context, data.otherName(p), 8f * data.scale, columnWidth),
+                                muted, align = TextAlign.Center)
+                        }
+                        Label(p.time, fitSize(context, p.time, 11f * gridScale, columnWidth, true),
+                            if (active) bright else ink, true,
+                            align = TextAlign.Center)
                     }
-                    Label(p.time, fitSize(context, p.time, 11f * data.scale, columnWidth, true),
-                        if (active) bright else ink, true,
-                        align = TextAlign.Center)
                 }
             }
         }
@@ -336,10 +345,15 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
 @Composable
 private fun ScheduleRows(data: WidgetData, dense: Boolean) {
     val gold = Color(LocalAccent.current.color)
+    val accent = LocalAccent.current
+    val current = data.today.firstOrNull { it.timestamp == data.previous?.timestamp }
+        ?: data.today.firstOrNull { it.timestamp == data.next?.timestamp }
     Column(GlanceModifier.fillMaxWidth()) {
         for ((index, p) in data.today.take(6).withIndex()) {
-            val active = p.id == data.next?.id && p.timestamp == data.next.timestamp
-            Row(GlanceModifier.fillMaxWidth().padding(vertical = if (dense) 1.dp else 3.dp),
+            val active = p.timestamp == current?.timestamp
+            Row(GlanceModifier.fillMaxWidth().then(
+                if (active) GlanceModifier.background(ImageProvider(accent.pill)) else GlanceModifier
+            ).padding(vertical = if (dense) 1.dp else 3.dp),
                 verticalAlignment = Alignment.Vertical.CenterVertically) {
                 Label(data.name(p), (if (dense) 10f else 12f) * data.scale,
                     if (active) gold else ink, active, modifier = GlanceModifier.defaultWeight())

@@ -19,6 +19,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
+import com.minar.app.notifications.PinnedNotificationHandler
 
 class MainActivity : FlutterActivity() {
     companion object {
@@ -49,27 +50,36 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NOTIFICATION_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "showPinnedNotification" -> {
+                    "mutedPrayerEpoch" -> result.success(PinnedNotificationHandler.mutedEpoch(this))
+                    "getLocalTimeZone" -> {
+                        result.success(java.util.TimeZone.getDefault().id)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "minar/pinned_notification")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "enableAndUpdate", "update" -> {
                         val arguments = call.arguments as? Map<*, *>
                         if (arguments == null) {
                             result.error("INVALID_ARGS", "Missing notification data", null)
                         } else {
                             try {
-                                PinnedNotificationHandler.saveAndPost(this, JSONObject(arguments))
-                                result.success(true)
+                                PinnedNotificationHandler.saveAndPost(this, JSONObject(arguments),
+                                    call.method == "enableAndUpdate")
+                                result.success(null)
                             } catch (error: Exception) {
                                 result.error("NOTIFICATION_ERROR", error.message, null)
                             }
                         }
                     }
-                    "cancelPinnedTable" -> {
+                    "disable" -> {
                         PinnedNotificationHandler.cancel(this)
-                        result.success(true)
+                        result.success(null)
                     }
-                    "mutedPrayerEpoch" -> result.success(PinnedNotificationHandler.mutedEpoch(this))
-                    "getLocalTimeZone" -> {
-                        result.success(java.util.TimeZone.getDefault().id)
-                    }
+                    "isEnabled" -> result.success(PinnedNotificationHandler.isEnabled(this))
                     else -> result.notImplemented()
                 }
             }

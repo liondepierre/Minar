@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../l10n/app_strings.dart';
 import '../models/prayer_schedule.dart';
 import '../models/weekly_schedule.dart';
+import 'pinned_notification_service.dart';
 
 Map<String, Object> pinnedNotificationPayload(
   PrayerSchedule schedule,
@@ -45,6 +46,7 @@ Map<String, Object> pinnedNotificationPayload(
       'refreshLabel': strings.widgetRefresh,
       'muteLabel': strings.muteNextPrayer,
       'openLabel': strings.openApp,
+      'unpinLabel': strings.unpin,
       'alertsEnabled': alertsEnabled,
       'days': [
         for (final (dayIndex, day)
@@ -79,6 +81,7 @@ class NotificationService {
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
+  final PinnedNotificationService pinned = PinnedNotificationService();
   bool _isInitialized = false;
 
   Future<void> init() async {
@@ -167,6 +170,7 @@ class NotificationService {
     String labelFormat = 'dual',
     List<PrayerSchedule>? days,
     bool alertsEnabled = true,
+    bool enable = false,
   }) async {
     if (nextPrayer == null) return;
     final label =
@@ -176,17 +180,20 @@ class NotificationService {
         '${nextPrayer.formatRemaining(strings)} ${strings.remaining}';
     try {
       if (Platform.isAndroid) {
-        await _nativeChannel.invokeMethod(
-            'showPinnedNotification',
-            pinnedNotificationPayload(schedule, nextPrayer,
-                useTurkish: useTurkish,
-                strings: strings,
-                style: style,
-                theme: theme,
-                accent: accent,
-                labelFormat: labelFormat,
-                days: days,
-                alertsEnabled: alertsEnabled));
+        final payload = pinnedNotificationPayload(schedule, nextPrayer,
+            useTurkish: useTurkish,
+            strings: strings,
+            style: style,
+            theme: theme,
+            accent: accent,
+            labelFormat: labelFormat,
+            days: days,
+            alertsEnabled: alertsEnabled);
+        if (enable) {
+          await pinned.enablePayload(payload);
+        } else {
+          await pinned.updatePayload(payload);
+        }
         return;
       }
 
@@ -205,15 +212,17 @@ class NotificationService {
       );
     } catch (error, stack) {
       debugPrint('Failed to update pinned notification: $error\n$stack');
+      rethrow;
     }
   }
 
   Future<void> cancelPinnedNotification() async {
     if (Platform.isAndroid) {
       try {
-        await _nativeChannel.invokeMethod('cancelPinnedTable');
+        await pinned.disable();
       } catch (error, stack) {
         debugPrint('Failed to disable pinned notification: $error\n$stack');
+        rethrow;
       }
     }
     try {

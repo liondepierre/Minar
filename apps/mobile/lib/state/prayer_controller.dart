@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/widgets.dart';
 import '../models/calculation_method.dart';
 import '../models/prayer_schedule.dart';
@@ -26,6 +27,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   bool _isLoading = false;
   String? _errorMessage;
   Timer? _ticker;
+  bool _disposed = false;
 
   PrayerController(this._storage) {
     WidgetsBinding.instance.addObserver(this);
@@ -38,6 +40,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       unawaited(syncWidgets());
     }
     _startTicker();
+    unawaited(_reconcilePinnedState());
     if (notificationsEnabled || pinnedNotificationEnabled) {
       _notifications.requestPermissions();
     }
@@ -91,9 +94,36 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  WeeklySchedule? get weeklySchedule => _weeklySchedule;
-  PrayerSchedule? get schedule => _schedule;
-  int get selectedDayIndex => _selectedDayIndex;
+  WeeklySchedule? get weeklySchedule {
+    final weekly = _weeklySchedule;
+    if (weekly == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final remaining =
+        weekly.days.where((day) => !day.effectiveDate.isBefore(today)).toList();
+    if (remaining.isEmpty) return null;
+    return WeeklySchedule(
+      city: weekly.city,
+      country: weekly.country,
+      method: weekly.method,
+      days: remaining,
+    );
+  }
+
+  PrayerSchedule? get schedule {
+    final weekly = _weeklySchedule;
+    if (weekly != null) {
+      return weekly.days
+          .where((day) => day.isSameDay(DateTime.now()))
+          .firstOrNull;
+    }
+    return _schedule?.isSameDay(DateTime.now()) == true ? _schedule : null;
+  }
+
+  int get selectedDayIndex {
+    final count = weeklySchedule?.days.length ?? 1;
+    return _selectedDayIndex.clamp(0, count - 1);
+  }
 
   /// Returns the schedule currently displayed on the home screen page.
   PrayerSchedule get displayedSchedule {
@@ -104,7 +134,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     return _schedule ?? defaultSchedule(city, country);
   }
 
-  /// Returns tomorrow's schedule when past Isha, otherwise today's schedule.
+  /// Returns today's schedule.
   PrayerSchedule get effectiveSchedule {
     if (_weeklySchedule != null) {
       return _weeklySchedule!.effectiveSchedule();
@@ -113,7 +143,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
+  String? get errorMessage =>
+      _errorMessage ?? (schedule == null ? strings.widgetRefresh : null);
 
   String get city => _storage.city;
   String get country => _storage.country;
@@ -142,17 +173,13 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   /// When current time is past today's Isha, accurately shows tomorrow's Fajr
   /// with tomorrow's real time and date.
   NextPrayer? get nextPrayer {
-    final today = _schedule;
+    if (_weeklySchedule != null) return _weeklySchedule!.nextPrayer();
+    final today = schedule;
     if (today == null) return null;
     final raw = today.nextPrayer();
     if (raw != null && !raw.isTomorrowFajr) return raw;
 
-    final tomorrow = _weeklySchedule?.tomorrow;
-    if (tomorrow != null) {
-      final tNext = tomorrow.nextPrayer();
-      if (tNext != null) return tNext;
-    }
-    return raw;
+    return raw?.isTomorrowFajr == true ? null : raw;
   }
 
   void selectDayIndex(int index) {
@@ -466,12 +493,19 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> togglePinnedNotification() async {
-    _storage.pinnedNotificationEnabled = !_storage.pinnedNotificationEnabled;
-    if (_storage.pinnedNotificationEnabled && _schedule != null) {
-      await _notifications.requestPermissions();
-      await syncPinnedNotification();
-    } else {
-      await _notifications.cancelPinnedNotification();
+    _errorMessage = null;
+    try {
+      if (pinnedNotificationEnabled) {
+        await _notifications.cancelPinnedNotification();
+        _storage.pinnedNotificationEnabled = false;
+      } else if (nextPrayer == null) {
+        _errorMessage = 'Open Minar to update prayer times before pinning.';
+      } else {
+        await syncPinnedNotification(enable: true);
+        _storage.pinnedNotificationEnabled = true;
+      }
+    } catch (error) {
+      _errorMessage = 'Could not change pinned notification: $error';
     }
     notifyListeners();
   }
@@ -504,8 +538,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  Future<void> syncPinnedNotification() async {
-    if (!pinnedNotificationEnabled || _schedule == null) return;
+  Future<void> syncPinnedNotification({bool enable = false}) async {
+    if ((!enable && !pinnedNotificationEnabled) || schedule == null) return;
     await _notifications.updatePinnedNotification(
       effectiveSchedule,
       nextPrayer,
@@ -517,6 +551,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       labelFormat: pinnedLabels,
       days: _weeklySchedule?.days,
       alertsEnabled: notificationsEnabled,
+      enable: enable,
     );
   }
 
@@ -679,14 +714,28 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _startTicker();
+      unawaited(_reconcilePinnedState());
       notifyListeners();
     } else {
       _ticker?.cancel();
     }
   }
 
+  Future<void> _reconcilePinnedState() async {
+    if (!Platform.isAndroid || !pinnedNotificationEnabled) return;
+    try {
+      if (!await _notifications.pinned.isEnabled() && !_disposed) {
+        _storage.pinnedNotificationEnabled = false;
+        notifyListeners();
+      }
+    } catch (error) {
+      debugPrint('Failed to check pinned notification: $error');
+    }
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     super.dispose();

@@ -903,6 +903,13 @@ class AppStrings {
         'ar' => 'افتح التطبيق',
         _ => 'Open app',
       };
+  String get unpin => switch (code) {
+        'tr' => 'Sabitlemeyi kaldır',
+        'da' => 'Fjern fastgørelse',
+        'de' => 'Anheftung lösen',
+        'ar' => 'إلغاء التثبيت',
+        _ => 'Unpin',
+      };
   String get pinnedNext => switch (code) {
         'tr' => 'Sonraki vakit',
         'da' => 'Næste bøn',

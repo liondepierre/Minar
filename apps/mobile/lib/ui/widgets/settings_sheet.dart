@@ -1184,8 +1184,17 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                   ),
                                   value: c.pinnedNotificationEnabled,
                                   activeColor: MinarTheme.goldWarm,
-                                  onChanged: (_) =>
-                                      c.togglePinnedNotification(),
+                                  onChanged: (_) async {
+                                    await c.togglePinnedNotification();
+                                    if (context.mounted &&
+                                        c.errorMessage != null) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                            content: Text(c.errorMessage!)),
+                                      );
+                                    }
+                                  },
                                 ),
                                 if (c.pinnedNotificationEnabled) ...[
                                   _settingsDropdown(
@@ -1212,18 +1221,13 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                     onChanged: c.setPinnedTheme,
                                   ),
                                   const SizedBox(height: 12),
-                                  _settingsDropdown(
-                                    label: c.strings.pinnedAccent,
-                                    value: c.pinnedAccent,
-                                    options: const {
-                                      'gold': 'Gold',
-                                      'emerald': 'Emerald',
-                                      'white': 'White',
-                                      'blue': 'Sky Blue',
-                                      'rose': 'Rose',
-                                    },
-                                    onChanged: c.setPinnedAccent,
-                                  ),
+                                  Text(c.strings.pinnedAccent,
+                                      style: const TextStyle(
+                                          color: MinarTheme.textPrimary,
+                                          fontSize: 13)),
+                                  const SizedBox(height: 6),
+                                  _accentPicker(
+                                      c.pinnedAccent, c.setPinnedAccent),
                                   const SizedBox(height: 12),
                                   _settingsDropdown(
                                     label: c.strings.pinnedLabels,
@@ -1254,18 +1258,13 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                   onChanged: c.setWidgetStyle,
                                 ),
                                 const SizedBox(height: 16),
-                                _settingsDropdown(
-                                  label: c.strings.widgetAccentColor,
-                                  value: c.widgetAccent,
-                                  options: const {
-                                    'gold': 'Gold',
-                                    'emerald': 'Emerald',
-                                    'white': 'White',
-                                    'blue': 'Sky Blue',
-                                    'rose': 'Rose',
-                                  },
-                                  onChanged: c.setWidgetAccent,
-                                ),
+                                Text(c.strings.widgetAccentColor,
+                                    style: const TextStyle(
+                                        color: MinarTheme.textPrimary,
+                                        fontSize: 13)),
+                                const SizedBox(height: 6),
+                                _accentPicker(
+                                    c.widgetAccent, c.setWidgetAccent),
                                 const SizedBox(height: 16),
                                 _settingsDropdown(
                                   label: c.strings.widgetTextSize,
@@ -1349,6 +1348,20 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                       const SizedBox(width: 8),
                                       _buildAppThemeChip(
                                           'Royal Navy', 'royal', c),
+                                      const SizedBox(width: 8),
+                                      _buildAppThemeChip(
+                                          'Minar Navy', 'navy', c),
+                                      const SizedBox(width: 8),
+                                      _buildAppThemeChip(
+                                          'Frosted Glass', 'glass', c),
+                                      const SizedBox(width: 8),
+                                      _buildAppThemeChip(
+                                          'Burgundy', 'burgundy', c),
+                                      const SizedBox(width: 8),
+                                      _buildAppThemeChip('Slate', 'slate', c),
+                                      const SizedBox(width: 8),
+                                      _buildAppThemeChip(
+                                          'Deep Teal', 'teal', c),
                                     ],
                                   ),
                                 ),
@@ -1362,27 +1375,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                       fontSize: 13),
                                 ),
                                 const SizedBox(height: 6),
-                                SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    children: [
-                                      _buildAppAccentDot('Gold', 'gold',
-                                          const Color(0xFFE8C582), c),
-                                      const SizedBox(width: 8),
-                                      _buildAppAccentDot('Emerald', 'emerald',
-                                          const Color(0xFF4ADE80), c),
-                                      const SizedBox(width: 8),
-                                      _buildAppAccentDot(
-                                          'White', 'white', Colors.white, c),
-                                      const SizedBox(width: 8),
-                                      _buildAppAccentDot('Sky Blue', 'blue',
-                                          const Color(0xFF60A5FA), c),
-                                      const SizedBox(width: 8),
-                                      _buildAppAccentDot('Rose', 'rose',
-                                          const Color(0xFFF472B6), c),
-                                    ],
-                                  ),
-                                ),
+                                _accentPicker(c.appAccent, c.setAppAccent),
                                 const SizedBox(height: 18),
 
                                 // App Typography (7 Fonts with Live Previews)
@@ -1792,11 +1785,32 @@ class _SettingsSheetState extends State<SettingsSheet> {
     );
   }
 
-  Widget _buildAppAccentDot(
-      String label, String value, Color color, PrayerController c) {
-    final isSelected = c.appAccent == value;
+  Widget _accentPicker(String selected, ValueChanged<String> onChanged) {
+    const colors = {
+      'gold': ('Gold', Color(0xFFE8C582)),
+      'emerald': ('Emerald', Color(0xFF4ADE80)),
+      'white': ('White', Colors.white),
+      'blue': ('Sky Blue', Color(0xFF60A5FA)),
+      'rose': ('Rose', Color(0xFFF472B6)),
+    };
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final entry in colors.entries) ...[
+            _buildAccentDot(entry.value.$1, entry.key, entry.value.$2,
+                selected == entry.key, onChanged),
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccentDot(String label, String value, Color color,
+      bool isSelected, ValueChanged<String> onChanged) {
     return GestureDetector(
-      onTap: () => c.setAppAccent(value),
+      onTap: () => onChanged(value),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(

@@ -27,6 +27,36 @@ class MinarTheme {
 
   static void applyTheme({String theme = 'midnight', String accent = 'gold'}) {
     switch (theme) {
+      case 'navy':
+        midnightTop = const Color(0xFF0E1628);
+        midnightBottom = const Color(0xFF0E1628);
+        surfaceSolid = const Color(0xFF141E35);
+        surfaceSubtle = const Color(0xFF1A2742);
+        break;
+      case 'glass':
+        midnightTop = const Color(0xFF1B2940);
+        midnightBottom = const Color(0xFF0E1628);
+        surfaceSolid = const Color(0xFF18243A);
+        surfaceSubtle = const Color(0xFF24334B);
+        break;
+      case 'burgundy':
+        midnightTop = const Color(0xFF25131F);
+        midnightBottom = const Color(0xFF100A11);
+        surfaceSolid = const Color(0xFF2C1926);
+        surfaceSubtle = const Color(0xFF3B2131);
+        break;
+      case 'slate':
+        midnightTop = const Color(0xFF202936);
+        midnightBottom = const Color(0xFF101722);
+        surfaceSolid = const Color(0xFF273240);
+        surfaceSubtle = const Color(0xFF334151);
+        break;
+      case 'teal':
+        midnightTop = const Color(0xFF092426);
+        midnightBottom = const Color(0xFF041112);
+        surfaceSolid = const Color(0xFF103034);
+        surfaceSubtle = const Color(0xFF174248);
+        break;
       case 'amoled':
         midnightTop = const Color(0xFF050505);
         midnightBottom = const Color(0xFF000000);

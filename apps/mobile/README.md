@@ -58,8 +58,10 @@ labels, accent, and text size can be changed in Minar's settings. Launcher
 previews use sample prayer times; the widgets use your saved schedule. Larger
 text may require resizing a widget; compact timelines prioritize prayer times
 over the optional header when the largest text sizes are selected. The glass
-theme is translucent;
-Android home screen widgets cannot blur the wallpaper behind them.
+theme is translucent; Android home screen widgets cannot blur the wallpaper
+behind them. The app's Frosted Glass theme uses an opaque dark approximation.
+The dashboard and timeline highlight the current prayer period; the hero
+continues to show the next prayer.
 
 The previous Android widgets were replaced. After updating, remove any old
 Minar widgets and add the new widgets again. Widgets use cached prayer times
@@ -73,7 +75,8 @@ styles, plus theme, accent, and prayer-label choices. The system style follows
 Android's own notification appearance. A native countdown runs without a
 background Dart timer; cached schedules refresh the notification at prayer
 times and midnight and restore it after reboot. Open the app to refresh an
-expired schedule. Exact-alarm restrictions can delay updates.
+expired schedule. Exact-alarm restrictions can delay updates. The notification
+also has an Unpin action that turns off persistence.
 
 Android decides whether notifications appear expanded. On Android 14 and
 newer, ongoing notifications may be swiped away; Minar attempts to restore

@@ -92,6 +92,7 @@ class PrayerSchedule {
 
   NextPrayer? nextPrayer([DateTime? currentTime]) {
     final now = currentTime ?? DateTime.now();
+    if (items.isEmpty) return null;
 
     for (final item in items) {
       if (item.dateTime.isAfter(now)) {

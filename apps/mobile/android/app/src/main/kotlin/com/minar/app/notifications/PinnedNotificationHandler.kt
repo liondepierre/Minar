@@ -1,4 +1,4 @@
-package com.minar.app
+package com.minar.app.notifications
 
 import android.app.AlarmManager
 import android.app.Notification
@@ -19,19 +19,24 @@ import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.dexterous.flutterlocalnotifications.MinarScheduledNotificationAccess
+import com.minar.app.MainActivity
+import com.minar.app.R
 import org.json.JSONObject
 import java.util.Calendar
 
 object PinnedNotificationHandler {
     private const val TAG = "MinarPinned"
-    private const val PREFS = "minar_pinned_native"
+    private const val PREFS = "minar_pinned_prefs"
     private const val DATA = "data"
+    private const val ENABLED = "is_pinned_enabled"
     private const val MUTED = "muted_epoch"
-    private const val ID = 888
-    private const val CHANNEL = "minar_pinned_v4"
+    private const val ID = 9001
+    private const val CHANNEL = "minar_pinned_prayer"
     private const val REFRESH = "com.minar.app.PINNED_REFRESH"
     private const val DISMISS = "com.minar.app.PINNED_DISMISS"
     private const val MUTE = "com.minar.app.PINNED_MUTE"
+    const val UNPIN = "com.minar.app.PINNED_UNPIN"
+    const val SWIPED = "com.minar.app.PINNED_DISMISS"
 
     private data class Prayer(
         val timestamp: Long, val tr: String, val en: String, val ar: String,
@@ -42,23 +47,41 @@ object PinnedNotificationHandler {
         val today: Day?, val next: Prayer?, val progress: Int, val nextUpdate: Long?
     )
 
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context): android.content.SharedPreferences {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.contains(ENABLED)) {
+            val legacy = context.getSharedPreferences("minar_pinned_native", Context.MODE_PRIVATE)
+            val data = legacy.getString(DATA, null)
+            prefs.edit().putBoolean(ENABLED, data != null)
+                .putString(DATA, data).putLong(MUTED, legacy.getLong(MUTED, 0)).apply()
+            NotificationManagerCompat.from(context).cancel(888)
+        }
+        return prefs
+    }
+    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(ENABLED, false)
     fun mutedEpoch(context: Context): Long = prefs(context).getLong(MUTED, 0)
 
-    fun saveAndPost(context: Context, data: JSONObject) {
+    fun saveAndPost(context: Context, data: JSONObject, enable: Boolean) {
         data.getJSONArray("days")
-        prefs(context).edit().putString(DATA, data.toString()).apply()
+        val prefs = prefs(context)
+        if (!enable && !prefs.getBoolean(ENABLED, false)) return
+        prefs.edit().putBoolean(ENABLED, true).putString(DATA, data.toString()).apply()
         post(context, data)
     }
 
     fun cancel(context: Context) {
-        prefs(context).edit().remove(DATA).apply()
+        prefs(context).edit().putBoolean(ENABLED, false).remove(DATA).apply()
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         alarm.cancel(broadcast(context, REFRESH))
         NotificationManagerCompat.from(context).cancel(ID)
     }
 
     fun receive(context: Context, intent: Intent?) {
+        if (intent?.action == UNPIN) {
+            cancel(context)
+            return
+        }
+        if (!isEnabled(context)) return
         val raw = prefs(context).getString(DATA, null) ?: return
         try {
             val data = JSONObject(raw)
@@ -112,7 +135,8 @@ object PinnedNotificationHandler {
 
     private fun broadcast(context: Context, action: String, prayerEpoch: Long = 0): PendingIntent =
         PendingIntent.getBroadcast(context, 0,
-            Intent(context, PinnedNotificationRestoreReceiver::class.java).setAction(action)
+            Intent(context, if (action == DISMISS || action == UNPIN)
+                PinnedNotificationDismissReceiver::class.java else PinnedNotificationBootReceiver::class.java).setAction(action)
                 .putExtra("prayer_epoch", prayerEpoch),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
@@ -163,7 +187,9 @@ object PinnedNotificationHandler {
         val valid = snapshot.today != null && next != null
         val location = data.optString("location")
         val style = data.optString("style", "next")
-        val title = if (valid) label(next!!, data.optString("labelFormat", "dual"))
+        val title = if (valid && style == "compact")
+                        "${label(next!!, data.optString("labelFormat", "dual"))} · ${next.time}"
+                    else if (valid) label(next!!, data.optString("labelFormat", "dual"))
                     else data.optString("refreshLabel", "Open Minar to update prayer times")
         val fontScale = context.resources.configuration.fontScale
         view.setTextViewTextSize(R.id.notif_title, TypedValue.COMPLEX_UNIT_DIP,
@@ -171,7 +197,8 @@ object PinnedNotificationHandler {
         view.setTextViewTextSize(R.id.notif_countdown, TypedValue.COMPLEX_UNIT_DIP,
             (13f * fontScale).coerceAtMost(18f))
         view.setTextViewTextSize(R.id.notif_subtitle, TypedValue.COMPLEX_UNIT_DIP,
-            ((if (style == "compact" || style == "schedule") 10f else 11f) * fontScale).coerceAtMost(14f))
+            ((if (style == "compact" || style == "schedule") 10f else 11f) * fontScale)
+                .coerceAtMost(if (style == "compact" || style == "schedule") 11f else 14f))
         view.setTextViewTextSize(R.id.notif_time, TypedValue.COMPLEX_UNIT_DIP,
             (11f * fontScale).coerceAtMost(14f))
         view.setTextViewText(R.id.notif_title, title)
@@ -179,10 +206,10 @@ object PinnedNotificationHandler {
             if (valid && style != "compact" && style != "schedule") next!!.time else "")
         val subtitle = when {
             !valid -> ""
-            style == "compact" || style == "schedule" ->
+            style == "schedule" || style == "compact" ->
                 snapshot.today!!.prayers.joinToString("  ") { it.time }
             style == "minimal" -> snapshot.today!!.hijri
-            else -> location
+            else -> data.optString("subtitle", location)
         }
         view.setTextViewText(R.id.notif_subtitle, subtitle)
         view.setViewVisibility(R.id.notif_countdown, if (valid) View.VISIBLE else View.GONE)
@@ -236,6 +263,9 @@ object PinnedNotificationHandler {
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setColor(accentColor)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setWhen(next?.timestamp ?: now)
+            .setUsesChronometer(valid)
+            .setChronometerCountDown(true)
 
         if (data.optString("style") == "native") {
             if (valid) {
@@ -253,7 +283,7 @@ object PinnedNotificationHandler {
             fillView(context, collapsed, data, state, accentColor, false)
             builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomContentView(collapsed)
-            if (data.optString("style") != "minimal") {
+            if (data.optString("style") == "schedule") {
                 val config = context.resources.configuration
                 val grid = config.smallestScreenWidthDp <= 360 || config.fontScale >= 1.25f
                 val expanded = RemoteViews(context.packageName,
@@ -277,6 +307,15 @@ object PinnedNotificationHandler {
                 broadcast(context, MUTE, next.timestamp))
         }
         builder.addAction(0, data.optString("openLabel", "Open app"), open)
-        nm.notify(ID, builder.build())
+        builder.addAction(0, data.optString("unpinLabel", "Unpin"), broadcast(context, UNPIN))
+        if (!nm.areNotificationsEnabled()) {
+            Log.w(TAG, "Pinned notification not posted: notifications are disabled")
+            return
+        }
+        try {
+            nm.notify(ID, builder.build())
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Pinned notification permission denied", error)
+        }
     }
 }

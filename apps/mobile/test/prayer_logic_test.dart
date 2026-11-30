@@ -271,6 +271,24 @@ void main() {
       final midday = weekly.effectiveSchedule(DateTime(2026, 11, 25, 12, 0));
       expect(midday.gregorianDate, '25.11.2026');
       expect(midday.items.first.time, '06:03');
+
+      expect(weekly.nextPrayer(DateTime(2026, 11, 25, 6, 2))?.item.type,
+          PrayerType.fajr);
+      expect(weekly.nextPrayer(DateTime(2026, 11, 25, 6, 3))?.item.type,
+          PrayerType.sunrise);
+      final tomorrowNext = weekly.nextPrayer(todayDate)!;
+      expect(tomorrowNext.item.time, '06:05');
+      expect(tomorrowNext.isTomorrowFajr, isTrue);
+      expect(weekly.nextPrayer(DateTime(2026, 11, 26, 6, 6))?.item.type,
+          PrayerType.sunrise);
+      expect(weekly.nextPrayer(DateTime(2026, 11, 27, 8)), isNull);
+      final withoutTomorrow = WeeklySchedule(
+        city: weekly.city,
+        country: weekly.country,
+        method: weekly.method,
+        days: [todaySched],
+      );
+      expect(withoutTomorrow.nextPrayer(todayDate), isNull);
     });
 
     test(

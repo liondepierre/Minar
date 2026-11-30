@@ -46,6 +46,28 @@ class WeeklySchedule {
     return today;
   }
 
+  NextPrayer? nextPrayer([DateTime? currentTime]) {
+    final now = currentTime ?? DateTime.now();
+    final today = days.where((day) => day.isSameDay(now)).firstOrNull;
+    if (today == null) return null;
+    for (final item in today.items) {
+      if (item.dateTime.isAfter(now)) {
+        return NextPrayer(item: item, remaining: item.dateTime.difference(now));
+      }
+    }
+    final tomorrowDate = DateTime(now.year, now.month, now.day + 1);
+    final tomorrow =
+        days.where((day) => day.isSameDay(tomorrowDate)).firstOrNull;
+    if (tomorrow == null || tomorrow.items.isEmpty) return null;
+    final item = tomorrow.items.first;
+    if (!item.dateTime.isAfter(now)) return null;
+    return NextPrayer(
+      item: item,
+      remaining: item.dateTime.difference(now),
+      isTomorrowFajr: true,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'city': city,
         'country': country,

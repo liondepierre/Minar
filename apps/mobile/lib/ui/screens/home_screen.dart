@@ -38,7 +38,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       if (_isSettingsOpen && !SettingsSheet.isUpdating && mounted) {
         Navigator.of(context, rootNavigator: true).maybePop();
       }
@@ -114,8 +115,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                         'assets/icon/app_icon.png',
                                         width: 28,
                                         height: 28,
-                                        errorBuilder: (_, __, ___) =>
-                                            Icon(
+                                        errorBuilder: (_, __, ___) => Icon(
                                           Icons.nightlight_round,
                                           color: MinarTheme.goldWarm,
                                           size: 24,
@@ -315,7 +315,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                       ? c.strings.todaySchedule
                                       : (c.selectedDayIndex == 1
                                           ? c.strings.tomorrowSchedule
-                                          : c.strings.daySchedule(_formatDayLabel(c.selectedDayIndex, weekly?.days[c.selectedDayIndex].items.firstOrNull?.dateTime, c).toUpperCase())),
+                                          : c.strings.daySchedule(
+                                              _formatDayLabel(
+                                                      c.selectedDayIndex,
+                                                      weekly
+                                                          ?.days[c
+                                                              .selectedDayIndex]
+                                                          .items
+                                                          .firstOrNull
+                                                          ?.dateTime,
+                                                      c)
+                                                  .toUpperCase())),
                                   style: const TextStyle(
                                     color: MinarTheme.sectionHeader,
                                     fontSize: 11,
@@ -329,7 +339,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                       Text(
                                         c.strings.swipeDays,
                                         style: TextStyle(
-                                          color: MinarTheme.goldWarm.withOpacity(0.7),
+                                          color: MinarTheme.goldWarm
+                                              .withOpacity(0.7),
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -338,7 +349,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                       Icon(
                                         Icons.swipe_rounded,
                                         size: 13,
-                                        color: MinarTheme.goldWarm.withOpacity(0.7),
+                                        color: MinarTheme.goldWarm
+                                            .withOpacity(0.7),
                                       ),
                                     ],
                                   ),
@@ -361,8 +373,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     final isSelected =
                                         c.selectedDayIndex == index;
                                     final daySchedule = weekly!.days[index];
-                                    final dt = daySchedule
-                                        .items.firstOrNull?.dateTime;
+                                    final dt =
+                                        daySchedule.items.firstOrNull?.dateTime;
                                     final label = _formatDayLabel(index, dt, c);
 
                                     return GestureDetector(
@@ -371,8 +383,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                         _scrollPillsTo(index);
                                         _pageController.animateToPage(
                                           index,
-                                          duration: const Duration(
-                                              milliseconds: 280),
+                                          duration:
+                                              const Duration(milliseconds: 280),
                                           curve: Curves.easeOutCubic,
                                         );
                                       },
@@ -436,10 +448,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             },
                             physics: const BouncingScrollPhysics(),
                             itemBuilder: (context, dayIdx) {
-                              final daySchedule = weekly != null &&
-                                      dayIdx < weekly.days.length
-                                  ? weekly.days[dayIdx]
-                                  : schedule;
+                              final daySchedule =
+                                  weekly != null && dayIdx < weekly.days.length
+                                      ? weekly.days[dayIdx]
+                                      : schedule;
 
                               if (daySchedule == null) {
                                 return Center(
@@ -464,9 +476,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     daySchedule.items.length,
                                     (index) {
                                       final item = daySchedule.items[index];
-                                      // Only highlight next prayer if viewing Today (dayIdx == 0)
-                                      final isNext = dayIdx == 0 &&
-                                          nextPrayer?.item.type == item.type;
+                                      final isNext =
+                                          nextPrayer?.item.dateTime ==
+                                              item.dateTime;
                                       return Column(
                                         children: [
                                           PrayerTile(
