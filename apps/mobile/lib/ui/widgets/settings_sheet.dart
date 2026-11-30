@@ -1245,6 +1245,16 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                 ],
                               ],
                               if (_page == _SettingsPage.widgets) ...[
+                                Text(
+                                  c.strings.widgetSectionStyle,
+                                  style: TextStyle(
+                                    color: MinarTheme.sectionHeader,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
                                 Text(c.strings.widgetStyle,
                                     style: const TextStyle(
                                         color: MinarTheme.textPrimary,
@@ -1290,36 +1300,80 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                   },
                                   onChanged: c.setWidgetTextSize,
                                 ),
-                                SwitchListTile.adaptive(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(c.strings.widgetHeader,
-                                      style: const TextStyle(
-                                          color: MinarTheme.textPrimary,
-                                          fontSize: 14)),
-                                  value: c.widgetShowHeader,
-                                  activeColor: MinarTheme.goldWarm,
-                                  onChanged: c.setWidgetShowHeader,
+                                const SizedBox(height: 22),
+                                Text(
+                                  c.strings.widgetSectionShow,
+                                  style: TextStyle(
+                                    color: MinarTheme.sectionHeader,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.2,
+                                  ),
                                 ),
-                                SwitchListTile.adaptive(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(c.strings.widgetDualLabels),
-                                  value: c.widgetDualLabels,
-                                  activeColor: MinarTheme.goldWarm,
-                                  onChanged: c.setWidgetDualLabels,
-                                ),
-                                SwitchListTile.adaptive(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(c.strings.widgetArabic),
-                                  value: c.widgetArabic,
-                                  activeColor: MinarTheme.goldWarm,
-                                  onChanged: c.setWidgetArabic,
-                                ),
-                                SwitchListTile.adaptive(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(c.strings.widgetHijri),
-                                  value: c.widgetHijri,
-                                  activeColor: MinarTheme.goldWarm,
-                                  onChanged: c.setWidgetHijri,
+                                const SizedBox(height: 10),
+                                Material(
+                                  color: MinarTheme.surfaceSubtle,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    side: BorderSide(
+                                        color: MinarTheme.borderFaint),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 2),
+                                    child: Column(children: [
+                                      SwitchListTile.adaptive(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(c.strings.widgetHeader,
+                                            style: const TextStyle(
+                                                color: MinarTheme.textPrimary,
+                                                fontSize: 14)),
+                                        value: c.widgetShowHeader,
+                                        activeColor: MinarTheme.goldWarm,
+                                        onChanged: c.setWidgetShowHeader,
+                                      ),
+                                      Divider(
+                                          height: 1,
+                                          color: MinarTheme.borderFaint),
+                                      SwitchListTile.adaptive(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(c.strings.widgetDualLabels,
+                                            style: const TextStyle(
+                                                color: MinarTheme.textPrimary,
+                                                fontSize: 14)),
+                                        value: c.widgetDualLabels,
+                                        activeColor: MinarTheme.goldWarm,
+                                        onChanged: c.setWidgetDualLabels,
+                                      ),
+                                      Divider(
+                                          height: 1,
+                                          color: MinarTheme.borderFaint),
+                                      SwitchListTile.adaptive(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(c.strings.widgetArabic,
+                                            style: const TextStyle(
+                                                color: MinarTheme.textPrimary,
+                                                fontSize: 14)),
+                                        value: c.widgetArabic,
+                                        activeColor: MinarTheme.goldWarm,
+                                        onChanged: c.setWidgetArabic,
+                                      ),
+                                      Divider(
+                                          height: 1,
+                                          color: MinarTheme.borderFaint),
+                                      SwitchListTile.adaptive(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(c.strings.widgetHijri,
+                                            style: const TextStyle(
+                                                color: MinarTheme.textPrimary,
+                                                fontSize: 14)),
+                                        value: c.widgetHijri,
+                                        activeColor: MinarTheme.goldWarm,
+                                        onChanged: c.setWidgetHijri,
+                                      ),
+                                    ]),
+                                  ),
                                 ),
                               ],
                               if (_page == _SettingsPage.appearance) ...[

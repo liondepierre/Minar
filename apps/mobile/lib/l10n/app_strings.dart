@@ -201,6 +201,22 @@ class AppStrings {
         _ => 'APPEARANCE & THEME',
       };
 
+  String get widgetSectionStyle => switch (code) {
+        'tr' => 'STİL',
+        'da' => 'STIL',
+        'de' => 'STIL',
+        'ar' => 'النمط',
+        _ => 'STYLE',
+      };
+
+  String get widgetSectionShow => switch (code) {
+        'tr' => 'BİLEŞENLERDE GÖSTER',
+        'da' => 'VIS PÅ WIDGETS',
+        'de' => 'AUF WIDGETS ANZEIGEN',
+        'ar' => 'إظهار في الأدوات',
+        _ => 'SHOW ON WIDGETS',
+      };
+
   String get appThemePalette => switch (code) {
         'tr' => 'Uygulama Teması',
         'da' => 'App-temapalet',
