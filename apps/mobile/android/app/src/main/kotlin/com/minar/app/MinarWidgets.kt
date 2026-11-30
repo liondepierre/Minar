@@ -197,15 +197,16 @@ private fun arcBitmap(progress: Float, accent: Accent): Bitmap {
 }
 
 private fun fitSize(context: Context, text: String, preferred: Float, width: Float,
-                    bold: Boolean = false): Float {
+                    bold: Boolean = false, currentFontScale: Boolean = false): Float {
     val metrics = context.resources.displayMetrics
     val paint = Paint().apply {
         typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
-    val scaleAllowance = (1.8f / context.resources.configuration.fontScale).coerceAtLeast(1f)
+    val allowance = if (currentFontScale) 1f
+        else (1.8f / context.resources.configuration.fontScale).coerceAtLeast(1f)
     var size = preferred
     while (size > 6f) {
-        paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, metrics) * scaleAllowance
+        paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, metrics) * allowance
         if (paint.measureText(text) <= width.coerceAtLeast(0f) * metrics.density) break
         size -= 0.5f
     }
@@ -294,9 +295,13 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
     val bright = Color(accent.bright)
     val grid = data.scale > 1.2f && height >= 125
     val showHeader = height >= 125 && (!grid || height >= 260)
-    val gridScale = if (grid) minOf(data.scale,
-        (((height - 40f) / 2f / maxOf(context.resources.configuration.fontScale, 1.5f) - 7f) / 20f)
-            .coerceAtLeast(.7f)) else data.scale
+    val fontScale = context.resources.configuration.fontScale
+    val availableHeight = height - (if (height < 100 || width < 180) 16f else 28f) -
+        if (showHeader) 48f else 0f
+    val textScale = if (grid) minOf(data.scale,
+        ((availableHeight / 2f - 2f) / (25f * fontScale)).coerceAtLeast(.6f))
+    else minOf(data.scale,
+        ((availableHeight - 6f - 9f * fontScale) / (25f * fontScale)).coerceAtLeast(.6f))
     val current = data.today.firstOrNull { it.timestamp == data.previous?.timestamp }
         ?: data.today.firstOrNull { it.timestamp == data.next?.timestamp }
     Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
@@ -321,14 +326,16 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
                     ) {
                         if (!grid) Label(if (active) "●" else " ", 7f, gold)
                         val columnWidth = (width - if (height < 100 || width < 180) 16f else 28f) / group.size - 6f
-                        Label(data.name(p), fitSize(context, data.name(p), 9f * gridScale, columnWidth),
+                        Label(data.name(p), fitSize(context, data.name(p), 9f * textScale, columnWidth,
+                            currentFontScale = true),
                             if (active) gold else secondary,
                             align = TextAlign.Center)
                         if (!grid && width >= 390 && data.dual) {
                             Label(data.otherName(p), fitSize(context, data.otherName(p), 8f * data.scale, columnWidth),
                                 muted, align = TextAlign.Center)
                         }
-                        Label(p.time, fitSize(context, p.time, 11f * gridScale, columnWidth, true),
+                        Label(p.time, fitSize(context, p.time, 11f * textScale, columnWidth, true,
+                            currentFontScale = true),
                             if (active) bright else ink, true,
                             align = TextAlign.Center)
                     }
@@ -375,15 +382,20 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
     val next = data.next ?: return
     if (height < 225 || (data.scale > 1.2f && height < 400)) {
         val compactData = if (data.scale > 1.2f) {
-            data.copy(scale = minOf(data.scale, ((height - 40f) / (6f * 12f * 1.8f)).coerceAtLeast(.65f)))
+            data.copy(scale = minOf(data.scale,
+                (((height - 28f) / 6f - 2f) / (12f * context.resources.configuration.fontScale))
+                    .coerceAtLeast(.6f)))
         } else data
         Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
             Column(GlanceModifier.defaultWeight().fillMaxHeight().padding(end = 8.dp),
                 verticalAlignment = Alignment.Vertical.CenterVertically) {
                 val columnWidth = (width - 44f) / 2f
-                Label(data.nextLabel, fitSize(context, data.nextLabel, 9f * compactData.scale, columnWidth, true), gold, true)
-                Label(data.name(next), fitSize(context, data.name(next), 17f * compactData.scale, columnWidth, true), ink, true)
-                Label(next.time, fitSize(context, next.time, 24f * compactData.scale, columnWidth, true), bright, true)
+                Label(data.nextLabel, fitSize(context, data.nextLabel, 9f * compactData.scale, columnWidth, true,
+                    currentFontScale = true), gold, true)
+                Label(data.name(next), fitSize(context, data.name(next), 17f * compactData.scale, columnWidth, true,
+                    currentFontScale = true), ink, true)
+                Label(next.time, fitSize(context, next.time, 24f * compactData.scale, columnWidth, true,
+                    currentFontScale = true), bright, true)
                 Countdown(context, next.timestamp, 10f * compactData.scale)
             }
             Column(GlanceModifier.defaultWeight()) { ScheduleRows(compactData, true) }

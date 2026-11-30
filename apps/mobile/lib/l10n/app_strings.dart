@@ -396,7 +396,7 @@ class AppStrings {
         'ar' =>
           'اسمح بتثبيت التطبيقات غير المعروفة لـ Minar، ثم اضغط تثبيت التحديث.',
         _ =>
-          'Allow installation from unknown apps for Minar, then tap Install Update.',
+          'Allow installation from unknown apps for Minar, then tap Update Now.',
       };
 
   String installError(String error) => switch (code) {

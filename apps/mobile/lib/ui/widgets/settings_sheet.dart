@@ -89,9 +89,11 @@ enum _SettingsPage { location, notifications, widgets, appearance, about }
 
 class SettingsSheet extends StatefulWidget {
   final PrayerController controller;
+  final UpdateService? updateService;
   static bool isUpdating = false;
 
-  const SettingsSheet({super.key, required this.controller});
+  const SettingsSheet(
+      {super.key, required this.controller, this.updateService});
 
   @override
   State<SettingsSheet> createState() => _SettingsSheetState();
@@ -214,11 +216,12 @@ class _SettingsSheetState extends State<SettingsSheet> {
   String? _customCityError;
   String _appVersion = '...';
   int _appBuild = 0;
-  final UpdateService _updateService = UpdateService();
+  late final UpdateService _updateService;
 
   @override
   void initState() {
     super.initState();
+    _updateService = widget.updateService ?? UpdateService();
     final currentCountry = widget.controller.country;
     final currentCity = widget.controller.city;
 
@@ -1242,20 +1245,29 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                 ],
                               ],
                               if (_page == _SettingsPage.widgets) ...[
-                                _settingsDropdown(
-                                  label: c.strings.widgetStyle,
-                                  value: c.widgetStyle,
-                                  options: {
-                                    'navy': c.strings.widgetNavy,
-                                    'amoled': c.strings.widgetAmoled,
-                                    'glass': c.strings.widgetGlass,
-                                    'emerald': 'Emerald Night',
-                                    'royal': 'Royal Navy',
-                                    'burgundy': 'Burgundy',
-                                    'slate': 'Slate',
-                                    'teal': 'Deep Teal',
-                                  },
-                                  onChanged: c.setWidgetStyle,
+                                Text(c.strings.widgetStyle,
+                                    style: const TextStyle(
+                                        color: MinarTheme.textPrimary,
+                                        fontSize: 13)),
+                                const SizedBox(height: 6),
+                                SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(children: [
+                                    for (final entry in {
+                                      'navy': c.strings.widgetNavy,
+                                      'amoled': c.strings.widgetAmoled,
+                                      'glass': c.strings.widgetGlass,
+                                      'emerald': 'Emerald Night',
+                                      'royal': 'Royal Navy',
+                                      'burgundy': 'Burgundy',
+                                      'slate': 'Slate',
+                                      'teal': 'Deep Teal',
+                                    }.entries) ...[
+                                      _buildThemeChip(entry.value, entry.key,
+                                          c.widgetStyle, c.setWidgetStyle),
+                                      const SizedBox(width: 8),
+                                    ],
+                                  ]),
                                 ),
                                 const SizedBox(height: 16),
                                 Text(c.strings.widgetAccentColor,
@@ -1759,9 +1771,14 @@ class _SettingsSheetState extends State<SettingsSheet> {
   }
 
   Widget _buildAppThemeChip(String label, String value, PrayerController c) {
-    final isSelected = c.appTheme == value;
+    return _buildThemeChip(label, value, c.appTheme, c.setAppTheme);
+  }
+
+  Widget _buildThemeChip(String label, String value, String selected,
+      ValueChanged<String> onChanged) {
+    final isSelected = selected == value;
     return GestureDetector(
-      onTap: () => c.setAppTheme(value),
+      onTap: () => onChanged(value),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
@@ -1963,15 +1980,14 @@ class _SettingsSheetState extends State<SettingsSheet> {
 
       if (!context.mounted) return;
 
+      bool isDownloading = false;
+      double downloadProgress = 0.0;
+      bool isDownloaded = cachedApkPath != null;
+      String? downloadedPath = cachedApkPath;
+      String? downloadError;
       showDialog(
         context: context,
         builder: (ctx) {
-          bool isDownloading = false;
-          double downloadProgress = 0.0;
-          bool isDownloaded = cachedApkPath != null;
-          String? downloadedPath = cachedApkPath;
-          String? downloadError;
-
           return StatefulBuilder(
             builder: (ctx, setDialogState) {
               Future<void> triggerInstallOnly() async {

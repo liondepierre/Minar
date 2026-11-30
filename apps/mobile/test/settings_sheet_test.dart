@@ -1,12 +1,110 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:minar_mobile/services/storage_service.dart';
+import 'package:minar_mobile/services/update_service.dart';
 import 'package:minar_mobile/state/prayer_controller.dart';
 import 'package:minar_mobile/ui/theme.dart';
 import 'package:minar_mobile/ui/widgets/settings_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('update remains ready after returning from install permission',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'minar_auto_location': false,
+      'minar_notifications': false,
+    });
+    final controller = PrayerController(await StorageService.init());
+    final cache = (await tester
+        .runAsync(() => Directory.systemTemp.createTemp('minar-update-ui')))!;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const system = MethodChannel('com.minar.app/system');
+    const updater = MethodChannel('com.minar.app/updater');
+    var allowed = false;
+    var installs = 0;
+    var downloads = 0;
+    var permissionsOpened = 0;
+    messenger.setMockMethodCallHandler(system, (call) async {
+      if (call.method == 'getAppMetadata') {
+        return {'version': '1.4.3', 'build': 20};
+      }
+      return null;
+    });
+    messenger.setMockMethodCallHandler(updater, (call) async {
+      switch (call.method) {
+        case 'getCacheDir':
+          return cache.path;
+        case 'validateApk':
+          return true;
+        case 'canRequestPackageInstalls':
+          return allowed;
+        case 'openInstallPermissionSettings':
+          permissionsOpened++;
+          return true;
+        case 'installApk':
+          installs++;
+          return true;
+      }
+      return null;
+    });
+    addTearDown(() async {
+      messenger.setMockMethodCallHandler(system, null);
+      messenger.setMockMethodCallHandler(updater, null);
+      controller.dispose();
+      await cache.delete(recursive: true);
+    });
+    final service = UpdateService(client: MockClient((request) async {
+      if (request.url.host == 'api.github.com') {
+        return http.Response(
+            '{"tag_name":"v1.4.4","assets":[{"name":"update.apk",'
+            '"browser_download_url":"https://example.com/update.apk","size":4}]}',
+            200);
+      }
+      downloads++;
+      return http.Response.bytes([0x50, 0x4b, 3, 4], 200);
+    }));
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SettingsSheet(controller: controller, updateService: service),
+      ),
+    ));
+    await tester.pump();
+    await tester.tap(find.text('About & updates'));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Check for updates'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Update Available'), findsOneWidget);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Download Update'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    expect(permissionsOpened, 1);
+    expect(find.text('Update Now'), findsOneWidget);
+
+    // Rebuild the route as can happen after Android's permission screen.
+    final reassemble = tester.binding.reassembleApplication();
+    await tester.pump();
+    await reassemble;
+    await tester.pumpAndSettle();
+    expect(find.text('Update Now'), findsOneWidget);
+    allowed = true;
+    await tester.tap(find.text('Update Now'));
+    await tester.pumpAndSettle();
+    expect(installs, 1);
+    expect(downloads, 1);
+  });
+
   testWidgets('Settings opens focused pages and returns to the menu',
       (tester) async {
     SharedPreferences.setMockInitialValues({'minar_auto_location': false});
@@ -54,10 +152,8 @@ void main() {
     expect(find.text('Widget accent color'), findsOneWidget);
     expect(find.text('Widget text size'), findsOneWidget);
     expect(find.text('Minar Navy'), findsOneWidget);
-    await tester.tap(find.text('Minar Navy'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Pure AMOLED').last);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Pure AMOLED'));
+    await tester.pump();
     expect(controller.widgetStyle, 'amoled');
     await tester.tap(find.text('Sky Blue'));
     await tester.pump();

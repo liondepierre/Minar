@@ -56,8 +56,9 @@ Schedule Dashboard, Celestial Arc, and Glance Pill. Open Minar to load prayer
 times, then add a widget from your launcher's widget picker. Widget themes and
 labels, accent, and text size can be changed in Minar's settings. Launcher
 previews use sample prayer times; the widgets use your saved schedule. Larger
-text may require resizing a widget; compact timelines prioritize prayer times
-over the optional header when the largest text sizes are selected. The glass
+text may require resizing a widget; the dashboard and timeline use available
+space for larger prayer names and times. Compact timelines prioritize prayer
+times over the optional header when the largest text sizes are selected. The glass
 theme is translucent; Android home screen widgets cannot blur the wallpaper
 behind them. The app's Frosted Glass theme uses an opaque dark approximation.
 The dashboard and timeline highlight the current prayer period; the hero
