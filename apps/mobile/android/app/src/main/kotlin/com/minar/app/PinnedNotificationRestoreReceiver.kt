@@ -6,8 +6,6 @@ import android.content.Intent
 
 class PinnedNotificationRestoreReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        MainActivity.lastPinned?.let { content ->
-            MainActivity.postPinnedNotification(context, content)
-        }
+        PinnedNotificationHandler.receive(context, intent)
     }
 }

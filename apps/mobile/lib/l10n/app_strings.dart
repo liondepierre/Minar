@@ -805,6 +805,27 @@ class AppStrings {
         'ar' => 'حجم خط الأدوات',
         _ => 'Widget text size',
       };
+  String get widgetAccentColor => switch (code) {
+        'tr' => 'Bileşen vurgu rengi',
+        'da' => 'Widgetens accentfarve',
+        'de' => 'Widget-Akzentfarbe',
+        'ar' => 'لون تمييز الأدوات',
+        _ => 'Widget accent color',
+      };
+  String get widgetHuge => switch (code) {
+        'tr' => 'Daha büyük',
+        'da' => 'Endnu større',
+        'de' => 'Noch größer',
+        'ar' => 'أكبر',
+        _ => 'Larger',
+      };
+  String get widgetMaximum => switch (code) {
+        'tr' => 'En büyük',
+        'da' => 'Størst',
+        'de' => 'Am größten',
+        'ar' => 'الأكبر',
+        _ => 'Largest',
+      };
   String get widgetStandard => switch (code) {
         'tr' => 'Standart',
         'da' => 'Standard',
@@ -832,6 +853,55 @@ class AppStrings {
         'de' => 'Stil der fixierten Benachrichtigung',
         'ar' => 'نمط الإشعار المثبت',
         _ => 'Pinned notification style',
+      };
+  String get pinnedTheme => switch (code) {
+        'tr' => 'Bildirim teması',
+        'da' => 'Notifikationstema',
+        'de' => 'Benachrichtigungsthema',
+        'ar' => 'سمة الإشعار',
+        _ => 'Notification theme',
+      };
+  String get pinnedAccent => switch (code) {
+        'tr' => 'Bildirim vurgu rengi',
+        'da' => 'Notifikationens accentfarve',
+        'de' => 'Benachrichtigungs-Akzentfarbe',
+        'ar' => 'لون تمييز الإشعار',
+        _ => 'Notification accent color',
+      };
+  String get pinnedLabels => switch (code) {
+        'tr' => 'Vakit adları',
+        'da' => 'Bønnenavne',
+        'de' => 'Gebetsnamen',
+        'ar' => 'أسماء الصلوات',
+        _ => 'Prayer labels',
+      };
+  String get pinnedNative => switch (code) {
+        'tr' => 'Sistem bildirimi',
+        'da' => 'Systemnotifikation',
+        'de' => 'Systembenachrichtigung',
+        'ar' => 'إشعار النظام',
+        _ => 'System notification',
+      };
+  String get pinnedMinimal => switch (code) {
+        'tr' => 'Kilit ekranı',
+        'da' => 'Låseskærm',
+        'de' => 'Sperrbildschirm',
+        'ar' => 'شاشة القفل',
+        _ => 'Lock screen minimal',
+      };
+  String get muteNextPrayer => switch (code) {
+        'tr' => 'Sonraki bildirimi sustur',
+        'da' => 'Slå næste alarm fra',
+        'de' => 'Nächsten Alarm stummschalten',
+        'ar' => 'كتم التنبيه القادم',
+        _ => 'Mute next',
+      };
+  String get openApp => switch (code) {
+        'tr' => 'Uygulamayı aç',
+        'da' => 'Åbn app',
+        'de' => 'App öffnen',
+        'ar' => 'افتح التطبيق',
+        _ => 'Open app',
       };
   String get pinnedNext => switch (code) {
         'tr' => 'Sonraki vakit',

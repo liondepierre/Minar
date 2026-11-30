@@ -23,12 +23,16 @@ class StorageService {
   static const String _kAppAccent = 'minar_app_accent';
   static const String _kAppLanguage = 'minar_app_language';
   static const String _kWidgetStyle = 'minar_widget_style_v2';
+  static const String _kWidgetAccent = 'minar_widget_accent';
   static const String _kWidgetHeader = 'minar_widget_show_header';
   static const String _kWidgetTextSize = 'minar_widget_text_size';
   static const String _kWidgetDualLabels = 'minar_widget_dual_labels';
   static const String _kWidgetArabic = 'minar_widget_arabic';
   static const String _kWidgetHijri = 'minar_widget_hijri';
   static const String _kPinnedStyle = 'minar_pinned_style_v2';
+  static const String _kPinnedTheme = 'minar_pinned_theme';
+  static const String _kPinnedAccent = 'minar_pinned_accent';
+  static const String _kPinnedLabels = 'minar_pinned_labels';
 
   final SharedPreferences _prefs;
 
@@ -100,12 +104,27 @@ class StorageService {
   set pinnedNotificationStyle(String value) =>
       _prefs.setString(_kPinnedStyle, value);
 
+  String get pinnedTheme => _prefs.getString(_kPinnedTheme) ?? 'pixel';
+  set pinnedTheme(String value) => _prefs.setString(_kPinnedTheme, value);
+  String get pinnedAccent => _prefs.getString(_kPinnedAccent) ?? 'gold';
+  set pinnedAccent(String value) => _prefs.setString(_kPinnedAccent, value);
+  String get pinnedLabels => _prefs.getString(_kPinnedLabels) ?? 'dual';
+  set pinnedLabels(String value) => _prefs.setString(_kPinnedLabels, value);
+
   String get widgetStyle => switch (_prefs.getString(_kWidgetStyle)) {
         'amoled' => 'amoled',
         'glass' || 'transparent' => 'glass',
+        'emerald' => 'emerald',
+        'royal' => 'royal',
+        'burgundy' => 'burgundy',
+        'slate' => 'slate',
+        'teal' => 'teal',
         _ => 'navy',
       };
   set widgetStyle(String value) => _prefs.setString(_kWidgetStyle, value);
+
+  String get widgetAccent => _prefs.getString(_kWidgetAccent) ?? 'gold';
+  set widgetAccent(String value) => _prefs.setString(_kWidgetAccent, value);
 
   bool get widgetShowHeader => _prefs.getBool(_kWidgetHeader) ?? true;
   set widgetShowHeader(bool value) => _prefs.setBool(_kWidgetHeader, value);

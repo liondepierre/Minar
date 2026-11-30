@@ -28,6 +28,7 @@ class WidgetService {
     String appTheme = 'midnight',
     String appAccent = 'gold',
     String widgetStyle = 'theme',
+    String widgetAccent = 'gold',
     bool showHeader = true,
     String textSize = 'standard',
     bool showDualLabels = false,
@@ -52,6 +53,7 @@ class WidgetService {
         appTheme: appTheme,
         appAccent: appAccent,
         widgetStyle: widgetStyle,
+        widgetAccent: widgetAccent,
         showHeader: showHeader,
         textSize: textSize,
         showDualLabels: showDualLabels,
@@ -95,6 +97,7 @@ Map<String, Object?> widgetPayload({
   String appTheme = 'midnight',
   String appAccent = 'gold',
   String widgetStyle = 'theme',
+  String widgetAccent = 'gold',
   bool showHeader = true,
   String textSize = 'standard',
   bool showDualLabels = false,
@@ -181,7 +184,11 @@ Map<String, Object?> widgetPayload({
           : widgetStyle == 'amoled' ||
                   (widgetStyle == 'theme' && appTheme == 'amoled')
               ? 'amoled'
-              : 'navy',
+              : const {'emerald', 'royal', 'burgundy', 'slate', 'teal'}
+                      .contains(widgetStyle)
+                  ? widgetStyle
+                  : 'navy',
+      'accent': widgetAccent,
       'showDualLabels': showDualLabels,
       'showArabic': showArabic,
       'showHijri': showHijri,

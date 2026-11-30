@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -13,6 +14,11 @@ Map<String, Object> pinnedNotificationPayload(
   required bool useTurkish,
   required AppStrings strings,
   required String style,
+  String theme = 'pixel',
+  String accent = 'gold',
+  String labelFormat = 'dual',
+  List<PrayerSchedule>? days,
+  bool alertsEnabled = true,
 }) =>
     {
       'label':
@@ -27,6 +33,40 @@ Map<String, Object> pinnedNotificationPayload(
       'times': schedule.items.map((item) => item.time).toList(),
       'nextIndex': schedule.items
           .indexWhere((item) => item.type == nextPrayer.item.type),
+      'location': [schedule.city, schedule.country]
+          .where((part) => part.trim().isNotEmpty)
+          .join(', '),
+      'hijriDate': schedule.hijriDate,
+      'nextPrayerEpochMs': nextPrayer.item.dateTime.millisecondsSinceEpoch,
+      'theme': theme,
+      'accent': accent,
+      'labelFormat': labelFormat,
+      'nextPrayerLabel': strings.nextPrayerTitle,
+      'refreshLabel': strings.widgetRefresh,
+      'muteLabel': strings.muteNextPrayer,
+      'openLabel': strings.openApp,
+      'alertsEnabled': alertsEnabled,
+      'days': [
+        for (final (dayIndex, day)
+            in (days?.isNotEmpty == true ? days! : [schedule]).indexed)
+          {
+            'date': DateTime(day.effectiveDate.year, day.effectiveDate.month,
+                    day.effectiveDate.day)
+                .millisecondsSinceEpoch,
+            'hijriDate': day.hijriDate,
+            'prayers': [
+              for (final (index, item) in day.items.indexed)
+                {
+                  'tr': item.type.turkishName,
+                  'en': item.type.englishName,
+                  'ar': item.type.arabicName,
+                  'time': item.time,
+                  'timestamp': item.dateTime.millisecondsSinceEpoch,
+                  'alertId': dayIndex * 10 + index,
+                },
+            ],
+          },
+      ],
     };
 
 class NotificationService {
@@ -68,7 +108,9 @@ class NotificationService {
           if (tzName != null && tzName.isNotEmpty) {
             tz.setLocalLocation(tz.getLocation(tzName));
           }
-        } catch (_) {}
+        } catch (error, stack) {
+          debugPrint('Failed to load local time zone: $error\n$stack');
+        }
       }
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
@@ -107,7 +149,9 @@ class NotificationService {
   Future<void> cancelAll() async {
     try {
       await _plugin.cancelAll();
-    } catch (_) {}
+    } catch (error, stack) {
+      debugPrint('Failed to cancel notifications: $error\n$stack');
+    }
   }
 
   static const int _pinnedNotificationId = 888;
@@ -118,6 +162,11 @@ class NotificationService {
     required bool useTurkish,
     required AppStrings strings,
     String style = 'next',
+    String theme = 'pixel',
+    String accent = 'gold',
+    String labelFormat = 'dual',
+    List<PrayerSchedule>? days,
+    bool alertsEnabled = true,
   }) async {
     if (nextPrayer == null) return;
     final label =
@@ -130,7 +179,14 @@ class NotificationService {
         await _nativeChannel.invokeMethod(
             'showPinnedNotification',
             pinnedNotificationPayload(schedule, nextPrayer,
-                useTurkish: useTurkish, strings: strings, style: style));
+                useTurkish: useTurkish,
+                strings: strings,
+                style: style,
+                theme: theme,
+                accent: accent,
+                labelFormat: labelFormat,
+                days: days,
+                alertsEnabled: alertsEnabled));
         return;
       }
 
@@ -147,18 +203,24 @@ class NotificationService {
         '$time · $remaining',
         const NotificationDetails(iOS: darwinDetails),
       );
-    } catch (_) {}
+    } catch (error, stack) {
+      debugPrint('Failed to update pinned notification: $error\n$stack');
+    }
   }
 
   Future<void> cancelPinnedNotification() async {
-    try {
-      if (Platform.isAndroid) {
-        try {
-          await _nativeChannel.invokeMethod('cancelPinnedTable');
-        } catch (_) {}
+    if (Platform.isAndroid) {
+      try {
+        await _nativeChannel.invokeMethod('cancelPinnedTable');
+      } catch (error, stack) {
+        debugPrint('Failed to disable pinned notification: $error\n$stack');
       }
+    }
+    try {
       await _plugin.cancel(_pinnedNotificationId);
-    } catch (_) {}
+    } catch (error, stack) {
+      debugPrint('Failed to cancel pinned notification: $error\n$stack');
+    }
   }
 
   Future<void> sendTestNotification({required bool useTurkish}) async {
@@ -210,6 +272,9 @@ class NotificationService {
       }
 
       final now = DateTime.now();
+      final mutedEpoch = Platform.isAndroid
+          ? await _nativeChannel.invokeMethod<int>('mutedPrayerEpoch')
+          : null;
 
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
@@ -245,7 +310,8 @@ class NotificationService {
         final daySchedule = weekly.days[dayIdx];
         for (int pIdx = 0; pIdx < daySchedule.items.length; pIdx++) {
           final item = daySchedule.items[pIdx];
-          if (item.dateTime.isAfter(now)) {
+          if (item.dateTime.isAfter(now) &&
+              item.dateTime.millisecondsSinceEpoch != mutedEpoch) {
             final prayerName = item.type.displayName(useTurkish: useTurkish);
             final title = '$prayerName (${item.time})';
             final body = useTurkish
@@ -293,6 +359,9 @@ class NotificationService {
       }
 
       final now = DateTime.now();
+      final mutedEpoch = Platform.isAndroid
+          ? await _nativeChannel.invokeMethod<int>('mutedPrayerEpoch')
+          : null;
 
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
@@ -325,7 +394,8 @@ class NotificationService {
 
       for (int i = 0; i < schedule.items.length; i++) {
         final item = schedule.items[i];
-        if (item.dateTime.isAfter(now)) {
+        if (item.dateTime.isAfter(now) &&
+            item.dateTime.millisecondsSinceEpoch != mutedEpoch) {
           final prayerName = item.type.displayName(useTurkish: useTurkish);
           final title = '$prayerName (${item.time})';
           final body = useTurkish

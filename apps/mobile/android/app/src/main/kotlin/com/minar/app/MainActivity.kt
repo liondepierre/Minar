@@ -1,9 +1,6 @@
 package com.minar.app
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,110 +13,18 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
-import android.widget.RemoteViews
 import androidx.core.app.ActivityCompat
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONObject
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val LOCATION_CHANNEL = "com.minar.app/location"
         private const val REQ_COARSE_LOCATION = 9101
         private const val NOTIFICATION_CHANNEL = "com.minar.app/pinned_notification"
-        private const val PINNED_NOTIF_ID = 888
-        private const val PINNED_CHANNEL_ID = "minar_pinned_v4"
-
-        data class PinnedContent(val label: String, val time: String, val remaining: String, val style: String, val names: List<String>, val times: List<String>, val nextIndex: Int)
-        var lastPinned: PinnedContent? = null
-
-        fun postPinnedNotification(context: Context, content: PinnedContent) {
-            lastPinned = content
-            val nm = NotificationManagerCompat.from(context)
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                nm.deleteNotificationChannel("minar_pinned_v3")
-                nm.deleteNotificationChannel("minar_pinned_v2")
-                nm.deleteNotificationChannel("minar_pinned_channel")
-
-                val channel = NotificationChannel(
-                    PINNED_CHANNEL_ID,
-                    "Pinned Prayer Schedule",
-                    NotificationManager.IMPORTANCE_LOW
-                ).apply {
-                    description = "Shows current prayer times in the notification shade"
-                    setSound(null, null)
-                    enableVibration(false)
-                    setShowBadge(false)
-                }
-                nm.createNotificationChannel(channel)
-            }
-
-            val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            val pendingIntent = PendingIntent.getActivity(
-                context,
-                PINNED_NOTIF_ID,
-                launchIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            val view = when (content.style) {
-                "schedule" -> RemoteViews(context.packageName, R.layout.horizon_notification_schedule).apply {
-                    val ids = intArrayOf(R.id.notif_prayer_0, R.id.notif_prayer_1, R.id.notif_prayer_2, R.id.notif_prayer_3, R.id.notif_prayer_4, R.id.notif_prayer_5)
-                    ids.forEachIndexed { index, id ->
-                        val name = content.names.getOrNull(index) ?: ""
-                        val shortName = if (name.length > 5) name.take(3) else name
-                        val time = content.times.getOrNull(index) ?: ""
-                        setTextViewText(id, if (shortName.isEmpty() && time.isEmpty()) "" else "$shortName\n$time")
-                        setTextColor(id, ContextCompat.getColor(context, if (index == content.nextIndex) R.color.notif_accent else R.color.notif_text))
-                    }
-                }
-                "compact" -> RemoteViews(context.packageName, R.layout.horizon_notification_compact).apply {
-                    setTextViewText(R.id.notif_compact_label, "${content.label} · ${content.time}")
-                    setTextViewText(R.id.notif_compact_times, content.times.joinToString("  ·  "))
-                }
-                else -> RemoteViews(context.packageName, R.layout.horizon_notification).apply {
-                    setTextViewText(R.id.hz_notif_label, content.label)
-                    setTextViewText(R.id.hz_notif_time, content.time)
-                    setTextViewText(R.id.hz_notif_remaining, content.remaining)
-                }
-            }
-
-            // No big content view: the notification can never open expanded.
-            val builder = NotificationCompat.Builder(context, PINNED_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notif_transparent)
-                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomContentView(view)
-                .setContentTitle(content.label)
-                .setContentText("${content.time} · ${content.remaining}")
-                .setOngoing(true)
-                .setAutoCancel(false)
-                .setSilent(true)
-                .setShowWhen(false)
-                .setOnlyAlertOnce(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setContentIntent(pendingIntent)
-                .setColor(0xFF217563.toInt())
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-
-            val notif = builder.build()
-            notif.flags = notif.flags or
-                android.app.Notification.FLAG_ONGOING_EVENT or
-                android.app.Notification.FLAG_NO_CLEAR
-
-            try {
-                nm.notify(PINNED_NOTIF_ID, notif)
-            } catch (_: SecurityException) {}
-        }
-
-        fun cancelTableNotification(context: Context) {
-            lastPinned = null
-            val nm = NotificationManagerCompat.from(context)
-            nm.cancel(PINNED_NOTIF_ID)
-        }
     }
 
     private var pendingLocationResult: MethodChannel.Result? = null
@@ -145,24 +50,23 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "showPinnedNotification" -> {
-                        val label = call.argument<String>("label")
-                        val time = call.argument<String>("time")
-                        val remaining = call.argument<String>("remaining")
-                        if (label != null && time != null && remaining != null) {
-                            val style = call.argument<String>("style") ?: "next"
-                            val names = call.argument<List<String>>("names") ?: emptyList()
-                            val times = call.argument<List<String>>("times") ?: emptyList()
-                            val nextIndex = call.argument<Int>("nextIndex") ?: -1
-                            postPinnedNotification(this, PinnedContent(label, time, remaining, style, names, times, nextIndex))
-                            result.success(true)
+                        val arguments = call.arguments as? Map<*, *>
+                        if (arguments == null) {
+                            result.error("INVALID_ARGS", "Missing notification data", null)
                         } else {
-                            result.error("INVALID_ARGS", "Missing notification text", null)
+                            try {
+                                PinnedNotificationHandler.saveAndPost(this, JSONObject(arguments))
+                                result.success(true)
+                            } catch (error: Exception) {
+                                result.error("NOTIFICATION_ERROR", error.message, null)
+                            }
                         }
                     }
                     "cancelPinnedTable" -> {
-                        cancelTableNotification(this)
+                        PinnedNotificationHandler.cancel(this)
                         result.success(true)
                     }
+                    "mutedPrayerEpoch" -> result.success(PinnedNotificationHandler.mutedEpoch(this))
                     "getLocalTimeZone" -> {
                         result.success(java.util.TimeZone.getDefault().id)
                     }

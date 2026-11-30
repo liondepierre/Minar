@@ -46,12 +46,18 @@ void main() {
     await tester.tap(find.text('Home screen widgets'));
     await tester.pump();
     expect(find.text('Widget style'), findsOneWidget);
+    expect(find.text('Widget accent color'), findsOneWidget);
+    expect(find.text('Widget text size'), findsOneWidget);
     expect(find.text('Minar Navy'), findsOneWidget);
     await tester.tap(find.text('Minar Navy'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Pure AMOLED').last);
     await tester.pump(const Duration(milliseconds: 300));
     expect(controller.widgetStyle, 'amoled');
+    await controller.setWidgetAccent('blue');
+    await controller.setWidgetTextSize('maximum');
+    expect(storage.widgetAccent, 'blue');
+    expect(storage.widgetTextSize, 'maximum');
     await tester.tap(find.text('Show location and date'));
     await tester.pump();
     expect(controller.widgetShowHeader, isFalse);
@@ -61,5 +67,25 @@ void main() {
     await tester.tap(find.text('Appearance & language'));
     await tester.pump();
     expect(find.text('App Language'), findsOneWidget);
+  });
+
+  testWidgets('countdown ticker pauses in background and resumes',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'minar_auto_location': false});
+    final controller = PrayerController(await StorageService.init());
+    addTearDown(controller.dispose);
+    await tester.pump();
+
+    controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 1));
+    var updates = 0;
+    controller.addListener(() => updates++);
+    await tester.pump(const Duration(seconds: 3));
+    expect(updates, 0);
+
+    controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    updates = 0;
+    await tester.pump(const Duration(seconds: 1));
+    expect(updates, greaterThan(0));
   });
 }

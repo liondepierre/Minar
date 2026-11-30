@@ -1,6 +1,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:description="@string/widget_timeline_desc"
+    android:previewImage="@drawable/widget_preview_timeline"
     android:minWidth="300dp" android:minHeight="55dp"
     android:minResizeWidth="300dp" android:minResizeHeight="55dp"
     android:targetCellWidth="4" android:targetCellHeight="1"

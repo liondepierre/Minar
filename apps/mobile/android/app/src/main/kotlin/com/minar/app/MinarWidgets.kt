@@ -4,13 +4,15 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color as AndroidColor
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.Log
 import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,11 +55,21 @@ import java.util.Calendar
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val gold = Color(0xFFF2CE7E)
-private val bright = Color(0xFFF8DC96)
 private val ink = Color(0xFFF8FAFC)
 private val secondary = Color(0xFF8392AC)
 private val muted = Color(0xFF596882)
+
+private data class Accent(val color: Long, val bright: Long, val pill: Int)
+private val defaultAccent = Accent(0xFFF2CE7E, 0xFFF8DC96, R.drawable.widget_gold_pill)
+private val LocalAccent = staticCompositionLocalOf { defaultAccent }
+
+private fun accent(name: String) = when (name) {
+    "emerald" -> Accent(0xFF4ADE80, 0xFF86EFAC, R.drawable.widget_accent_emerald)
+    "white" -> Accent(0xFFFFFFFF, 0xFFF3F4F6, R.drawable.widget_accent_white)
+    "blue" -> Accent(0xFF60A5FA, 0xFF93C5FD, R.drawable.widget_accent_blue)
+    "rose" -> Accent(0xFFF472B6, 0xFFFBCFE8, R.drawable.widget_accent_rose)
+    else -> defaultAccent
+}
 
 private data class Prayer(
     val id: String, val tr: String, val en: String, val ar: String,
@@ -78,6 +90,7 @@ private data class WidgetData(
     val progress: Float,
     val dayProgress: Float,
     val theme: String,
+    val accent: String,
     val dual: Boolean,
     val arabic: Boolean,
     val showHijri: Boolean,
@@ -135,10 +148,13 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
             json.optString("method"), json.optString("nextLabel"),
             json.optString("afterLabel"), json.optString("refreshLabel"),
             today, next, previous, after, progress, dayProgress,
-            prefs.optString("theme", "navy"), prefs.optBoolean("showDualLabels"),
+            prefs.optString("theme", "navy"), prefs.optString("accent", "gold"),
+            prefs.optBoolean("showDualLabels"),
             prefs.optBoolean("showArabic", true), prefs.optBoolean("showHijri", true),
             prefs.optBoolean("showHeader", true), prefs.optBoolean("useTurkish"),
-            when (prefs.optString("textSize")) { "large" -> 1.1f; "xlarge" -> 1.2f; else -> 1f }
+            when (prefs.optString("textSize")) {
+                "large" -> 1.1f; "xlarge" -> 1.2f; "huge" -> 1.4f; "maximum" -> 1.6f; else -> 1f
+            }
         )
     } catch (error: Exception) {
         Log.e("MinarWidgets", "Invalid widget data", error)
@@ -149,30 +165,51 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
 private fun background(theme: String) = when (theme) {
     "amoled" -> R.drawable.widget_amoled
     "glass" -> R.drawable.widget_glass
+    "emerald" -> R.drawable.widget_emerald
+    "royal" -> R.drawable.widget_royal
+    "burgundy" -> R.drawable.widget_burgundy
+    "slate" -> R.drawable.widget_slate
+    "teal" -> R.drawable.widget_teal
     else -> R.drawable.widget_navy
 }
 
-private fun arcBitmap(progress: Float): Bitmap {
+private fun arcBitmap(progress: Float, accent: Accent): Bitmap {
     val bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 12f
         strokeCap = Paint.Cap.ROUND
-        color = AndroidColor.argb(48, 242, 206, 126)
+        color = (accent.color.toInt() and 0x00FFFFFF) or 0x30000000
     }
     canvas.drawArc(22f, 22f, 234f, 234f, 135f, 270f, false, paint)
-    paint.color = AndroidColor.rgb(242, 206, 126)
+    paint.color = accent.color.toInt()
     canvas.drawArc(22f, 22f, 234f, 234f, 135f, 270f * progress, false, paint)
     val angle = Math.toRadians((135f + 270f * progress).toDouble())
     val x = 128f + 106f * cos(angle).toFloat()
     val y = 128f + 106f * sin(angle).toFloat()
     paint.style = Paint.Style.FILL
-    paint.color = AndroidColor.argb(55, 242, 206, 126)
+    paint.color = (accent.color.toInt() and 0x00FFFFFF) or 0x37000000
     canvas.drawCircle(x, y, 14f, paint)
-    paint.color = AndroidColor.rgb(248, 220, 150)
+    paint.color = accent.bright.toInt()
     canvas.drawCircle(x, y, 6f, paint)
     return bitmap
+}
+
+private fun fitSize(context: Context, text: String, preferred: Float, width: Float,
+                    bold: Boolean = false): Float {
+    val metrics = context.resources.displayMetrics
+    val paint = Paint().apply {
+        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
+    val scaleAllowance = (1.8f / context.resources.configuration.fontScale).coerceAtLeast(1f)
+    var size = preferred
+    while (size > 6f) {
+        paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, metrics) * scaleAllowance
+        if (paint.measureText(text) <= width.coerceAtLeast(0f) * metrics.density) break
+        size -= 0.5f
+    }
+    return size
 }
 
 @Composable
@@ -186,18 +223,21 @@ private fun Label(text: String, size: Float, color: Color = ink, bold: Boolean =
 
 @Composable
 private fun Countdown(context: Context, target: Long, size: Float = 12f, compact: Boolean = false) {
+    val accent = LocalAccent.current
     val views = RemoteViews(context.packageName, R.layout.widget_countdown).apply {
         setTextViewTextSize(R.id.widget_countdown, TypedValue.COMPLEX_UNIT_SP, size)
+        setTextColor(R.id.widget_countdown, accent.color.toInt())
         setChronometer(R.id.widget_countdown,
             SystemClock.elapsedRealtime() + target - System.currentTimeMillis(), null, true)
         setChronometerCountDown(R.id.widget_countdown, true)
     }
-    AndroidRemoteViews(views, modifier = GlanceModifier.background(ImageProvider(R.drawable.widget_gold_pill))
+    AndroidRemoteViews(views, modifier = GlanceModifier.background(ImageProvider(accent.pill))
         .padding(horizontal = if (compact) 4.dp else 8.dp, vertical = 4.dp))
 }
 
 @Composable
 private fun Progress(value: Float) {
+    val gold = Color(LocalAccent.current.color)
     LinearProgressIndicator(value, GlanceModifier.fillMaxWidth().height(3.dp),
         ColorProvider(gold), ColorProvider(Color(0x332D3952)))
 }
@@ -216,10 +256,13 @@ private fun Header(data: WidgetData) {
 
 @Composable
 private fun Hero(context: Context, data: WidgetData, width: Float, height: Float) {
+    val gold = Color(LocalAccent.current.color)
+    val bright = Color(LocalAccent.current.bright)
     val prayer = data.next ?: return
     Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
         if (width >= 290 && height >= 150) Header(data)
-        Label("●  ${data.nextLabel}", 10f * data.scale, gold, true)
+        val header = "●  ${data.nextLabel}"
+        Label(header, fitSize(context, header, 10f * data.scale, width - 32f, true), gold, true)
         Spacer(GlanceModifier.height(4.dp))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
             Column(GlanceModifier.defaultWeight()) {
@@ -246,8 +289,12 @@ private fun Hero(context: Context, data: WidgetData, width: Float, height: Float
 
 @Composable
 private fun Timeline(context: Context, data: WidgetData, width: Float, height: Float) {
+    val accent = LocalAccent.current
+    val gold = Color(accent.color)
+    val bright = Color(accent.bright)
+    val showHeader = height >= 125 && (data.scale <= 1.2f || height >= 200)
     Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-        if (height >= 125) {
+        if (showHeader) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) { Header(data) }
                 data.next?.let { Countdown(context, it.timestamp, 10f * data.scale) }
@@ -259,23 +306,27 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
                 val active = p.id == data.next?.id && p.timestamp == data.next.timestamp
                 Column(
                     GlanceModifier.defaultWeight().then(
-                        if (active) GlanceModifier.background(ImageProvider(R.drawable.widget_gold_pill))
+                        if (active) GlanceModifier.background(ImageProvider(accent.pill))
                         else GlanceModifier
                     ).padding(vertical = 3.dp),
                     horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                 ) {
                     Label(if (active) "●" else " ", 7f, gold)
-                    Label(data.name(p), 9f * data.scale, if (active) gold else secondary,
+                    val columnWidth = (width - if (height < 100 || width < 180) 16f else 28f) / 6f - 6f
+                    Label(data.name(p), fitSize(context, data.name(p), 9f * data.scale, columnWidth),
+                        if (active) gold else secondary,
                         align = TextAlign.Center)
                     if (width >= 390 && data.dual) {
-                        Label(data.otherName(p), 8f * data.scale, muted, align = TextAlign.Center)
+                        Label(data.otherName(p), fitSize(context, data.otherName(p), 8f * data.scale, columnWidth),
+                            muted, align = TextAlign.Center)
                     }
-                    Label(p.time, 11f * data.scale, if (active) bright else ink, true,
+                    Label(p.time, fitSize(context, p.time, 11f * data.scale, columnWidth, true),
+                        if (active) bright else ink, true,
                         align = TextAlign.Center)
                 }
             }
         }
-        if (height >= 125) {
+        if (showHeader) {
             Spacer(GlanceModifier.height(6.dp))
             Progress(data.dayProgress)
         }
@@ -284,6 +335,7 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
 
 @Composable
 private fun ScheduleRows(data: WidgetData, dense: Boolean) {
+    val gold = Color(LocalAccent.current.color)
     Column(GlanceModifier.fillMaxWidth()) {
         for ((index, p) in data.today.take(6).withIndex()) {
             val active = p.id == data.next?.id && p.timestamp == data.next.timestamp
@@ -304,17 +356,23 @@ private fun ScheduleRows(data: WidgetData, dense: Boolean) {
 
 @Composable
 private fun Dashboard(context: Context, data: WidgetData, width: Float, height: Float) {
+    val gold = Color(LocalAccent.current.color)
+    val bright = Color(LocalAccent.current.bright)
     val next = data.next ?: return
-    if (height < 225) {
+    if (height < 225 || (data.scale > 1.2f && height < 400)) {
+        val compactData = if (data.scale > 1.2f) {
+            data.copy(scale = minOf(data.scale, ((height - 40f) / (6f * 12f * 1.8f)).coerceAtLeast(.65f)))
+        } else data
         Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
             Column(GlanceModifier.defaultWeight().fillMaxHeight().padding(end = 8.dp),
                 verticalAlignment = Alignment.Vertical.CenterVertically) {
-                Label(data.nextLabel, 9f * data.scale, gold, true)
-                Label(data.name(next), 17f * data.scale, ink, true)
-                Label(next.time, 24f * data.scale, bright, true)
-                Countdown(context, next.timestamp, 10f * data.scale)
+                val columnWidth = (width - 44f) / 2f
+                Label(data.nextLabel, fitSize(context, data.nextLabel, 9f * compactData.scale, columnWidth, true), gold, true)
+                Label(data.name(next), fitSize(context, data.name(next), 17f * compactData.scale, columnWidth, true), ink, true)
+                Label(next.time, fitSize(context, next.time, 24f * compactData.scale, columnWidth, true), bright, true)
+                Countdown(context, next.timestamp, 10f * compactData.scale)
             }
-            Column(GlanceModifier.defaultWeight()) { ScheduleRows(data, true) }
+            Column(GlanceModifier.defaultWeight()) { ScheduleRows(compactData, true) }
         }
     } else {
         Column(GlanceModifier.fillMaxSize()) {
@@ -344,11 +402,14 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
 
 @Composable
 private fun Arc(context: Context, data: WidgetData, width: Float, height: Float) {
+    val accent = LocalAccent.current
+    val gold = Color(accent.color)
+    val bright = Color(accent.bright)
     val next = data.next ?: return
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
         val arcSize = minOf(if (width >= 280) width * .46f else width - 20, height - 20, 150f).coerceAtLeast(64f)
         Box(GlanceModifier.size(arcSize.dp), contentAlignment = Alignment.Center) {
-            Image(ImageProvider(arcBitmap(data.progress)), null, GlanceModifier.fillMaxSize())
+            Image(ImageProvider(arcBitmap(data.progress, accent)), null, GlanceModifier.fillMaxSize())
             Column(horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
                 verticalAlignment = Alignment.Vertical.CenterVertically) {
                 Label(data.name(next), 12f * data.scale, ink, true, align = TextAlign.Center)
@@ -371,6 +432,8 @@ private fun Arc(context: Context, data: WidgetData, width: Float, height: Float)
 
 @Composable
 private fun Pill(context: Context, data: WidgetData, width: Float, height: Float) {
+    val gold = Color(LocalAccent.current.color)
+    val bright = Color(LocalAccent.current.bright)
     val next = data.next ?: return
     Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
@@ -419,6 +482,7 @@ abstract class MinarWidget(private val kind: Int) : GlanceAppWidget() {
             val size = LocalSize.current
             val width = size.width.value
             val height = size.height.value
+            CompositionLocalProvider(LocalAccent provides accent(data?.accent ?: "gold")) {
             Box(GlanceModifier.fillMaxSize()
                 .background(ImageProvider(background(data?.theme ?: "navy")))
                 .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
@@ -433,6 +497,7 @@ abstract class MinarWidget(private val kind: Int) : GlanceAppWidget() {
                         3 -> Arc(context, data, width, height)
                         else -> Pill(context, data, width, height)
                     }
+                }
                 }
             }
         }

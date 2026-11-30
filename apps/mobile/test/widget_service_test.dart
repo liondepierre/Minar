@@ -125,6 +125,8 @@ void main() {
       strings: AppStrings.en,
       now: now,
       widgetStyle: 'glass',
+      widgetAccent: 'rose',
+      textSize: 'maximum',
       showDualLabels: true,
       showArabic: false,
       showHijri: false,
@@ -132,6 +134,8 @@ void main() {
     );
     final prefs = payload['prefs'] as Map;
     expect(prefs['theme'], 'glass');
+    expect(prefs['accent'], 'rose');
+    expect(prefs['textSize'], 'maximum');
     expect(prefs['showDualLabels'], isTrue);
     expect(prefs['showArabic'], isFalse);
     expect(prefs['showHijri'], isFalse);
@@ -158,5 +162,30 @@ void main() {
     expect(payload['times'],
         ['06:05', '07:38', '12:14', '14:32', '16:51', '18:19']);
     expect(payload['nextIndex'], 3);
+    expect(
+        payload['nextPrayerEpochMs'], items[3].dateTime.millisecondsSinceEpoch);
+    expect(payload['labelFormat'], 'dual');
+    final days = payload['days'] as List;
+    final prayers = (days.first as Map)['prayers'] as List;
+    expect(prayers[3], containsPair('alertId', 3));
+    expect(prayers[3], containsPair('en', 'Asr'));
+  });
+
+  test('widget appearance choices are included in the native payload', () {
+    final now = day.add(const Duration(hours: 13));
+    final payload = widgetPayload(
+      schedule: schedule,
+      nextPrayer: schedule.nextPrayer(now),
+      useTurkish: true,
+      strings: AppStrings.en,
+      now: now,
+      widgetStyle: 'burgundy',
+      widgetAccent: 'blue',
+      textSize: 'huge',
+    );
+    final prefs = payload['prefs'] as Map;
+    expect(prefs['theme'], 'burgundy');
+    expect(prefs['accent'], 'blue');
+    expect(prefs['textSize'], 'huge');
   });
 }

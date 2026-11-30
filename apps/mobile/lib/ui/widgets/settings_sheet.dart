@@ -1187,7 +1187,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                   onChanged: (_) =>
                                       c.togglePinnedNotification(),
                                 ),
-                                if (c.pinnedNotificationEnabled)
+                                if (c.pinnedNotificationEnabled) ...[
                                   _settingsDropdown(
                                     label: c.strings.pinnedStyle,
                                     value: c.pinnedNotificationStyle,
@@ -1195,9 +1195,47 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                       'next': c.strings.pinnedNext,
                                       'schedule': c.strings.pinnedSchedule,
                                       'compact': c.strings.pinnedCompact,
+                                      'native': c.strings.pinnedNative,
+                                      'minimal': c.strings.pinnedMinimal,
                                     },
                                     onChanged: c.setPinnedNotificationStyle,
                                   ),
+                                  const SizedBox(height: 12),
+                                  _settingsDropdown(
+                                    label: c.strings.pinnedTheme,
+                                    value: c.pinnedTheme,
+                                    options: {
+                                      'pixel': 'Pixel Dark',
+                                      'navy': c.strings.widgetNavy,
+                                      'amoled': c.strings.widgetAmoled,
+                                    },
+                                    onChanged: c.setPinnedTheme,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  _settingsDropdown(
+                                    label: c.strings.pinnedAccent,
+                                    value: c.pinnedAccent,
+                                    options: const {
+                                      'gold': 'Gold',
+                                      'emerald': 'Emerald',
+                                      'white': 'White',
+                                      'blue': 'Sky Blue',
+                                      'rose': 'Rose',
+                                    },
+                                    onChanged: c.setPinnedAccent,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  _settingsDropdown(
+                                    label: c.strings.pinnedLabels,
+                                    value: c.pinnedLabels,
+                                    options: const {
+                                      'dual': 'Türkçe + English',
+                                      'turkish': 'Türkçe',
+                                      'arabic': 'Türkçe + العربية',
+                                    },
+                                    onChanged: c.setPinnedLabels,
+                                  ),
+                                ],
                               ],
                               if (_page == _SettingsPage.widgets) ...[
                                 _settingsDropdown(
@@ -1207,8 +1245,26 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                     'navy': c.strings.widgetNavy,
                                     'amoled': c.strings.widgetAmoled,
                                     'glass': c.strings.widgetGlass,
+                                    'emerald': 'Emerald Night',
+                                    'royal': 'Royal Navy',
+                                    'burgundy': 'Burgundy',
+                                    'slate': 'Slate',
+                                    'teal': 'Deep Teal',
                                   },
                                   onChanged: c.setWidgetStyle,
+                                ),
+                                const SizedBox(height: 16),
+                                _settingsDropdown(
+                                  label: c.strings.widgetAccentColor,
+                                  value: c.widgetAccent,
+                                  options: const {
+                                    'gold': 'Gold',
+                                    'emerald': 'Emerald',
+                                    'white': 'White',
+                                    'blue': 'Sky Blue',
+                                    'rose': 'Rose',
+                                  },
+                                  onChanged: c.setWidgetAccent,
                                 ),
                                 const SizedBox(height: 16),
                                 _settingsDropdown(
@@ -1218,6 +1274,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                     'standard': c.strings.widgetStandard,
                                     'large': c.strings.widgetLarge,
                                     'xlarge': c.strings.widgetExtraLarge,
+                                    'huge': c.strings.widgetHuge,
+                                    'maximum': c.strings.widgetMaximum,
                                   },
                                   onChanged: c.setWidgetTextSize,
                                 ),

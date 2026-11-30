@@ -54,13 +54,31 @@ minar_mobile/
 Minar offers five resizable widgets: Next Prayer Hero, Daily Timeline,
 Schedule Dashboard, Celestial Arc, and Glance Pill. Open Minar to load prayer
 times, then add a widget from your launcher's widget picker. Widget themes and
-labels can be changed in Minar's settings. The glass theme is translucent;
+labels, accent, and text size can be changed in Minar's settings. Launcher
+previews use sample prayer times; the widgets use your saved schedule. Larger
+text may require resizing a widget; compact timelines prioritize prayer times
+over the optional header when the largest text sizes are selected. The glass
+theme is translucent;
 Android home screen widgets cannot blur the wallpaper behind them.
 
 The previous Android widgets were replaced. After updating, remove any old
 Minar widgets and add the new widgets again. Widgets use cached prayer times
 and ask you to open Minar when the saved schedule no longer covers today.
 Prayer-boundary updates can be delayed if Android restricts exact alarms.
+
+## Android pinned notification
+
+The notification settings provide compact, schedule, system, and lock-screen
+styles, plus theme, accent, and prayer-label choices. The system style follows
+Android's own notification appearance. A native countdown runs without a
+background Dart timer; cached schedules refresh the notification at prayer
+times and midnight and restore it after reboot. Open the app to refresh an
+expired schedule. Exact-alarm restrictions can delay updates.
+
+Android decides whether notifications appear expanded. On Android 14 and
+newer, ongoing notifications may be swiped away; Minar attempts to restore
+them when Android reports the dismissal. System notification settings or
+permissions can prevent restoration.
 
 ---
 

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import '../models/calculation_method.dart';
 import '../models/prayer_schedule.dart';
 import '../models/prayer_type.dart';
@@ -14,7 +14,7 @@ import '../services/storage_service.dart';
 import '../services/widget_service.dart';
 import '../ui/theme.dart';
 
-class PrayerController extends ChangeNotifier {
+class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   final StorageService _storage;
   final DiyanetService _diyanetService = DiyanetService();
   final AlAdhanService _aladhanService = AlAdhanService();
@@ -28,6 +28,7 @@ class PrayerController extends ChangeNotifier {
   Timer? _ticker;
 
   PrayerController(this._storage) {
+    WidgetsBinding.instance.addObserver(this);
     MinarTheme.applyTheme(theme: _storage.appTheme, accent: _storage.appAccent);
     _weeklySchedule = _storage.cachedWeeklySchedule;
     _schedule = _weeklySchedule?.today ??
@@ -231,13 +232,7 @@ class PrayerController extends ChangeNotifier {
       );
     }
     if (pinnedNotificationEnabled) {
-      await _notifications.updatePinnedNotification(
-        eff,
-        nextPrayer,
-        useTurkish: useTurkish,
-        strings: strings,
-        style: pinnedNotificationStyle,
-      );
+      await syncPinnedNotification();
     }
 
     // Sync native Android home screen widgets
@@ -249,6 +244,7 @@ class PrayerController extends ChangeNotifier {
       appTheme: appTheme,
       appAccent: appAccent,
       widgetStyle: widgetStyle,
+      widgetAccent: widgetAccent,
       showHeader: widgetShowHeader,
       textSize: widgetTextSize,
       showDualLabels: widgetDualLabels,
@@ -473,13 +469,7 @@ class PrayerController extends ChangeNotifier {
     _storage.pinnedNotificationEnabled = !_storage.pinnedNotificationEnabled;
     if (_storage.pinnedNotificationEnabled && _schedule != null) {
       await _notifications.requestPermissions();
-      await _notifications.updatePinnedNotification(
-        effectiveSchedule,
-        nextPrayer,
-        useTurkish: useTurkish,
-        strings: strings,
-        style: pinnedNotificationStyle,
-      );
+      await syncPinnedNotification();
     } else {
       await _notifications.cancelPinnedNotification();
     }
@@ -488,16 +478,46 @@ class PrayerController extends ChangeNotifier {
 
   Future<void> setPinnedNotificationStyle(String value) async {
     _storage.pinnedNotificationStyle = value;
-    if (pinnedNotificationEnabled && _schedule != null) {
-      await _notifications.updatePinnedNotification(
-        effectiveSchedule,
-        nextPrayer,
-        useTurkish: useTurkish,
-        strings: strings,
-        style: value,
-      );
-    }
+    await syncPinnedNotification();
     notifyListeners();
+  }
+
+  String get pinnedTheme => _storage.pinnedTheme;
+  String get pinnedAccent => _storage.pinnedAccent;
+  String get pinnedLabels => _storage.pinnedLabels;
+
+  Future<void> setPinnedTheme(String value) async {
+    _storage.pinnedTheme = value;
+    await syncPinnedNotification();
+    notifyListeners();
+  }
+
+  Future<void> setPinnedAccent(String value) async {
+    _storage.pinnedAccent = value;
+    await syncPinnedNotification();
+    notifyListeners();
+  }
+
+  Future<void> setPinnedLabels(String value) async {
+    _storage.pinnedLabels = value;
+    await syncPinnedNotification();
+    notifyListeners();
+  }
+
+  Future<void> syncPinnedNotification() async {
+    if (!pinnedNotificationEnabled || _schedule == null) return;
+    await _notifications.updatePinnedNotification(
+      effectiveSchedule,
+      nextPrayer,
+      useTurkish: useTurkish,
+      strings: strings,
+      style: pinnedNotificationStyle,
+      theme: pinnedTheme,
+      accent: pinnedAccent,
+      labelFormat: pinnedLabels,
+      days: _weeklySchedule?.days,
+      alertsEnabled: notificationsEnabled,
+    );
   }
 
   void clearError() {
@@ -525,13 +545,7 @@ class PrayerController extends ChangeNotifier {
   void _refreshNativeSurfaces() {
     if (_schedule == null) return;
     if (pinnedNotificationEnabled) {
-      _notifications.updatePinnedNotification(
-        effectiveSchedule,
-        nextPrayer,
-        useTurkish: useTurkish,
-        strings: strings,
-        style: pinnedNotificationStyle,
-      );
+      unawaited(syncPinnedNotification());
     }
     syncWidgets();
   }
@@ -540,6 +554,7 @@ class PrayerController extends ChangeNotifier {
   String get appAccent => _storage.appAccent;
 
   String get widgetStyle => _storage.widgetStyle;
+  String get widgetAccent => _storage.widgetAccent;
   bool get widgetShowHeader => _storage.widgetShowHeader;
   String get widgetTextSize => _storage.widgetTextSize;
   bool get widgetDualLabels => _storage.widgetDualLabels;
@@ -566,6 +581,12 @@ class PrayerController extends ChangeNotifier {
 
   Future<void> setWidgetStyle(String value) async {
     _storage.widgetStyle = value;
+    await syncWidgets();
+    notifyListeners();
+  }
+
+  Future<void> setWidgetAccent(String value) async {
+    _storage.widgetAccent = value;
     await syncWidgets();
     notifyListeners();
   }
@@ -620,6 +641,7 @@ class PrayerController extends ChangeNotifier {
       appTheme: appTheme,
       appAccent: appAccent,
       widgetStyle: widgetStyle,
+      widgetAccent: widgetAccent,
       showHeader: widgetShowHeader,
       textSize: widgetTextSize,
       showDualLabels: widgetDualLabels,
@@ -646,21 +668,26 @@ class PrayerController extends ChangeNotifier {
       }
     } else {
       await _notifications.cancelAll();
-      if (pinnedNotificationEnabled && _schedule != null) {
-        await _notifications.updatePinnedNotification(
-          effectiveSchedule,
-          nextPrayer,
-          useTurkish: useTurkish,
-          strings: strings,
-          style: pinnedNotificationStyle,
-        );
-      }
+    }
+    if (pinnedNotificationEnabled && _schedule != null) {
+      await syncPinnedNotification();
     }
     notifyListeners();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startTicker();
+      notifyListeners();
+    } else {
+      _ticker?.cancel();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     super.dispose();
   }

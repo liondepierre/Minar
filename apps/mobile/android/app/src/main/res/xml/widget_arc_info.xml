@@ -1,6 +1,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:description="@string/widget_arc_desc"
+    android:previewImage="@drawable/widget_preview_arc"
     android:minWidth="150dp" android:minHeight="120dp"
     android:minResizeWidth="150dp" android:minResizeHeight="120dp"
     android:targetCellWidth="2" android:targetCellHeight="2"
