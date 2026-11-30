@@ -34,6 +34,20 @@ void main() {
       service.close();
     });
 
+    test('replaces an existing cached APK when retrying', () async {
+      final existing = File('${cache.path}/minar-update-1.3.1.apk');
+      await existing.writeAsBytes([0, 0, 0, 0]);
+      final service = UpdateService(
+          client: MockClient(
+              (_) async => http.Response.bytes([0x50, 0x4b, 3, 4, 5, 6], 200)));
+
+      final file = await service.downloadApk(cache, release);
+
+      expect(await file.length(), 6);
+      expect(await service.cachedApk(cache, release), isNotNull);
+      service.close();
+    });
+
     test('rejects HTTP errors, malformed and incomplete files', () async {
       for (final response in [
         http.Response('not found', 404),

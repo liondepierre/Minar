@@ -49,6 +49,21 @@ minar_mobile/
 
 ---
 
+## Android home screen widgets
+
+Minar offers five resizable widgets: Next Prayer Hero, Daily Timeline,
+Schedule Dashboard, Celestial Arc, and Glance Pill. Open Minar to load prayer
+times, then add a widget from your launcher's widget picker. Widget themes and
+labels can be changed in Minar's settings. The glass theme is translucent;
+Android home screen widgets cannot blur the wallpaper behind them.
+
+The previous Android widgets were replaced. After updating, remove any old
+Minar widgets and add the new widgets again. Widgets use cached prayer times
+and ask you to open Minar when the saved schedule no longer covers today.
+Prayer-boundary updates can be delayed if Android restricts exact alarms.
+
+---
+
 ## Getting Started
 
 ### 1. Install Flutter (if not yet installed)

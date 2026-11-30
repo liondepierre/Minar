@@ -66,14 +66,6 @@ class MainActivity : FlutterActivity() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val deleteIntent = Intent(context, PinnedNotificationRestoreReceiver::class.java)
-            val deletePendingIntent = PendingIntent.getBroadcast(
-                context,
-                PINNED_NOTIF_ID,
-                deleteIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
             val view = when (content.style) {
                 "schedule" -> RemoteViews(context.packageName, R.layout.horizon_notification_schedule).apply {
                     val ids = intArrayOf(R.id.notif_prayer_0, R.id.notif_prayer_1, R.id.notif_prayer_2, R.id.notif_prayer_3, R.id.notif_prayer_4, R.id.notif_prayer_5)
@@ -110,7 +102,6 @@ class MainActivity : FlutterActivity() {
                 .setOnlyAlertOnce(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentIntent(pendingIntent)
-                .setDeleteIntent(deletePendingIntent)
                 .setColor(0xFF217563.toInt())
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 
@@ -176,22 +167,6 @@ class MainActivity : FlutterActivity() {
                         result.success(java.util.TimeZone.getDefault().id)
                     }
                     else -> result.notImplemented()
-                }
-            }
-
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.minar.app/widget")
-            .setMethodCallHandler { call, result ->
-                if (call.method == "updateWidgets") {
-                    @Suppress("UNCHECKED_CAST")
-                    val arguments = call.arguments as? Map<String, Any?>
-                    if (arguments != null) {
-                        MinarWidgetHelper.saveAndBroadcastData(this, arguments)
-                        result.success(true)
-                    } else {
-                        result.error("INVALID_ARGS", "Missing widget arguments", null)
-                    }
-                } else {
-                    result.notImplemented()
                 }
             }
 

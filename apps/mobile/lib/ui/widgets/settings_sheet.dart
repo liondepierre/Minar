@@ -1204,9 +1204,9 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                   label: c.strings.widgetStyle,
                                   value: c.widgetStyle,
                                   options: {
-                                    'theme': c.strings.followAppTheme,
-                                    'light': c.strings.lightStyle,
-                                    'transparent': c.strings.transparentStyle,
+                                    'navy': c.strings.widgetNavy,
+                                    'amoled': c.strings.widgetAmoled,
+                                    'glass': c.strings.widgetGlass,
                                   },
                                   onChanged: c.setWidgetStyle,
                                 ),
@@ -1230,6 +1230,27 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                   value: c.widgetShowHeader,
                                   activeColor: MinarTheme.goldWarm,
                                   onChanged: c.setWidgetShowHeader,
+                                ),
+                                SwitchListTile.adaptive(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(c.strings.widgetDualLabels),
+                                  value: c.widgetDualLabels,
+                                  activeColor: MinarTheme.goldWarm,
+                                  onChanged: c.setWidgetDualLabels,
+                                ),
+                                SwitchListTile.adaptive(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(c.strings.widgetArabic),
+                                  value: c.widgetArabic,
+                                  activeColor: MinarTheme.goldWarm,
+                                  onChanged: c.setWidgetArabic,
+                                ),
+                                SwitchListTile.adaptive(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(c.strings.widgetHijri),
+                                  value: c.widgetHijri,
+                                  activeColor: MinarTheme.goldWarm,
+                                  onChanged: c.setWidgetHijri,
                                 ),
                               ],
                               if (_page == _SettingsPage.appearance) ...[
@@ -1897,10 +1918,17 @@ class _SettingsSheetState extends State<SettingsSheet> {
                     await updater.invokeMethod('openInstallPermissionSettings');
                     return;
                   }
-                  await updater.invokeMethod('installApk', {
+                  final launched =
+                      await updater.invokeMethod<bool>('installApk', {
                     'filePath': downloadedPath,
                     'version': latestTag,
                   });
+                  if (launched != true && ctx.mounted) {
+                    setDialogState(() {
+                      downloadError =
+                          widget.controller.strings.installPermissionNeeded;
+                    });
+                  }
                 } catch (e) {
                   if (!ctx.mounted) return;
                   setDialogState(() {
@@ -1956,7 +1984,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   if (!ctx.mounted) return;
                   setDialogState(() {
                     isDownloading = false;
-                    downloadError = widget.controller.strings.downloadError;
+                    downloadError =
+                        '${widget.controller.strings.downloadError}\n${e is UpdateCheckException ? e.message : e.toString()}';
                   });
                 }
               }

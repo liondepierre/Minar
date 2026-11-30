@@ -65,6 +65,16 @@ void main() {
     expect(payload['todayLabel'], "Today's prayers");
     final prayers = payload['prayers'] as List;
     expect(prayers.where((p) => (p as Map)['isNext'] == true).length, 1);
+    expect(payload['location'], 'Copenhagen, Denmark');
+    expect(payload['gregorianDate'], '29.11.2026');
+    expect(payload['hijriDate'], '18 Jumada II 1448 AH');
+    expect(payload['method'], 'Diyanet (Türkiye / Europe)');
+    expect(prayers[3], containsPair('id', 'asr'));
+    expect(prayers[3], containsPair('tr', 'İkindi'));
+    expect(prayers[3], containsPair('en', 'Asr'));
+    expect(prayers[3], containsPair('ar', 'العصر'));
+    expect(prayers[3],
+        containsPair('timestamp', items[3].dateTime.millisecondsSinceEpoch));
   });
 
   test('After Isha, payload points from Isha to tomorrow Fajr', () {
@@ -76,10 +86,61 @@ void main() {
       strings: AppStrings.en,
       now: now,
     );
-    expect(payload['nextLabel'], 'TOMORROW FAJR');
+    expect(payload['nextLabel'], 'NEXT PRAYER');
     expect(payload['previousPrayer'], 'Isha 18:19');
     expect(payload['followingPrayer'], '');
     expect(payload['progress'], inInclusiveRange(0, 100));
+  });
+
+  test('widget payload includes actual next-day times and preferences', () {
+    final tomorrow = day.add(const Duration(days: 1));
+    final tomorrowItems = [
+      PrayerItem(
+          type: PrayerType.fajr,
+          time: '06:12',
+          dateTime: tomorrow.add(const Duration(hours: 6, minutes: 12))),
+      PrayerItem(
+          type: PrayerType.sunrise,
+          time: '07:41',
+          dateTime: tomorrow.add(const Duration(hours: 7, minutes: 41))),
+    ];
+    final tomorrowSchedule = PrayerSchedule(
+      city: schedule.city,
+      country: schedule.country,
+      method: schedule.method,
+      hijriDate: '19 Jumada II 1448 AH',
+      gregorianDate: '30.11.2026',
+      items: tomorrowItems,
+      date: tomorrow,
+    );
+    final now = day.add(const Duration(hours: 22));
+    final payload = widgetPayload(
+      schedule: schedule,
+      nextPrayer: NextPrayer(
+        item: tomorrowItems.first,
+        remaining: tomorrowItems.first.dateTime.difference(now),
+        isTomorrowFajr: true,
+      ),
+      useTurkish: true,
+      strings: AppStrings.en,
+      now: now,
+      widgetStyle: 'glass',
+      showDualLabels: true,
+      showArabic: false,
+      showHijri: false,
+      days: [schedule, tomorrowSchedule],
+    );
+    final prefs = payload['prefs'] as Map;
+    expect(prefs['theme'], 'glass');
+    expect(prefs['showDualLabels'], isTrue);
+    expect(prefs['showArabic'], isFalse);
+    expect(prefs['showHijri'], isFalse);
+    final days = payload['days'] as List;
+    final prayers = (days[1] as Map)['prayers'] as List;
+    expect(prayers.first['time'], '06:12');
+    expect(prayers.first['remaining'], 'in 8h 12m');
+    expect(prayers.first['progressPct'], inInclusiveRange(1, 99));
+    expect(prayers[1]['progressPct'], 0);
   });
 
   test('Pinned timetable includes all six localized prayers', () {

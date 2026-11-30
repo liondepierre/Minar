@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Minar</string>
-    <string name="widget_next_prayer_name">Minar Next prayer</string>
-    <string name="widget_next_prayer_desc">Next prayer, countdown and progress to the following prayer.</string>
-    <string name="widget_timetable_name">Minar Daily timetable</string>
-    <string name="widget_timetable_desc">All six prayer times for today.</string>
-    <string name="widget_vertical_name">Minar Schedule list</string>
-    <string name="widget_vertical_desc">Today\'s prayers as a list with Arabic names.</string>
-    <string name="widget_bar_name">Minar Compact bar</string>
-    <string name="widget_bar_desc">All six prayer times in one row.</string>
+    <string name="widget_hero_name">Minar Next Prayer Hero</string>
+    <string name="widget_hero_desc">Next prayer with countdown and progress.</string>
+    <string name="widget_timeline_name">Minar Daily Timeline</string>
+    <string name="widget_timeline_desc">All six prayer times in a timeline.</string>
+    <string name="widget_dashboard_name">Minar Schedule Dashboard</string>
+    <string name="widget_dashboard_desc">Next prayer and today\'s schedule.</string>
+    <string name="widget_arc_name">Minar Celestial Arc</string>
+    <string name="widget_arc_desc">Next prayer and progress around an arc.</string>
+    <string name="widget_pill_name">Minar Glance Pill</string>
+    <string name="widget_pill_desc">A compact next-prayer countdown.</string>
 </resources>

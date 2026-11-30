@@ -742,6 +742,62 @@ class AppStrings {
         'ar' => 'إظهار الموقع والتاريخ',
         _ => 'Show location and date',
       };
+  String get widgetNavy => switch (code) {
+        'tr' => 'Minar Lacivert',
+        'da' => 'Minar marineblå',
+        'de' => 'Minar Marineblau',
+        'ar' => 'مينار كحلي',
+        _ => 'Minar Navy',
+      };
+  String get widgetAmoled => switch (code) {
+        'tr' => 'Saf AMOLED',
+        'da' => 'Ren AMOLED',
+        'de' => 'Reines AMOLED',
+        'ar' => 'أسود AMOLED',
+        _ => 'Pure AMOLED',
+      };
+  String get widgetGlass => switch (code) {
+        'tr' => 'Buzlu cam',
+        'da' => 'Matteret glas',
+        'de' => 'Milchglas',
+        'ar' => 'زجاج معتم',
+        _ => 'Frosted glass',
+      };
+  String get widgetDualLabels => switch (code) {
+        'tr' => 'Türkçe ve İngilizce adları göster',
+        'da' => 'Vis tyrkiske og engelske navne',
+        'de' => 'Türkische und englische Namen anzeigen',
+        'ar' => 'إظهار الأسماء التركية والإنجليزية',
+        _ => 'Show Turkish and English names',
+      };
+  String get widgetArabic => switch (code) {
+        'tr' => 'Arapça adları göster',
+        'da' => 'Vis arabiske navne',
+        'de' => 'Arabische Namen anzeigen',
+        'ar' => 'إظهار الأسماء العربية',
+        _ => 'Show Arabic names',
+      };
+  String get widgetHijri => switch (code) {
+        'tr' => 'Hicri tarihi göster',
+        'da' => 'Vis hijri-dato',
+        'de' => 'Hidschri-Datum anzeigen',
+        'ar' => 'إظهار التاريخ الهجري',
+        _ => 'Show Hijri date',
+      };
+  String get widgetAfter => switch (code) {
+        'tr' => 'Sonraki',
+        'da' => 'Derefter',
+        'de' => 'Danach',
+        'ar' => 'بعدها',
+        _ => 'After',
+      };
+  String get widgetRefresh => switch (code) {
+        'tr' => 'Vakitleri güncellemek için Minar’ı açın',
+        'da' => 'Åbn Minar for at opdatere bønnetider',
+        'de' => 'Minar öffnen, um Gebetszeiten zu aktualisieren',
+        'ar' => 'افتح مينار لتحديث مواقيت الصلاة',
+        _ => 'Open Minar to update prayer times',
+      };
   String get widgetTextSize => switch (code) {
         'tr' => 'Bileşen yazı boyutu',
         'da' => 'Widgettekststørrelse',

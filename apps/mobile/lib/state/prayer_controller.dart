@@ -33,6 +33,9 @@ class PrayerController extends ChangeNotifier {
     _schedule = _weeklySchedule?.today ??
         _storage.cachedSchedule ??
         defaultSchedule(city, country);
+    if (_weeklySchedule != null || _storage.cachedSchedule != null) {
+      unawaited(syncWidgets());
+    }
     _startTicker();
     if (notificationsEnabled || pinnedNotificationEnabled) {
       _notifications.requestPermissions();
@@ -248,6 +251,10 @@ class PrayerController extends ChangeNotifier {
       widgetStyle: widgetStyle,
       showHeader: widgetShowHeader,
       textSize: widgetTextSize,
+      showDualLabels: widgetDualLabels,
+      showArabic: widgetArabic,
+      showHijri: widgetHijri,
+      days: weekly.days,
     );
   }
 
@@ -535,6 +542,27 @@ class PrayerController extends ChangeNotifier {
   String get widgetStyle => _storage.widgetStyle;
   bool get widgetShowHeader => _storage.widgetShowHeader;
   String get widgetTextSize => _storage.widgetTextSize;
+  bool get widgetDualLabels => _storage.widgetDualLabels;
+  bool get widgetArabic => _storage.widgetArabic;
+  bool get widgetHijri => _storage.widgetHijri;
+
+  Future<void> setWidgetDualLabels(bool value) async {
+    _storage.widgetDualLabels = value;
+    await syncWidgets();
+    notifyListeners();
+  }
+
+  Future<void> setWidgetArabic(bool value) async {
+    _storage.widgetArabic = value;
+    await syncWidgets();
+    notifyListeners();
+  }
+
+  Future<void> setWidgetHijri(bool value) async {
+    _storage.widgetHijri = value;
+    await syncWidgets();
+    notifyListeners();
+  }
 
   Future<void> setWidgetStyle(String value) async {
     _storage.widgetStyle = value;
@@ -594,6 +622,10 @@ class PrayerController extends ChangeNotifier {
       widgetStyle: widgetStyle,
       showHeader: widgetShowHeader,
       textSize: widgetTextSize,
+      showDualLabels: widgetDualLabels,
+      showArabic: widgetArabic,
+      showHijri: widgetHijri,
+      days: _weeklySchedule?.days,
     );
   }
 

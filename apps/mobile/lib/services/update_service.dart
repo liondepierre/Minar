@@ -200,6 +200,7 @@ class UpdateService {
           header[3] != 4) {
         throw const UpdateCheckException('Invalid APK download');
       }
+      if (await file.exists()) await file.delete();
       return await partial.rename(file.path);
     } finally {
       if (await partial.exists()) await partial.delete();

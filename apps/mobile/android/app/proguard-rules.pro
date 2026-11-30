@@ -10,5 +10,11 @@
 -keep class com.minar.app.** { *; }
 -dontwarn com.minar.app.**
 
+# Scheduled notification JSON uses Gson's generic type tokens and model fields.
+-keepattributes Signature
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
+-keep class com.dexterous.flutterlocalnotifications.models.** { *; }
+
 # Google Play Core Deferred Components
 -dontwarn com.google.android.play.core.**

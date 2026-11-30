@@ -46,12 +46,12 @@ void main() {
     await tester.tap(find.text('Home screen widgets'));
     await tester.pump();
     expect(find.text('Widget style'), findsOneWidget);
-    expect(find.text('Follow app theme'), findsOneWidget);
-    await tester.tap(find.text('Follow app theme'));
+    expect(find.text('Minar Navy'), findsOneWidget);
+    await tester.tap(find.text('Minar Navy'));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.text('Light').last);
+    await tester.tap(find.text('Pure AMOLED').last);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(controller.widgetStyle, 'light');
+    expect(controller.widgetStyle, 'amoled');
     await tester.tap(find.text('Show location and date'));
     await tester.pump();
     expect(controller.widgetShowHeader, isFalse);

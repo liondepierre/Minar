@@ -60,56 +60,68 @@
             </intent-filter>
         </receiver>
 
-        <!-- Minar Next Prayer Home Screen Widget (2x2) -->
-        <receiver
-            android:name=".MinarNextPrayerWidget"
-            android:exported="true"
-            android:label="@string/widget_next_prayer_name">
+        <receiver android:name="es.antonborri.home_widget.HomeWidgetScheduledUpdateReceiver"
+            android:exported="false">
             <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_next_prayer_info" />
         </receiver>
 
-        <!-- Minar Daily Timetable Home Screen Widget (4x2) -->
         <receiver
-            android:name=".MinarTimetableWidget"
+            android:name=".HeroWidgetReceiver"
             android:exported="true"
-            android:label="@string/widget_timetable_name">
+            android:label="@string/widget_hero_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_timetable_info" />
+                android:resource="@xml/widget_hero_info" />
         </receiver>
 
-        <!-- Minar Vertical Schedule Home Screen Widget (4x3) -->
         <receiver
-            android:name=".MinarVerticalWidget"
+            android:name=".TimelineWidgetReceiver"
             android:exported="true"
-            android:label="@string/widget_vertical_name">
+            android:label="@string/widget_timeline_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_vertical_info" />
+                android:resource="@xml/widget_timeline_info" />
         </receiver>
 
-        <!-- Minar Minimal Bar Home Screen Widget (4x1) -->
         <receiver
-            android:name=".MinarBarWidget"
+            android:name=".DashboardWidgetReceiver"
             android:exported="true"
-            android:label="@string/widget_bar_name">
+            android:label="@string/widget_dashboard_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_bar_info" />
+                android:resource="@xml/widget_dashboard_info" />
+        </receiver>
+
+        <receiver
+            android:name=".PillWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_pill_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pill_info" />
+        </receiver>
+        <receiver android:name=".ArcWidgetReceiver" android:exported="true"
+            android:label="@string/widget_arc_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_arc_info" />
         </receiver>
         <meta-data
             android:name="flutterEmbedding"
