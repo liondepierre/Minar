@@ -57,6 +57,12 @@ class MinarTheme {
         surfaceSolid = const Color(0xFF103034);
         surfaceSubtle = const Color(0xFF174248);
         break;
+      case 'pixel':
+        midnightTop = const Color(0xFF1C2028);
+        midnightBottom = const Color(0xFF14171D);
+        surfaceSolid = const Color(0xFF252A34);
+        surfaceSubtle = const Color(0xFF2E3440);
+        break;
       case 'amoled':
         midnightTop = const Color(0xFF050505);
         midnightBottom = const Color(0xFF000000);

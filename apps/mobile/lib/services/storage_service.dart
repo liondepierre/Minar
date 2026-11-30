@@ -119,6 +119,7 @@ class StorageService {
         'burgundy' => 'burgundy',
         'slate' => 'slate',
         'teal' => 'teal',
+        'pixel' => 'pixel',
         _ => 'navy',
       };
   set widgetStyle(String value) => _prefs.setString(_kWidgetStyle, value);

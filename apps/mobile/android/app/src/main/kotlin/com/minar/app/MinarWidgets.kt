@@ -170,6 +170,7 @@ private fun background(theme: String) = when (theme) {
     "burgundy" -> R.drawable.widget_burgundy
     "slate" -> R.drawable.widget_slate
     "teal" -> R.drawable.widget_teal
+    "pixel" -> R.drawable.widget_pixel
     else -> R.drawable.widget_navy
 }
 
@@ -404,7 +405,11 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
         Column(GlanceModifier.fillMaxSize()) {
             if (height >= 315) Header(data)
             Column(GlanceModifier.fillMaxWidth().background(ImageProvider(
-                if (data.theme == "amoled") R.drawable.widget_inner_amoled else R.drawable.widget_inner
+                when (data.theme) {
+                    "amoled" -> R.drawable.widget_inner_amoled
+                    "pixel" -> R.drawable.widget_inner_pixel
+                    else -> R.drawable.widget_inner
+                }
             )).padding(8.dp)) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
                     Column(GlanceModifier.defaultWeight()) {

@@ -1272,6 +1272,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                       'burgundy': 'Burgundy',
                                       'slate': 'Slate',
                                       'teal': 'Deep Teal',
+                                      'pixel': 'Pixel Dark',
                                     }.entries) ...[
                                       _buildThemeChip(entry.value, entry.key,
                                           c.widgetStyle, c.setWidgetStyle),
@@ -1428,6 +1429,9 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                       const SizedBox(width: 8),
                                       _buildAppThemeChip(
                                           'Deep Teal', 'teal', c),
+                                      const SizedBox(width: 8),
+                                      _buildAppThemeChip(
+                                          'Pixel Dark', 'pixel', c),
                                     ],
                                   ),
                                 ),

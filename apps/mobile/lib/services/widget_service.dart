@@ -184,7 +184,7 @@ Map<String, Object?> widgetPayload({
           : widgetStyle == 'amoled' ||
                   (widgetStyle == 'theme' && appTheme == 'amoled')
               ? 'amoled'
-              : const {'emerald', 'royal', 'burgundy', 'slate', 'teal'}
+              : const {'emerald', 'royal', 'burgundy', 'slate', 'teal', 'pixel'}
                       .contains(widgetStyle)
                   ? widgetStyle
                   : 'navy',

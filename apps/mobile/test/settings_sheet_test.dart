@@ -175,6 +175,8 @@ void main() {
     expect(MinarTheme.midnightTop, const Color(0xFF202936));
     await controller.setAppTheme('teal');
     expect(MinarTheme.midnightTop, const Color(0xFF092426));
+    await controller.setAppTheme('pixel');
+    expect(MinarTheme.midnightTop, const Color(0xFF1C2028));
   });
 
   testWidgets('countdown ticker pauses in background and resumes',
