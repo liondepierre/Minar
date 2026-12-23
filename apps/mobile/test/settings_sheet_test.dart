@@ -8,7 +8,9 @@ import 'package:http/testing.dart';
 import 'package:minar_mobile/services/storage_service.dart';
 import 'package:minar_mobile/services/update_service.dart';
 import 'package:minar_mobile/state/prayer_controller.dart';
+import 'package:minar_mobile/ui/screens/home_screen.dart';
 import 'package:minar_mobile/ui/theme.dart';
+import 'package:minar_mobile/ui/widgets/prayer_tile.dart';
 import 'package:minar_mobile/ui/widgets/settings_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -197,5 +199,68 @@ void main() {
     updates = 0;
     await tester.pump(const Duration(seconds: 1));
     expect(updates, greaterThan(0));
+  });
+
+  testWidgets('HomeScreen displays all 6 prayers including Yatsi at default zoom',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(412, 820));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    SharedPreferences.setMockInitialValues({
+      'minar_auto_location': false,
+      'minar_notifications': false,
+      'minar_zoom_level': 'default',
+    });
+    final controller = PrayerController(await StorageService.init());
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(home: HomeScreen(controller: controller)));
+    await tester.pump();
+    await tester.pump();
+
+    final yatsiTile = find.descendant(
+      of: find.byType(PrayerTile),
+      matching: find.text('Yatsı'),
+    );
+    expect(yatsiTile, findsOneWidget);
+    final yatsiBox = tester.getRect(yatsiTile);
+    expect(yatsiBox.height, greaterThan(0));
+  });
+
+  testWidgets('Play Store install opens Play Store on Check for updates',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'minar_auto_location': false,
+      'minar_notifications': false,
+    });
+    final controller = PrayerController(await StorageService.init());
+    addTearDown(controller.dispose);
+
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const system = MethodChannel('com.minar.app/system');
+    final openedUrls = <String>[];
+    messenger.setMockMethodCallHandler(system, (call) async {
+      if (call.method == 'getAppMetadata') {
+        return {'version': '1.4.7', 'build': 25, 'isPlayStore': true};
+      }
+      if (call.method == 'openUrl') {
+        openedUrls.add(call.arguments['url'] as String);
+        return true;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(system, null));
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: SettingsSheet(controller: controller)),
+    ));
+    await tester.pump();
+    await tester.tap(find.text('About & updates'));
+    await tester.pump();
+    await tester.tap(find.text('Check for updates'));
+    await tester.pump();
+
+    expect(openedUrls, ['market://details?id=com.minar.app']);
   });
 }

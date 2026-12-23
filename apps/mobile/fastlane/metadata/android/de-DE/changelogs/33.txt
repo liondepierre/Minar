@@ -1,0 +1,7 @@
+Minar 1.5.0
+• Benachrichtigungen je Gebet
+• Vorab-Erinnerungen
+• Alarm- und Widget-Status
+• Datenschutzfreundliche Diagnose
+• Einrichtung auf einem Bildschirm
+• Automatische Hintergrundaktualisierung

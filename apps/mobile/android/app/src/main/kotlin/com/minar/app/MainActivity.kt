@@ -1,9 +1,15 @@
 package com.minar.app
 
 import android.Manifest
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.GeomagneticField
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -13,25 +19,62 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.Surface
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import com.minar.app.notifications.PinnedNotificationHandler
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterActivity(), SensorEventListener {
     companion object {
         private const val LOCATION_CHANNEL = "com.minar.app/location"
         private const val REQ_COARSE_LOCATION = 9101
         private const val NOTIFICATION_CHANNEL = "com.minar.app/pinned_notification"
+        private const val QIBLA_CHANNEL = "com.minar.app/qibla_compass"
+        private const val HEADING_ALPHA_NORMAL = 0.22f
+        private const val HEADING_ALPHA_DAMPED = 0.11f
+        private const val FALLBACK_VECTOR_ALPHA = 0.15f
+        private const val DAMPED_DEADBAND_DEG = 1.0f
+        private const val MAG_TRIGGER_MIN_UT = 20f
+        private const val MAG_TRIGGER_MAX_UT = 75f
+        private const val MAG_CLEAR_MIN_UT = 25f
+        private const val MAG_CLEAR_MAX_UT = 68f
+        private const val MAG_TRIGGER_HOLD_MS = 500L
+        private const val MAG_CLEAR_HOLD_MS = 800L
     }
 
     private var pendingLocationResult: MethodChannel.Result? = null
+    private var sensorManager: SensorManager? = null
+    private var compassSink: EventChannel.EventSink? = null
+    private var compassRegistered = false
+    private var usingRotationVector = false
+    private var magneticDeclination = 0f
+    private var rotationAccuracy = -1
+    private var magAccuracy = -1
+    private var smoothedHeading: Float? = null
+    private var latestFieldUt: Float? = null
+    private var magneticInterference = false
+    private var magTriggerStartMs: Long? = null
+    private var magClearStartMs: Long? = null
+    private var hasGravity = false
+    private var hasMagnetic = false
+    private val gravityValues = FloatArray(3)
+    private val magneticValues = FloatArray(3)
+    private val rotationMatrix = FloatArray(9)
+    private val remappedMatrix = FloatArray(9)
+    private val orientationAngles = FloatArray(3)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        ScheduleRefreshScheduler.ensureScheduled(this)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LOCATION_CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -106,8 +149,89 @@ class MainActivity : FlutterActivity() {
                         val packageInfo = packageManager.getPackageInfo(packageName, 0)
                         result.success(mapOf(
                             "version" to packageInfo.versionName,
-                            "build" to packageInfo.longVersionCode.toInt()
+                            "build" to packageInfo.longVersionCode.toInt(),
+                            "isPlayStore" to isInstalledFromPlayStore()
                         ))
+                    }
+                    "getSystemHealth" -> {
+                        val notificationsOk = NotificationManagerCompat.from(this).areNotificationsEnabled()
+                        val exactAlarmsOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            (getSystemService(Context.ALARM_SERVICE) as? AlarmManager)
+                                ?.canScheduleExactAlarms() ?: true
+                        } else {
+                            true
+                        }
+                        val batteryIgnored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            (getSystemService(Context.POWER_SERVICE) as? PowerManager)
+                                ?.isIgnoringBatteryOptimizations(packageName) ?: true
+                        } else {
+                            true
+                        }
+                        result.success(mapOf(
+                            "notificationsEnabled" to notificationsOk,
+                            "exactAlarmsAllowed" to exactAlarmsOk,
+                            "batteryOptimizationIgnored" to batteryIgnored,
+                            "backgroundRefreshScheduled" to ScheduleRefreshScheduler.isScheduled(this),
+                            "lastBackgroundRefreshMs" to ScheduleRefreshScheduler.lastRefreshMs(this),
+                            "sdkInt" to Build.VERSION.SDK_INT,
+                            "androidRelease" to Build.VERSION.RELEASE,
+                            "manufacturer" to Build.MANUFACTURER,
+                            "model" to Build.MODEL,
+                            "isPlayStore" to isInstalledFromPlayStore()
+                        ))
+                    }
+                    "openNotificationSettings" -> {
+                        try {
+                            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                }
+                            } else {
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.parse("package:$packageName")
+                                }
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "openExactAlarmSettings" -> {
+                        try {
+                            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                    data = Uri.parse("package:$packageName")
+                                }
+                            } else {
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.parse("package:$packageName")
+                                }
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "openBatterySettings" -> {
+                        try {
+                            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                            } else {
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.parse("package:$packageName")
+                                }
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "scheduleBackgroundRefresh" -> {
+                        ScheduleRefreshScheduler.ensureScheduled(this)
+                        result.success(true)
                     }
                     else -> result.notImplemented()
                 }
@@ -158,6 +282,292 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, QIBLA_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    compassSink = events
+                    val args = arguments as? Map<*, *>
+                    val lat = (args?.get("latitude") as? Number)?.toDouble()
+                    val lon = (args?.get("longitude") as? Number)?.toDouble()
+                    magneticDeclination = if (lat != null && lon != null && lat.isFinite() && lon.isFinite()) {
+                        GeomagneticField(
+                            lat.toFloat(),
+                            lon.toFloat(),
+                            0f,
+                            System.currentTimeMillis()
+                        ).declination
+                    } else {
+                        0f
+                    }
+                    resetCompassState()
+                    registerCompassListeners()
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    unregisterCompassListeners()
+                    compassSink = null
+                    resetCompassState()
+                }
+            })
+    }
+
+    override fun onPause() {
+        unregisterCompassListeners()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (compassSink != null) {
+            registerCompassListeners()
+        }
+    }
+
+    override fun onDestroy() {
+        unregisterCompassListeners()
+        compassSink = null
+        super.onDestroy()
+    }
+
+    private fun resetCompassState() {
+        smoothedHeading = null
+        rotationAccuracy = -1
+        magAccuracy = -1
+        latestFieldUt = null
+        magneticInterference = false
+        magTriggerStartMs = null
+        magClearStartMs = null
+        lastTiltDeg = 0.0
+        hasGravity = false
+        hasMagnetic = false
+    }
+
+    private fun effectiveCompassAccuracy(): Int {
+        // Prefer magnetometer accuracy when available (more reliable on Samsung devices).
+        return if (magAccuracy != -1) magAccuracy else rotationAccuracy
+    }
+
+    private fun updateMagneticState(x: Float, y: Float, z: Float) {
+        val magnitude = kotlin.math.sqrt((x * x + y * y + z * z).toDouble()).toFloat()
+        if (!magnitude.isFinite()) return
+        latestFieldUt = magnitude
+        val nowMs = SystemClock.elapsedRealtime()
+        if (!magneticInterference) {
+            if (magnitude < MAG_TRIGGER_MIN_UT || magnitude > MAG_TRIGGER_MAX_UT) {
+                val start = magTriggerStartMs ?: nowMs.also { magTriggerStartMs = it }
+                if (nowMs - start >= MAG_TRIGGER_HOLD_MS) {
+                    magneticInterference = true
+                    magTriggerStartMs = null
+                    magClearStartMs = null
+                }
+            } else {
+                magTriggerStartMs = null
+            }
+        } else {
+            if (magnitude in MAG_CLEAR_MIN_UT..MAG_CLEAR_MAX_UT) {
+                val start = magClearStartMs ?: nowMs.also { magClearStartMs = it }
+                if (nowMs - start >= MAG_CLEAR_HOLD_MS) {
+                    magneticInterference = false
+                    magClearStartMs = null
+                    magTriggerStartMs = null
+                }
+            } else {
+                magClearStartMs = null
+            }
+        }
+    }
+
+    private fun registerCompassListeners() {
+        if (compassRegistered) return
+        val manager = sensorManager ?: (getSystemService(Context.SENSOR_SERVICE) as? SensorManager).also {
+            sensorManager = it
+        }
+        if (manager == null) {
+            compassSink?.success(mapOf("available" to false, "accuracy" to -1))
+            return
+        }
+
+        val rotationVector = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val mag = manager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        if (rotationVector != null) {
+            usingRotationVector = true
+            val rvOk = manager.registerListener(this, rotationVector, SensorManager.SENSOR_DELAY_UI)
+            // Always monitor TYPE_MAGNETIC_FIELD alongside TYPE_ROTATION_VECTOR for µT magnitude and accuracy.
+            if (mag != null) {
+                manager.registerListener(this, mag, SensorManager.SENSOR_DELAY_UI)
+            }
+            compassRegistered = rvOk
+            if (!compassRegistered) {
+                try { manager.unregisterListener(this) } catch (_: Exception) {}
+                compassSink?.success(mapOf("available" to false, "accuracy" to -1))
+            }
+            return
+        }
+
+        val accel = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        if (accel != null && mag != null) {
+            usingRotationVector = false
+            val aOk = manager.registerListener(this, accel, SensorManager.SENSOR_DELAY_UI)
+            val mOk = manager.registerListener(this, mag, SensorManager.SENSOR_DELAY_UI)
+            compassRegistered = aOk && mOk
+            if (!compassRegistered) {
+                try { manager.unregisterListener(this) } catch (_: Exception) {}
+                compassSink?.success(mapOf("available" to false, "accuracy" to -1))
+            }
+            return
+        }
+
+        compassSink?.success(mapOf("available" to false, "accuracy" to -1))
+    }
+
+    private fun unregisterCompassListeners() {
+        if (!compassRegistered) return
+        try {
+            sensorManager?.unregisterListener(this)
+        } catch (_: Exception) {}
+        compassRegistered = false
+    }
+
+    private fun smoothVector(dst: FloatArray, src: FloatArray, seeded: Boolean) {
+        if (!seeded) {
+            System.arraycopy(src, 0, dst, 0, 3)
+            return
+        }
+        for (i in 0..2) {
+            dst[i] = dst[i] + (src[i] - dst[i]) * FALLBACK_VECTOR_ALPHA
+        }
+    }
+
+    private fun emitCompassReading(
+        sink: EventChannel.EventSink,
+        heading: Float,
+        tiltDeg: Double,
+    ) {
+        sink.success(
+            mapOf(
+                "available" to true,
+                "heading" to heading.toDouble(),
+                "accuracy" to effectiveCompassAccuracy(),
+                "tiltDeg" to tiltDeg,
+                "fieldUt" to latestFieldUt?.toDouble(),
+                "magneticInterference" to magneticInterference
+            )
+        )
+    }
+
+    private var lastTiltDeg = 0.0
+
+    override fun onSensorChanged(event: SensorEvent) {
+        val sink = compassSink ?: return
+        if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
+            updateMagneticState(event.values[0], event.values[1], event.values[2])
+            if (magAccuracy == -1 && event.accuracy >= 0) {
+                magAccuracy = event.accuracy
+            }
+            if (usingRotationVector) {
+                return
+            }
+        }
+
+        val matrixReady = when {
+            usingRotationVector && event.sensor.type == Sensor.TYPE_ROTATION_VECTOR -> {
+                if (rotationAccuracy == -1 && event.accuracy >= 0) {
+                    rotationAccuracy = event.accuracy
+                }
+                SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+                true
+            }
+            !usingRotationVector && event.sensor.type == Sensor.TYPE_ACCELEROMETER -> {
+                smoothVector(gravityValues, event.values, hasGravity)
+                hasGravity = true
+                hasMagnetic && SensorManager.getRotationMatrix(rotationMatrix, null, gravityValues, magneticValues)
+            }
+            !usingRotationVector && event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD -> {
+                smoothVector(magneticValues, event.values, hasMagnetic)
+                hasMagnetic = true
+                hasGravity && SensorManager.getRotationMatrix(rotationMatrix, null, gravityValues, magneticValues)
+            }
+            else -> false
+        }
+
+        if (!matrixReady) return
+
+        // Compute total tilt from horizontal plane using device Z-axis alignment with world vertical (R[2][2]).
+        val cosTilt = kotlin.math.abs(rotationMatrix[8].toDouble()).coerceIn(0.0, 1.0)
+        val tiltDeg = Math.toDegrees(kotlin.math.acos(cosTilt))
+        lastTiltDeg = tiltDeg
+
+        val rotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display?.rotation ?: Surface.ROTATION_0
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.rotation
+        }
+
+        val matrix = when (rotation) {
+            Surface.ROTATION_90 -> {
+                SensorManager.remapCoordinateSystem(rotationMatrix, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, remappedMatrix)
+                remappedMatrix
+            }
+            Surface.ROTATION_180 -> {
+                SensorManager.remapCoordinateSystem(rotationMatrix, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, remappedMatrix)
+                remappedMatrix
+            }
+            Surface.ROTATION_270 -> {
+                SensorManager.remapCoordinateSystem(rotationMatrix, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, remappedMatrix)
+                remappedMatrix
+            }
+            else -> rotationMatrix
+        }
+
+        SensorManager.getOrientation(matrix, orientationAngles)
+        val magneticHeading = ((Math.toDegrees(orientationAngles[0].toDouble()).toFloat()) + 360f) % 360f
+        val trueHeading = (magneticHeading + magneticDeclination + 360f) % 360f
+
+        val accuracy = effectiveCompassAccuracy()
+        val dampedMode = !usingRotationVector || accuracy in 0..1 || magneticInterference
+        val alpha = if (dampedMode) HEADING_ALPHA_DAMPED else HEADING_ALPHA_NORMAL
+
+        val prev = smoothedHeading
+        val next = if (prev == null) {
+            trueHeading
+        } else {
+            val delta = ((trueHeading - prev + 540f) % 360f) - 180f
+            if (dampedMode && kotlin.math.abs(delta) < DAMPED_DEADBAND_DEG) {
+                prev
+            } else {
+                (prev + delta * alpha + 360f) % 360f
+            }
+        }
+        smoothedHeading = next
+
+        emitCompassReading(sink, next, tiltDeg)
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {
+        when (sensor.type) {
+            Sensor.TYPE_MAGNETIC_FIELD -> magAccuracy = accuracy
+            Sensor.TYPE_ROTATION_VECTOR -> rotationAccuracy = accuracy
+            else -> return
+        }
+        val heading = smoothedHeading ?: return
+        val sink = compassSink ?: return
+        emitCompassReading(sink, heading, lastTiltDeg)
+    }
+
+    private fun isInstalledFromPlayStore(): Boolean {
+        return try {
+            val installer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                packageManager.getInstallSourceInfo(packageName).installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getInstallerPackageName(packageName)
+            }
+            installer == "com.android.vending"
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @Suppress("DEPRECATION")

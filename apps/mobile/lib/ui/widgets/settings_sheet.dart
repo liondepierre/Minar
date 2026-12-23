@@ -2,9 +2,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../models/calculation_method.dart';
+import '../../models/prayer_type.dart';
+import '../../services/storage_service.dart';
+import '../../services/system_health_service.dart';
 import '../../services/update_service.dart';
 import '../../state/prayer_controller.dart';
 import '../theme.dart';
+import 'kerahat_sheet.dart';
 
 const Map<String, List<String>> _popularLocations = {
   'Japan': [
@@ -99,9 +103,11 @@ class SettingsSheet extends StatefulWidget {
   State<SettingsSheet> createState() => _SettingsSheetState();
 }
 
-class _SettingsSheetState extends State<SettingsSheet> {
+class _SettingsSheetState extends State<SettingsSheet>
+    with WidgetsBindingObserver {
   bool _isDismissing = false;
   _SettingsPage? _page;
+  SystemHealthSnapshot _health = const SystemHealthSnapshot.unsupported();
 
   String _pageTitle(_SettingsPage page, PrayerController c) => switch (page) {
         _SettingsPage.location => c.strings.settingsLocation,
@@ -216,11 +222,13 @@ class _SettingsSheetState extends State<SettingsSheet> {
   String? _customCityError;
   String _appVersion = '...';
   int _appBuild = 0;
+  bool _isPlayStore = false;
   late final UpdateService _updateService;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _updateService = widget.updateService ?? UpdateService();
     final currentCountry = widget.controller.country;
     final currentCity = widget.controller.city;
@@ -241,6 +249,20 @@ class _SettingsSheetState extends State<SettingsSheet> {
     _customCityCtrl = TextEditingController(text: currentCity);
     _customCountryCtrl = TextEditingController(text: currentCountry);
     _loadAppMetadata();
+    _loadSystemHealth();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadSystemHealth();
+    }
+  }
+
+  Future<void> _loadSystemHealth() async {
+    final snapshot = await widget.controller.systemHealth.checkHealth();
+    if (!mounted) return;
+    setState(() => _health = snapshot);
   }
 
   Future<void> _loadAppMetadata() async {
@@ -253,12 +275,14 @@ class _SettingsSheetState extends State<SettingsSheet> {
                 ? metadata['version'] as String
                 : 'Unknown';
         _appBuild = (metadata['build'] as int?) ?? 0;
+        _isPlayStore = (metadata['isPlayStore'] as bool?) ?? false;
       });
     } catch (_) {}
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _customCityCtrl.dispose();
     _customCountryCtrl.dispose();
     _updateService.close();
@@ -952,6 +976,58 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                     ),
                                   ),
                                 ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: SwitchListTile.adaptive(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(
+                                          c.strings.kerahatSettingTitle,
+                                          style: const TextStyle(
+                                            color: MinarTheme.textPrimary,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        subtitle: Text(
+                                          c.strings.kerahatSettingCaption,
+                                          style: const TextStyle(
+                                            color: MinarTheme.textSecondary,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                        value: c.kerahatEnabled,
+                                        activeThumbColor: MinarTheme.goldWarm,
+                                        onChanged: (_) =>
+                                            c.toggleKerahatEnabled(),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: c.strings.kerahatViewTimes,
+                                      icon: const Icon(
+                                        Icons.info_outline_rounded,
+                                        color: MinarTheme.textSecondary,
+                                        size: 20,
+                                      ),
+                                      onPressed: () {
+                                        showModalBottomSheet(
+                                          context: context,
+                                          isScrollControlled: true,
+                                          enableDrag: true,
+                                          backgroundColor: Colors.transparent,
+                                          shape: const RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.vertical(
+                                              top: Radius.circular(24),
+                                            ),
+                                          ),
+                                          builder: (_) =>
+                                              KerahatSheet(controller: c),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
                               ],
                               if (_page == _SettingsPage.appearance) ...[
                                 Text(
@@ -1130,7 +1206,9 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                   onChanged: (_) => c.toggleNotifications(),
                                 ),
                                 if (c.notificationsEnabled) ...[
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 4),
+                                  _buildPerPrayerControls(c),
+                                  const SizedBox(height: 8),
                                   Align(
                                     alignment: Alignment.centerLeft,
                                     child: OutlinedButton.icon(
@@ -1140,7 +1218,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                             color: MinarTheme.goldWarm
                                                 .withOpacity(0.5)),
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 8),
+                                            horizontal: 12, vertical: 6),
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
                                               BorderRadius.circular(8),
@@ -1171,7 +1249,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                       },
                                     ),
                                   ),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 4),
                                 ],
                                 SwitchListTile.adaptive(
                                   contentPadding: EdgeInsets.zero,
@@ -1213,17 +1291,6 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                     onChanged: c.setPinnedNotificationStyle,
                                   ),
                                   const SizedBox(height: 12),
-                                  _settingsDropdown(
-                                    label: c.strings.pinnedTheme,
-                                    value: c.pinnedTheme,
-                                    options: {
-                                      'pixel': 'Pixel Dark',
-                                      'navy': c.strings.widgetNavy,
-                                      'amoled': c.strings.widgetAmoled,
-                                    },
-                                    onChanged: c.setPinnedTheme,
-                                  ),
-                                  const SizedBox(height: 12),
                                   Text(c.strings.pinnedAccent,
                                       style: const TextStyle(
                                           color: MinarTheme.textPrimary,
@@ -1243,6 +1310,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                     onChanged: c.setPinnedLabels,
                                   ),
                                 ],
+                                const SizedBox(height: 18),
+                                _buildHealthCard(c),
                               ],
                               if (_page == _SettingsPage.widgets) ...[
                                 Text(
@@ -1267,6 +1336,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                       'navy': c.strings.widgetNavy,
                                       'amoled': c.strings.widgetAmoled,
                                       'glass': c.strings.widgetGlass,
+                                      'transparent':
+                                          c.strings.widgetTransparent,
                                       'emerald': 'Emerald Night',
                                       'royal': 'Royal Navy',
                                       'burgundy': 'Burgundy',
@@ -1417,7 +1488,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                           'Royal Navy', 'royal', c),
                                       const SizedBox(width: 8),
                                       _buildAppThemeChip(
-                                          'Minar Navy', 'navy', c),
+                                          c.strings.widgetNavy, 'navy', c),
                                       const SizedBox(width: 8),
                                       _buildAppThemeChip(
                                           'Frosted Glass', 'glass', c),
@@ -1706,7 +1777,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                                 ),
                                                 const SizedBox(height: 3),
                                                 Text(
-                                                  'Version $_appVersion (Build $_appBuild) • Open Source',
+                                                  'Version $_appVersion (Build $_appBuild) • ${_isPlayStore ? 'Google Play' : 'Open Source'}',
                                                   style: const TextStyle(
                                                     color: MinarTheme
                                                         .textSecondary,
@@ -1747,6 +1818,8 @@ class _SettingsSheetState extends State<SettingsSheet> {
                                     ],
                                   ),
                                 ),
+                                const SizedBox(height: 20),
+                                _buildDiagnosticsCard(context, c),
                               ],
                               const SizedBox(height: 24),
                             ],
@@ -1761,6 +1834,413 @@ class _SettingsSheetState extends State<SettingsSheet> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildPerPrayerControls(PrayerController c) {
+    final s = c.strings;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: MinarTheme.surfaceSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: MinarTheme.borderFaint),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final type in PrayerType.values)
+                _buildPrayerAlertChip(type, c),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.prePrayerReminder,
+                  style: const TextStyle(
+                    color: MinarTheme.textPrimary,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  value: c.prePrayerMinutes,
+                  isDense: true,
+                  dropdownColor: MinarTheme.surfaceSolid,
+                  icon: Icon(Icons.arrow_drop_down,
+                      color: MinarTheme.goldWarm, size: 18),
+                  style: TextStyle(
+                    color: MinarTheme.goldLight,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  items: [
+                    for (final mins in StorageService.validPrePrayerOffsets)
+                      DropdownMenuItem<int>(
+                        value: mins,
+                        child: Text(
+                          s.prePrayerMinutesLabel(mins),
+                          style: const TextStyle(
+                            color: MinarTheme.textPrimary,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      c.setPrePrayerMinutes(val);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrayerAlertChip(PrayerType type, PrayerController c) {
+    final enabled = c.isPrayerAlertEnabled(type);
+    final label = type.displayName(
+      useTurkish: c.useTurkish,
+      language: c.appLanguage,
+    );
+    return GestureDetector(
+      onTap: () => c.setPrayerAlertEnabled(type, !enabled),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: enabled
+              ? MinarTheme.goldWarm.withValues(alpha: 0.16)
+              : MinarTheme.surfaceSolid,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: enabled ? MinarTheme.goldWarm : MinarTheme.borderFaint,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              enabled
+                  ? Icons.notifications_active_outlined
+                  : Icons.notifications_off_outlined,
+              size: 13,
+              color: enabled ? MinarTheme.goldWarm : MinarTheme.textSecondary,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                color: enabled ? MinarTheme.goldLight : MinarTheme.textSecondary,
+                fontSize: 12,
+                fontWeight: enabled ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHealthCard(PrayerController c) {
+    final s = c.strings;
+    final daysCached = c.cachedDaysRemaining;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              s.healthSectionTitle,
+              style: const TextStyle(
+                color: MinarTheme.sectionHeader,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+              ),
+            ),
+            GestureDetector(
+              onTap: _loadSystemHealth,
+              child: const Icon(
+                Icons.refresh_rounded,
+                size: 16,
+                color: MinarTheme.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: MinarTheme.surfaceSubtle,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: MinarTheme.borderFaint),
+          ),
+          child: Column(
+            children: [
+              if (_health.isSupportedPlatform) ...[
+                _healthRow(
+                  label: s.healthNotifications,
+                  status: _health.notificationsEnabled
+                      ? s.healthStatusOk
+                      : s.healthStatusActionNeeded,
+                  isHealthy: _health.notificationsEnabled,
+                  actionLabel: _health.notificationsEnabled ? null : s.healthFix,
+                  onAction: () => c.systemHealth.openNotificationSettings(),
+                ),
+                const Divider(height: 14, color: MinarTheme.borderFaint),
+                _healthRow(
+                  label: s.healthExactAlarms,
+                  status: _health.exactAlarmsAllowed
+                      ? s.healthStatusOk
+                      : s.healthStatusActionNeeded,
+                  isHealthy: _health.exactAlarmsAllowed,
+                  actionLabel: _health.exactAlarmsAllowed ? null : s.healthFix,
+                  onAction: () => c.systemHealth.openExactAlarmSettings(),
+                ),
+                const Divider(height: 14, color: MinarTheme.borderFaint),
+                _healthRow(
+                  label: s.healthBattery,
+                  status: _health.batteryOptimizationIgnored
+                      ? s.healthStatusUnrestricted
+                      : s.healthStatusRestricted,
+                  isHealthy: _health.batteryOptimizationIgnored,
+                  actionLabel:
+                      _health.batteryOptimizationIgnored ? null : s.healthFix,
+                  onAction: () => c.systemHealth.openBatterySettings(),
+                ),
+                const Divider(height: 14, color: MinarTheme.borderFaint),
+              ],
+              _healthRow(
+                label: s.healthScheduleCache,
+                status: s.healthCachedDays(daysCached),
+                isHealthy: daysCached >= 3,
+              ),
+              if (_health.isSupportedPlatform) ...[
+                const Divider(height: 14, color: MinarTheme.borderFaint),
+                _healthRow(
+                  label: s.healthBackgroundRefresh,
+                  status: _health.backgroundRefreshScheduled
+                      ? s.healthBackgroundScheduled
+                      : s.healthStatusActionNeeded,
+                  isHealthy: _health.backgroundRefreshScheduled,
+                  actionLabel:
+                      _health.backgroundRefreshScheduled ? null : s.healthFix,
+                  onAction: () async {
+                    await c.systemHealth.scheduleBackgroundRefresh();
+                    await _loadSystemHealth();
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _healthRow({
+    required String label,
+    required String status,
+    required bool isHealthy,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    final dotColor =
+        isHealthy ? const Color(0xFF4ADE80) : const Color(0xFFFBBF24);
+    return Row(
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: dotColor),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: MinarTheme.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Text(
+                status,
+                style: TextStyle(
+                  color: isHealthy ? MinarTheme.textSecondary : dotColor,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (actionLabel != null && onAction != null)
+          TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              foregroundColor: MinarTheme.goldWarm,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Text(
+              actionLabel,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _buildDiagnosticsText(PrayerController c) {
+    return SystemHealthService.buildDiagnosticsReport(
+      appVersion: _appVersion,
+      appBuild: _appBuild,
+      method: c.method,
+      locationMode: c.locationMode,
+      autoLocation: c.autoLocation,
+      appLanguage: c.appLanguage,
+      notificationsEnabled: c.notificationsEnabled,
+      prayerAlerts: c.prayerAlertPreferences,
+      prePrayerMinutes: c.prePrayerMinutes,
+      pinnedNotificationEnabled: c.pinnedNotificationEnabled,
+      pinnedNotificationStyle: c.pinnedNotificationStyle,
+      cachedDaysRemaining: c.cachedDaysRemaining,
+      health: _health,
+    );
+  }
+
+  Widget _buildDiagnosticsCard(BuildContext context, PrayerController c) {
+    final s = c.strings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          s.feedbackAndDiagnostics,
+          style: const TextStyle(
+            color: MinarTheme.sectionHeader,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: MinarTheme.surfaceSubtle,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: MinarTheme.borderFaint),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                s.diagnosticsCaption,
+                style: const TextStyle(
+                  color: MinarTheme.textSecondary,
+                  fontSize: 12,
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final report = _buildDiagnosticsText(c);
+                        await Clipboard.setData(ClipboardData(text: report));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(s.diagnosticsCopied),
+                              duration: const Duration(seconds: 2),
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 15),
+                      label: Text(
+                        s.copyDiagnostics,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: MinarTheme.goldLight,
+                        side: BorderSide(
+                          color: MinarTheme.goldWarm.withValues(alpha: 0.45),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final report = _buildDiagnosticsText(c);
+                        final uri = Uri(
+                          scheme: 'mailto',
+                          path: 'mertaslantas@outlook.com',
+                          queryParameters: {
+                            'subject': 'Minar $_appVersion Feedback',
+                            'body': '\n\n$report',
+                          },
+                        );
+                        try {
+                          const system = MethodChannel('com.minar.app/system');
+                          await system.invokeMethod('openUrl', {
+                            'url': uri.toString(),
+                          });
+                        } catch (_) {}
+                      },
+                      icon: const Icon(Icons.mail_outline_rounded, size: 15),
+                      label: Text(
+                        s.sendFeedback,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: MinarTheme.textPrimary,
+                        side: const BorderSide(color: MinarTheme.borderFaint),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -1927,11 +2407,21 @@ class _SettingsSheetState extends State<SettingsSheet> {
     );
   }
 
-  Future<void> _openUrl(String url) async {
+  Future<bool> _openUrl(String url) async {
     try {
       const channel = MethodChannel('com.minar.app/system');
-      await channel.invokeMethod('openUrl', {'url': url});
-    } catch (_) {}
+      final launched = await channel.invokeMethod<bool>('openUrl', {'url': url});
+      return launched == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _openPlayStoreListing() async {
+    final opened = await _openUrl('market://details?id=com.minar.app');
+    if (!opened) {
+      await _openUrl('https://play.google.com/store/apps/details?id=com.minar.app');
+    }
   }
 
   void _showUpdateErrorDialog(BuildContext context, String error) {
@@ -1974,6 +2464,19 @@ class _SettingsSheetState extends State<SettingsSheet> {
   }
 
   Future<void> _checkForUpdates(BuildContext context) async {
+    var isPlayStore = _isPlayStore;
+    if (_appVersion == '...') {
+      try {
+        final metadata = await _updateService.getInstalledMetadata();
+        isPlayStore = (metadata['isPlayStore'] as bool?) ?? false;
+      } catch (_) {}
+    }
+
+    if (isPlayStore) {
+      await _openPlayStoreListing();
+      return;
+    }
+
     showDialog(
       context: context,
       barrierDismissible: false,

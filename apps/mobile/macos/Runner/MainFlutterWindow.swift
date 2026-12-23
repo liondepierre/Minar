@@ -8,7 +8,7 @@ class MainFlutterWindow: NSWindow {
 
     // Launch in mobile phone aspect ratio
     var frame = self.frame
-    frame.size = NSSize(width: 410, height: 840)
+    frame.size = NSSize(width: 412, height: 915)
     self.setFrame(frame, display: true)
     self.title = "Minar"
     self.center()

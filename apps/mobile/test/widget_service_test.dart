@@ -187,5 +187,15 @@ void main() {
     expect(prefs['theme'], 'burgundy');
     expect(prefs['accent'], 'blue');
     expect(prefs['textSize'], 'huge');
+
+    final transparent = widgetPayload(
+      schedule: schedule,
+      nextPrayer: schedule.nextPrayer(now),
+      useTurkish: false,
+      strings: AppStrings.en,
+      now: now,
+      widgetStyle: 'transparent',
+    );
+    expect((transparent['prefs'] as Map)['theme'], 'transparent');
   });
 }

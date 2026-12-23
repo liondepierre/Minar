@@ -179,15 +179,23 @@ Map<String, Object?> widgetPayload({
     'afterLabel': strings.widgetAfter,
     'refreshLabel': strings.widgetRefresh,
     'prefs': {
-      'theme': widgetStyle == 'glass' || widgetStyle == 'transparent'
-          ? 'glass'
-          : widgetStyle == 'amoled' ||
-                  (widgetStyle == 'theme' && appTheme == 'amoled')
-              ? 'amoled'
-              : const {'emerald', 'royal', 'burgundy', 'slate', 'teal', 'pixel'}
-                      .contains(widgetStyle)
-                  ? widgetStyle
-                  : 'navy',
+      'theme': widgetStyle == 'transparent'
+          ? 'transparent'
+          : widgetStyle == 'glass'
+              ? 'glass'
+              : widgetStyle == 'amoled' ||
+                      (widgetStyle == 'theme' && appTheme == 'amoled')
+                  ? 'amoled'
+                  : const {
+                      'emerald',
+                      'royal',
+                      'burgundy',
+                      'slate',
+                      'teal',
+                      'pixel'
+                    }.contains(widgetStyle)
+                      ? widgetStyle
+                      : 'navy',
       'accent': widgetAccent,
       'showDualLabels': showDualLabels,
       'showArabic': showArabic,

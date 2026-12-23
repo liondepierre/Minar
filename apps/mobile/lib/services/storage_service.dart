@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/calculation_method.dart';
 import '../models/prayer_schedule.dart';
+import '../models/prayer_type.dart';
 import '../models/weekly_schedule.dart';
 
 class StorageService {
@@ -11,6 +12,8 @@ class StorageService {
   static const String _kMethod = 'minar_method';
   static const String _kUseTurkish = 'minar_use_turkish';
   static const String _kNotifications = 'minar_notifications';
+  static const String _kPrePrayerMinutes = 'minar_pre_prayer_minutes';
+  static const String _kOnboardingCompleted = 'minar_onboarding_completed';
   static const String _kCachedSchedule = 'minar_cached_schedule';
   static const String _kCachedWeeklySchedule = 'minar_cached_weekly_schedule';
   static const String _kZoomEnhanced = 'minar_zoom_enhanced';
@@ -33,6 +36,10 @@ class StorageService {
   static const String _kPinnedTheme = 'minar_pinned_theme';
   static const String _kPinnedAccent = 'minar_pinned_accent';
   static const String _kPinnedLabels = 'minar_pinned_labels';
+  static const String _kLatitude = 'minar_latitude';
+  static const String _kLongitude = 'minar_longitude';
+  static const String _kKerahatEnabled = 'minar_kerahat_enabled';
+  static const String _kShowRegionalHijri = 'minar_show_regional_hijri_events';
 
   final SharedPreferences _prefs;
 
@@ -58,6 +65,19 @@ class StorageService {
     }
   }
 
+  double? get latitude => _prefs.getDouble(_kLatitude);
+  double? get longitude => _prefs.getDouble(_kLongitude);
+
+  void setCoordinates({double? latitude, double? longitude}) {
+    if (latitude == null || longitude == null) {
+      _prefs.remove(_kLatitude);
+      _prefs.remove(_kLongitude);
+    } else {
+      _prefs.setDouble(_kLatitude, latitude);
+      _prefs.setDouble(_kLongitude, longitude);
+    }
+  }
+
   CalculationMethod get method {
     final id = _prefs.getInt(_kMethod);
     return CalculationMethod.fromId(id);
@@ -68,9 +88,57 @@ class StorageService {
   bool get useTurkishNames => _prefs.getBool(_kUseTurkish) ?? true;
   set useTurkishNames(bool value) => _prefs.setBool(_kUseTurkish, value);
 
+  bool get kerahatEnabled => _prefs.getBool(_kKerahatEnabled) ?? false;
+  set kerahatEnabled(bool value) => _prefs.setBool(_kKerahatEnabled, value);
+
+  /// Shows the 4 regional Kandil nights & Mawlid in the Hijri events sheet.
+  /// Defaults on for Diyanet or Turkish users; off otherwise until toggled.
+  bool get showRegionalHijriEvents =>
+      _prefs.getBool(_kShowRegionalHijri) ??
+      (method == CalculationMethod.diyanet || appLanguage == 'tr');
+  set showRegionalHijriEvents(bool value) =>
+      _prefs.setBool(_kShowRegionalHijri, value);
+
   bool get notificationsEnabled => _prefs.getBool(_kNotifications) ?? true;
   set notificationsEnabled(bool value) =>
       _prefs.setBool(_kNotifications, value);
+
+  static const List<int> validPrePrayerOffsets = [0, 5, 10, 15, 20, 30];
+
+  static String _alertKey(PrayerType type) => 'minar_alert_${type.name}';
+
+  static bool defaultAlertEnabled(PrayerType type) =>
+      type != PrayerType.sunrise;
+
+  bool isPrayerAlertEnabled(PrayerType type) =>
+      _prefs.getBool(_alertKey(type)) ?? defaultAlertEnabled(type);
+
+  void setPrayerAlertEnabled(PrayerType type, bool enabled) =>
+      _prefs.setBool(_alertKey(type), enabled);
+
+  Map<PrayerType, bool> get prayerAlertPreferences => {
+        for (final type in PrayerType.values) type: isPrayerAlertEnabled(type),
+      };
+
+  int get prePrayerMinutes {
+    final value = _prefs.getInt(_kPrePrayerMinutes) ?? 0;
+    return validPrePrayerOffsets.contains(value) ? value : 0;
+  }
+
+  set prePrayerMinutes(int value) {
+    final normalized = validPrePrayerOffsets.contains(value) ? value : 0;
+    _prefs.setInt(_kPrePrayerMinutes, normalized);
+  }
+
+  bool get onboardingCompleted {
+    final explicit = _prefs.getBool(_kOnboardingCompleted);
+    if (explicit != null) return explicit;
+    // Existing installs (or tests with pre-seeded preferences) skip onboarding.
+    return _prefs.getKeys().any((k) => k.startsWith('minar_'));
+  }
+
+  set onboardingCompleted(bool value) =>
+      _prefs.setBool(_kOnboardingCompleted, value);
 
   bool get zoomEnhanced => zoomLevel != 'standard';
   set zoomEnhanced(bool value) {

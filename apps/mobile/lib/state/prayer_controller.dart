@@ -12,14 +12,17 @@ import '../services/geocoding_service.dart';
 import '../services/location_service.dart';
 import '../services/notification_service.dart';
 import '../services/storage_service.dart';
+import '../services/system_health_service.dart';
 import '../services/widget_service.dart';
 import '../ui/theme.dart';
+import '../utils/qibla.dart';
 
 class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   final StorageService _storage;
   final DiyanetService _diyanetService = DiyanetService();
   final AlAdhanService _aladhanService = AlAdhanService();
-  final NotificationService _notifications = NotificationService();
+  final NotificationService _notifications;
+  final SystemHealthService _systemHealth = SystemHealthService();
 
   WeeklySchedule? _weeklySchedule;
   PrayerSchedule? _schedule;
@@ -29,7 +32,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _ticker;
   bool _disposed = false;
 
-  PrayerController(this._storage) {
+  PrayerController(this._storage, {NotificationService? notifications})
+      : _notifications = notifications ?? NotificationService() {
     WidgetsBinding.instance.addObserver(this);
     MinarTheme.applyTheme(theme: _storage.appTheme, accent: _storage.appAccent);
     _weeklySchedule = _storage.cachedWeeklySchedule;
@@ -41,13 +45,16 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     }
     _startTicker();
     unawaited(_reconcilePinnedState());
-    if (notificationsEnabled || pinnedNotificationEnabled) {
-      _notifications.requestPermissions();
-    }
-    if (autoLocation) {
-      autoDetectLocation();
-    } else {
-      fetchSchedule();
+    if (_storage.onboardingCompleted) {
+      unawaited(_systemHealth.scheduleBackgroundRefresh());
+      if (notificationsEnabled || pinnedNotificationEnabled) {
+        _notifications.requestPermissions();
+      }
+      if (autoLocation) {
+        autoDetectLocation();
+      } else {
+        fetchSchedule();
+      }
     }
   }
 
@@ -148,9 +155,32 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   String get city => _storage.city;
   String get country => _storage.country;
+  double? get latitude => _storage.latitude;
+  double? get longitude => _storage.longitude;
+  bool get hasCoordinates =>
+      latitude != null &&
+      longitude != null &&
+      Qibla.isValidCoordinates(latitude!, longitude!);
   CalculationMethod get method => _storage.method;
   bool get useTurkish => _storage.useTurkishNames;
+  bool get kerahatEnabled => _storage.kerahatEnabled;
+  bool get showRegionalHijriEvents => _storage.showRegionalHijriEvents;
   bool get notificationsEnabled => _storage.notificationsEnabled;
+  bool isPrayerAlertEnabled(PrayerType type) =>
+      _storage.isPrayerAlertEnabled(type);
+  Map<PrayerType, bool> get prayerAlertPreferences =>
+      _storage.prayerAlertPreferences;
+  int get prePrayerMinutes => _storage.prePrayerMinutes;
+  bool get onboardingCompleted => _storage.onboardingCompleted;
+
+  /// Number of days (including today) currently covered by the offline cache.
+  int get cachedDaysRemaining {
+    final weekly = weeklySchedule;
+    if (weekly != null) return weekly.days.length;
+    return schedule != null ? 1 : 0;
+  }
+
+  SystemHealthService get systemHealth => _systemHealth;
   bool get zoomEnhanced => _storage.zoomEnhanced;
   String get zoomLevel => _storage.zoomLevel;
   double get zoomScale => switch (zoomLevel) {
@@ -232,6 +262,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       country: targetCountry,
     );
     if (place != null) {
+      _saveCoordinates(place.latitude, place.longitude);
       weekly = await _aladhanService.fetchWeeklyTimingsByCoordinates(
         latitude: place.latitude,
         longitude: place.longitude,
@@ -256,6 +287,9 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       await _notifications.scheduleWeeklyPrayerReminders(
         weekly,
         useTurkish: useTurkish,
+        strings: strings,
+        enabledPrayers: prayerAlertPreferences,
+        prePrayerMinutes: prePrayerMinutes,
       );
     }
     if (pinnedNotificationEnabled) {
@@ -277,8 +311,9 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       showDualLabels: widgetDualLabels,
       showArabic: widgetArabic,
       showHijri: widgetHijri,
-      days: weekly.days,
+      days: weekly.days.take(8).toList(),
     );
+    unawaited(_systemHealth.scheduleBackgroundRefresh());
   }
 
   Future<void> fetchSchedule({
@@ -355,12 +390,24 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     _storage.city = GeocodingService.sanitize(result.city);
     _storage.country = GeocodingService.sanitize(result.country);
     _storage.districtId = null;
+    _saveCoordinates(result.latitude, result.longitude);
     await fetchSchedule(
       force: true,
       latHint: result.latitude,
       lonHint: result.longitude,
     );
     return true;
+  }
+
+  void _saveCoordinates(double? lat, double? lon) {
+    if (lat == null || lon == null || !Qibla.isValidCoordinates(lat, lon)) {
+      _storage.setCoordinates();
+      return;
+    }
+    // Round to 3 decimals (~100 m) to match LocationService privacy rounding.
+    final roundedLat = (lat * 1000).roundToDouble() / 1000;
+    final roundedLon = (lon * 1000).roundToDouble() / 1000;
+    _storage.setCoordinates(latitude: roundedLat, longitude: roundedLon);
   }
 
   Future<void> setAutoLocation(bool enabled) async {
@@ -469,6 +516,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       _storage.city = resolvedCity;
       _storage.country = resolvedCountry;
       _storage.districtId = diyanetDistrict?.id;
+      _saveCoordinates(place?.latitude, place?.longitude);
       _weeklySchedule = weekly;
       _storage.cachedWeeklySchedule = weekly;
       _schedule = weekly.today;
@@ -549,7 +597,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       theme: pinnedTheme,
       accent: pinnedAccent,
       labelFormat: pinnedLabels,
-      days: _weeklySchedule?.days,
+      days: weeklySchedule?.days.take(8).toList(),
       alertsEnabled: notificationsEnabled,
       enable: enable,
     );
@@ -574,6 +622,19 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   void toggleTurkishNames() {
     _storage.useTurkishNames = !_storage.useTurkishNames;
     _refreshNativeSurfaces();
+    if (notificationsEnabled) {
+      unawaited(_rescheduleReminders());
+    }
+    notifyListeners();
+  }
+
+  void toggleKerahatEnabled() {
+    _storage.kerahatEnabled = !_storage.kerahatEnabled;
+    notifyListeners();
+  }
+
+  void toggleShowRegionalHijriEvents() {
+    _storage.showRegionalHijriEvents = !_storage.showRegionalHijriEvents;
     notifyListeners();
   }
 
@@ -661,6 +722,9 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       _storage.useTurkishNames = true;
     }
     _refreshNativeSurfaces();
+    if (notificationsEnabled) {
+      unawaited(_rescheduleReminders());
+    }
     notifyListeners();
   }
 
@@ -682,31 +746,99 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       showDualLabels: widgetDualLabels,
       showArabic: widgetArabic,
       showHijri: widgetHijri,
-      days: _weeklySchedule?.days,
+      days: weeklySchedule?.days.take(8).toList(),
     );
+  }
+
+  Future<void> _rescheduleReminders() async {
+    if (!notificationsEnabled) return;
+    if (_weeklySchedule != null) {
+      await _notifications.scheduleWeeklyPrayerReminders(
+        _weeklySchedule!,
+        useTurkish: useTurkish,
+        strings: strings,
+        enabledPrayers: prayerAlertPreferences,
+        prePrayerMinutes: prePrayerMinutes,
+      );
+    } else if (_schedule != null) {
+      await _notifications.schedulePrayerReminders(
+        effectiveSchedule,
+        useTurkish: useTurkish,
+        strings: strings,
+        enabledPrayers: prayerAlertPreferences,
+        prePrayerMinutes: prePrayerMinutes,
+      );
+    }
   }
 
   Future<void> toggleNotifications() async {
     _storage.notificationsEnabled = !_storage.notificationsEnabled;
+    notifyListeners();
     if (_storage.notificationsEnabled) {
       await _notifications.requestPermissions();
-      if (_weeklySchedule != null) {
-        await _notifications.scheduleWeeklyPrayerReminders(
-          _weeklySchedule!,
-          useTurkish: useTurkish,
-        );
-      } else if (_schedule != null) {
-        await _notifications.schedulePrayerReminders(
-          effectiveSchedule,
-          useTurkish: useTurkish,
-        );
-      }
+      if (_storage.notificationsEnabled) await _rescheduleReminders();
     } else {
       await _notifications.cancelAll();
     }
     if (pinnedNotificationEnabled && _schedule != null) {
       await syncPinnedNotification();
     }
+    notifyListeners();
+  }
+
+  Future<void> setPrayerAlertEnabled(PrayerType type, bool enabled) async {
+    _storage.setPrayerAlertEnabled(type, enabled);
+    notifyListeners();
+    if (notificationsEnabled) {
+      await _rescheduleReminders();
+    }
+  }
+
+  Future<void> setPrePrayerMinutes(int minutes) async {
+    _storage.prePrayerMinutes = minutes;
+    notifyListeners();
+    if (notificationsEnabled) {
+      await _rescheduleReminders();
+    }
+  }
+
+  Future<void> completeOnboarding({
+    required String locationChoice, // 'ip', 'device', or 'manual'
+    required CalculationMethod method,
+    required bool enableNotifications,
+    String? manualCity,
+    String? manualCountry,
+  }) async {
+    _storage.method = method;
+    _storage.notificationsEnabled = enableNotifications;
+    _storage.onboardingCompleted = true;
+
+    if (enableNotifications) {
+      await _notifications.requestPermissions();
+    }
+
+    if (locationChoice == 'manual' &&
+        manualCity != null &&
+        manualCity.trim().isNotEmpty) {
+      _storage.autoLocationEnabled = false;
+      final ok = await updateLocation(
+        newCity: manualCity,
+        newCountry: manualCountry ?? '',
+        isManual: true,
+      );
+      if (!ok) {
+        await fetchSchedule(force: true);
+      }
+    } else {
+      _storage.locationMode = locationChoice == 'device' ? 'device' : 'ip';
+      _storage.autoLocationEnabled = true;
+      final detected = await autoDetectLocation();
+      if (!detected) {
+        await fetchSchedule(force: true);
+      }
+    }
+
+    unawaited(_systemHealth.scheduleBackgroundRefresh());
     notifyListeners();
   }
 

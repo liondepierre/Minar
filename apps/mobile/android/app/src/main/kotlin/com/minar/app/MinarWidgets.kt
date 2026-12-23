@@ -4,7 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.Log
@@ -16,6 +19,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -24,7 +28,6 @@ import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
@@ -33,6 +36,7 @@ import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -55,20 +59,82 @@ import java.util.Calendar
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val ink = Color(0xFFF8FAFC)
-private val secondary = Color(0xFF8392AC)
-private val muted = Color(0xFF596882)
+private data class Palette(
+    val ink: Color,
+    val secondary: Color,
+    val muted: Color,
+    val divider: Color,
+    val accent: Color,
+    val bright: Color,
+    val accentArgb: Int,
+    val brightArgb: Int,
+    val trackArgb: Int,
+    val pill: Int,
+    val innerCard: Int,
+)
 
-private data class Accent(val color: Long, val bright: Long, val pill: Int)
-private val defaultAccent = Accent(0xFFF2CE7E, 0xFFF8DC96, R.drawable.widget_gold_pill)
-private val LocalAccent = staticCompositionLocalOf { defaultAccent }
+private val defaultPalette = Palette(
+    ink = Color(0xFFF8FAFC),
+    secondary = Color(0xFF94A3B8),
+    muted = Color(0xFF5D6E8A),
+    divider = Color(0x1FFFFFFF),
+    accent = Color(0xFFEBC878),
+    bright = Color(0xFFF9E2A8),
+    accentArgb = 0xFFEBC878.toInt(),
+    brightArgb = 0xFFF9E2A8.toInt(),
+    trackArgb = 0x3094A3B8,
+    pill = R.drawable.widget_gold_pill,
+    innerCard = R.drawable.widget_inner,
+)
 
-private fun accent(name: String) = when (name) {
-    "emerald" -> Accent(0xFF4ADE80, 0xFF86EFAC, R.drawable.widget_accent_emerald)
-    "white" -> Accent(0xFFFFFFFF, 0xFFF3F4F6, R.drawable.widget_accent_white)
-    "blue" -> Accent(0xFF60A5FA, 0xFF93C5FD, R.drawable.widget_accent_blue)
-    "rose" -> Accent(0xFFF472B6, 0xFFFBCFE8, R.drawable.widget_accent_rose)
-    else -> defaultAccent
+private val LocalPalette = staticCompositionLocalOf { defaultPalette }
+
+private fun resolvePalette(theme: String, accentName: String): Palette {
+    val isTransparent = theme == "transparent"
+    val (accentArgb, brightArgb, pill) = when (accentName) {
+        "emerald" -> Triple(0xFF4ADE80.toInt(), 0xFF86EFAC.toInt(), R.drawable.widget_accent_emerald)
+        "white" -> Triple(0xFFFFFFFF.toInt(), 0xFFF1F5F9.toInt(), R.drawable.widget_accent_white)
+        "blue" -> Triple(0xFF60A5FA.toInt(), 0xFF93C5FD.toInt(), R.drawable.widget_accent_blue)
+        "rose" -> Triple(0xFFF472B6.toInt(), 0xFFFBCFE8.toInt(), R.drawable.widget_accent_rose)
+        else -> Triple(0xFFEBC878.toInt(), 0xFFF9E2A8.toInt(), R.drawable.widget_gold_pill)
+    }
+
+    val innerCard = when (theme) {
+        "transparent" -> R.drawable.widget_inner_transparent
+        "amoled" -> R.drawable.widget_inner_amoled
+        "pixel" -> R.drawable.widget_inner_pixel
+        else -> R.drawable.widget_inner
+    }
+
+    return if (isTransparent) {
+        Palette(
+            ink = Color(0xFFFFFFFF),
+            secondary = Color(0xFFE2E8F0),
+            muted = Color(0xB3CBD5E1),
+            divider = Color(0x33FFFFFF),
+            accent = Color(accentArgb),
+            bright = Color(brightArgb),
+            accentArgb = accentArgb,
+            brightArgb = brightArgb,
+            trackArgb = 0x45FFFFFF,
+            pill = pill,
+            innerCard = innerCard,
+        )
+    } else {
+        Palette(
+            ink = Color(0xFFF8FAFC),
+            secondary = Color(0xFF94A3B8),
+            muted = Color(0xFF5D6E8A),
+            divider = Color(0x1FFFFFFF),
+            accent = Color(accentArgb),
+            bright = Color(brightArgb),
+            accentArgb = accentArgb,
+            brightArgb = brightArgb,
+            trackArgb = 0x3094A3B8,
+            pill = pill,
+            innerCard = innerCard,
+        )
+    }
 }
 
 private data class Prayer(
@@ -77,13 +143,14 @@ private data class Prayer(
 )
 
 private data class WidgetData(
+    val now: Long,
     val location: String,
     val hijri: String,
     val method: String,
     val nextLabel: String,
     val afterLabel: String,
     val refreshLabel: String,
-    val today: List<Prayer>,
+    val displayDay: List<Prayer>,
     val next: Prayer?,
     val previous: Prayer?,
     val after: Prayer?,
@@ -120,6 +187,7 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
         val dayProgress = ((now - startOfDay).toFloat() /
             (calendar.timeInMillis - startOfDay)).coerceIn(0f, 1f)
         val all = mutableListOf<Prayer>()
+        val dayLists = mutableListOf<Pair<Long, List<Prayer>>>()
         var today = emptyList<Prayer>()
         for (i in 0 until dayArray.length()) {
             val day = dayArray.getJSONObject(i)
@@ -129,7 +197,9 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
                 Prayer(item.getString("id"), item.getString("tr"), item.getString("en"),
                     item.getString("ar"), item.getString("time"), item.getLong("timestamp"))
             }
-            if (day.getLong("date") == startOfDay) today = prayers
+            val dayDate = day.getLong("date")
+            if (dayDate == startOfDay) today = prayers
+            dayLists.add(dayDate to prayers)
             all.addAll(prayers)
         }
         all.sortBy { it.timestamp }
@@ -137,6 +207,9 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
         val next = all.getOrNull(nextIndex)
         val previous = if (nextIndex > 0) all[nextIndex - 1] else null
         val after = if (nextIndex >= 0) all.getOrNull(nextIndex + 1) else null
+        val displayDay = dayLists.firstOrNull { (_, prayers) ->
+            prayers.any { it.timestamp == next?.timestamp }
+        }?.second ?: today
         val progress = if (next != null && previous != null && next.timestamp > previous.timestamp) {
             ((now - previous.timestamp).toFloat() / (next.timestamp - previous.timestamp)).coerceIn(0f, 1f)
         } else 0f
@@ -144,10 +217,11 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
             .map { dayArray.getJSONObject(it) }
             .firstOrNull { it.getLong("date") == startOfDay }
         return WidgetData(
+            now,
             json.optString("location"), currentDay?.optString("hijriDate") ?: "",
             json.optString("method"), json.optString("nextLabel"),
             json.optString("afterLabel"), json.optString("refreshLabel"),
-            today, next, previous, after, progress, dayProgress,
+            displayDay, next, previous, after, progress, dayProgress,
             prefs.optString("theme", "navy"), prefs.optString("accent", "gold"),
             prefs.optBoolean("showDualLabels"),
             prefs.optBoolean("showArabic", true), prefs.optBoolean("showHijri", true),
@@ -165,6 +239,7 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
 private fun background(theme: String) = when (theme) {
     "amoled" -> R.drawable.widget_amoled
     "glass" -> R.drawable.widget_glass
+    "transparent" -> R.drawable.widget_transparent
     "emerald" -> R.drawable.widget_emerald
     "royal" -> R.drawable.widget_royal
     "burgundy" -> R.drawable.widget_burgundy
@@ -174,26 +249,95 @@ private fun background(theme: String) = when (theme) {
     else -> R.drawable.widget_navy
 }
 
-private fun arcBitmap(progress: Float, accent: Accent): Bitmap {
-    val bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+private fun progressBitmap(progress: Float, palette: Palette): Bitmap {
+    val width = 720
+    val height = 12
+    val radius = height / 2f
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 12f
-        strokeCap = Paint.Cap.ROUND
-        color = (accent.color.toInt() and 0x00FFFFFF) or 0x30000000
+    val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.trackArgb }
+    canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, trackPaint)
+    val clamped = progress.coerceIn(0f, 1f)
+    if (clamped > 0f) {
+        val fillWidth = (clamped * width).coerceAtLeast(height.toFloat())
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, fillWidth, 0f,
+                palette.accentArgb, palette.brightArgb, Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, fillWidth, height.toFloat()), radius, radius, fillPaint)
     }
-    canvas.drawArc(22f, 22f, 234f, 234f, 135f, 270f, false, paint)
-    paint.color = accent.color.toInt()
-    canvas.drawArc(22f, 22f, 234f, 234f, 135f, 270f * progress, false, paint)
-    val angle = Math.toRadians((135f + 270f * progress).toDouble())
-    val x = 128f + 106f * cos(angle).toFloat()
-    val y = 128f + 106f * sin(angle).toFloat()
-    paint.style = Paint.Style.FILL
-    paint.color = (accent.color.toInt() and 0x00FFFFFF) or 0x37000000
-    canvas.drawCircle(x, y, 14f, paint)
-    paint.color = accent.bright.toInt()
-    canvas.drawCircle(x, y, 6f, paint)
+    return bitmap
+}
+
+private fun arcBitmap(progress: Float, palette: Palette): Bitmap {
+    val size = 512
+    val center = size / 2f
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val inset = 44f
+    val oval = RectF(inset, inset, size - inset, size - inset)
+    val radius = (size - inset * 2f) / 2f
+
+    // Subtle outer astronomical orbital hairline
+    val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f
+        color = (palette.accentArgb and 0x00FFFFFF) or 0x24000000
+    }
+    canvas.drawArc(RectF(22f, 22f, size - 22f, size - 22f), 135f, 270f, false, haloPaint)
+
+    // Track arc
+    val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 18f
+        strokeCap = Paint.Cap.ROUND
+        color = palette.trackArgb
+    }
+    canvas.drawArc(oval, 135f, 270f, false, trackPaint)
+
+    // Subtle celestial ticks at start, zenith, and end
+    val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = (palette.accentArgb and 0x00FFFFFF) or 0x45000000
+    }
+    for (deg in listOf(135.0, 270.0, 405.0)) {
+        val rad = Math.toRadians(deg)
+        canvas.drawCircle(
+            center + (radius + 22f) * cos(rad).toFloat(),
+            center + (radius + 22f) * sin(rad).toFloat(),
+            4.5f,
+            tickPaint
+        )
+    }
+
+    // Smooth gradient progress arc
+    val sweep = 270f * progress.coerceIn(0f, 1f)
+    val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 18f
+        strokeCap = Paint.Cap.ROUND
+        shader = LinearGradient(
+            inset, size - inset, size - inset, inset,
+            palette.accentArgb, palette.brightArgb, Shader.TileMode.CLAMP
+        )
+    }
+    if (sweep > 0.5f) {
+        canvas.drawArc(oval, 135f, sweep, false, progressPaint)
+    }
+
+    // Radiant celestial orb at progress tip
+    val angle = Math.toRadians((135f + sweep).toDouble())
+    val x = center + radius * cos(angle).toFloat()
+    val y = center + radius * sin(angle).toFloat()
+    val orbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    orbPaint.color = (palette.accentArgb and 0x00FFFFFF) or 0x33000000
+    canvas.drawCircle(x, y, 26f, orbPaint)
+    orbPaint.color = (palette.brightArgb and 0x00FFFFFF) or 0x66000000
+    canvas.drawCircle(x, y, 16f, orbPaint)
+    orbPaint.color = palette.brightArgb
+    canvas.drawCircle(x, y, 9f, orbPaint)
     return bitmap
 }
 
@@ -215,7 +359,7 @@ private fun fitSize(context: Context, text: String, preferred: Float, width: Flo
 }
 
 @Composable
-private fun Label(text: String, size: Float, color: Color = ink, bold: Boolean = false,
+private fun Label(text: String, size: Float, color: Color = LocalPalette.current.ink, bold: Boolean = false,
                   maxLines: Int = 1, modifier: GlanceModifier = GlanceModifier,
                   align: TextAlign = TextAlign.Start) {
     Text(text, modifier = modifier, maxLines = maxLines,
@@ -224,127 +368,199 @@ private fun Label(text: String, size: Float, color: Color = ink, bold: Boolean =
 }
 
 @Composable
-private fun Countdown(context: Context, target: Long, size: Float = 12f, compact: Boolean = false) {
-    val accent = LocalAccent.current
+private fun CrescentMark(sizeDp: Float = 14f, color: Color = LocalPalette.current.accent) {
+    Image(
+        provider = ImageProvider(R.drawable.ic_notif_minar),
+        contentDescription = "Minar",
+        modifier = GlanceModifier.size(sizeDp.dp),
+        colorFilter = ColorFilter.tint(ColorProvider(color))
+    )
+}
+
+@Composable
+private fun Countdown(context: Context, target: Long, size: Float = 11.5f,
+                      compact: Boolean = false, framed: Boolean = true) {
+    val palette = LocalPalette.current
     val views = RemoteViews(context.packageName, R.layout.widget_countdown).apply {
         setTextViewTextSize(R.id.widget_countdown, TypedValue.COMPLEX_UNIT_SP, size)
-        setTextColor(R.id.widget_countdown, accent.color.toInt())
+        setTextColor(R.id.widget_countdown, palette.accentArgb)
         setChronometer(R.id.widget_countdown,
             SystemClock.elapsedRealtime() + target - System.currentTimeMillis(), null, true)
         setChronometerCountDown(R.id.widget_countdown, true)
     }
-    AndroidRemoteViews(views, modifier = GlanceModifier.background(ImageProvider(accent.pill))
-        .padding(horizontal = if (compact) 4.dp else 8.dp, vertical = 4.dp))
+    val mod = if (framed) {
+        GlanceModifier.background(ImageProvider(palette.pill))
+            .padding(horizontal = if (compact) 7.dp else 10.dp, vertical = if (compact) 3.dp else 4.dp)
+    } else {
+        GlanceModifier
+    }
+    AndroidRemoteViews(views, modifier = mod)
 }
 
 @Composable
 private fun Progress(value: Float) {
-    val gold = Color(LocalAccent.current.color)
-    LinearProgressIndicator(value, GlanceModifier.fillMaxWidth().height(3.dp),
-        ColorProvider(gold), ColorProvider(Color(0x332D3952)))
+    val palette = LocalPalette.current
+    Image(
+        provider = ImageProvider(progressBitmap(value, palette)),
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier = GlanceModifier.fillMaxWidth().height(3.5.dp)
+    )
 }
 
 @Composable
-private fun Header(data: WidgetData) {
+private fun Header(data: WidgetData, showCrescent: Boolean = true) {
+    val palette = LocalPalette.current
     if (data.showHeader) {
         Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Image(ImageProvider(R.mipmap.ic_launcher), "Minar", GlanceModifier.size(14.dp))
-            Spacer(GlanceModifier.width(4.dp))
-            Label(data.location, 10f * data.scale, secondary)
+            if (showCrescent) {
+                CrescentMark(13f, palette.accent)
+                Spacer(GlanceModifier.width(5.dp))
+            }
+            Label(data.location, 10f * data.scale, palette.secondary)
         }
-        if (data.showHijri && data.hijri.isNotEmpty()) Label(data.hijri, 9f * data.scale, muted)
+        if (data.showHijri && data.hijri.isNotEmpty()) {
+            Label(data.hijri, 9f * data.scale, palette.muted)
+        }
     }
 }
 
 @Composable
 private fun Hero(context: Context, data: WidgetData, width: Float, height: Float) {
-    val gold = Color(LocalAccent.current.color)
-    val bright = Color(LocalAccent.current.bright)
+    val palette = LocalPalette.current
     val prayer = data.next ?: return
+    val wide = width >= 225
+    val tall = height >= 145
     Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-        if (width >= 290 && height >= 150) Header(data)
-        val header = "●  ${data.nextLabel}"
-        Label(header, fitSize(context, header, 10f * data.scale, width - 32f, true), gold, true)
-        Spacer(GlanceModifier.height(4.dp))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Column(GlanceModifier.defaultWeight()) {
-                Label(data.name(prayer), 20f * data.scale, ink, true)
-                if (width >= 225 && data.dual) Label(data.otherName(prayer), 10f * data.scale, secondary)
-            }
-            if (width >= 225) {
-                Column(horizontalAlignment = Alignment.Horizontal.End) {
-                    if (data.arabic && width >= 225) Label(prayer.ar, 14f * data.scale, gold)
-                    Label(prayer.time, 24f * data.scale, bright, true)
-                }
+            CrescentMark(13f, palette.accent)
+            Spacer(GlanceModifier.width(5.dp))
+            Label(
+                data.nextLabel.uppercase(),
+                fitSize(context, data.nextLabel.uppercase(), 9.5f * data.scale, width - 48f, true),
+                palette.accent,
+                true,
+                modifier = GlanceModifier.defaultWeight()
+            )
+            if (wide && data.arabic) {
+                Label(prayer.ar, 13.5f * data.scale, palette.accent)
             }
         }
-        if (width < 225) Label(prayer.time, 25f * data.scale, bright, true)
-        Spacer(GlanceModifier.height(5.dp))
-        Countdown(context, prayer.timestamp, 11f * data.scale)
-        if (width >= 290 && height >= 150 && data.after != null) {
-            Label("${data.afterLabel}: ${data.name(data.after)}  ${data.after.time}", 10f * data.scale, secondary)
+        if (wide && tall && data.showHeader) {
+            Spacer(GlanceModifier.height(2.dp))
+            Label(
+                if (data.showHijri && data.hijri.isNotEmpty()) "${data.location} · ${data.hijri}" else data.location,
+                9.5f * data.scale,
+                palette.muted
+            )
+        }
+        Spacer(GlanceModifier.height(if (tall) 6.dp else 3.dp))
+        if (wide) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
+                Column(GlanceModifier.defaultWeight()) {
+                    Label(data.name(prayer), 21f * data.scale, palette.ink, true)
+                    if (data.dual) Label(data.otherName(prayer), 10.5f * data.scale, palette.secondary)
+                }
+                Label(prayer.time, 27f * data.scale, palette.bright, true)
+            }
+        } else {
+            Label(data.name(prayer), fitSize(context, data.name(prayer), 19f * data.scale, width - 28f, true), palette.ink, true)
+            Label(prayer.time, fitSize(context, prayer.time, 26f * data.scale, width - 28f, true), palette.bright, true)
+        }
+        Spacer(GlanceModifier.height(if (tall) 8.dp else 5.dp))
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
+            Countdown(context, prayer.timestamp, 11f * data.scale, compact = !wide)
+            if (width >= 265 && data.after != null) {
+                Spacer(GlanceModifier.defaultWeight())
+                Label(
+                    "${data.afterLabel} · ${data.name(data.after)} ${data.after.time}",
+                    9.5f * data.scale,
+                    palette.secondary
+                )
+            }
         }
         Spacer(GlanceModifier.defaultWeight())
+        Spacer(GlanceModifier.height(4.dp))
         Progress(data.progress)
     }
 }
 
 @Composable
 private fun Timeline(context: Context, data: WidgetData, width: Float, height: Float) {
-    val accent = LocalAccent.current
-    val gold = Color(accent.color)
-    val bright = Color(accent.bright)
+    val palette = LocalPalette.current
     val grid = data.scale > 1.2f && height >= 125
-    val showHeader = height >= 125 && (!grid || height >= 260)
+    val showHeader = height >= 115 && (!grid || height >= 250)
     val fontScale = context.resources.configuration.fontScale
-    val availableHeight = height - (if (height < 100 || width < 180) 16f else 28f) -
-        if (showHeader) 48f else 0f
+    val availableHeight = height - (if (height < 100 || width < 180) 16f else 26f) -
+        if (showHeader) 46f else 0f
     val textScale = if (grid) minOf(data.scale,
         ((availableHeight / 2f - 2f) / (25f * fontScale)).coerceAtLeast(.6f))
     else minOf(data.scale,
-        ((availableHeight - 6f - 9f * fontScale) / (25f * fontScale)).coerceAtLeast(.6f))
-    val current = data.today.firstOrNull { it.timestamp == data.previous?.timestamp }
-        ?: data.today.firstOrNull { it.timestamp == data.next?.timestamp }
+        ((availableHeight - 6f - 8f * fontScale) / (25f * fontScale)).coerceAtLeast(.6f))
+    val nextTimestamp = data.next?.timestamp
+    val prayers = data.displayDay.take(6)
+
     Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
         if (showHeader) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) { Header(data) }
-                data.next?.let { Countdown(context, it.timestamp, 10f * data.scale) }
+                data.next?.let { Countdown(context, it.timestamp, 10.5f * data.scale, compact = true) }
             }
-            Spacer(GlanceModifier.height(6.dp))
+            Spacer(GlanceModifier.height(7.dp))
         }
-        val groups = if (grid) data.today.take(6).chunked(3) else listOf(data.today.take(6))
+        val groups = if (grid) prayers.chunked(3) else listOf(prayers)
         for (group in groups) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
                 for (p in group) {
-                    val active = p.timestamp == current?.timestamp
+                    val active = p.timestamp == nextTimestamp
+                    val passed = p.timestamp <= data.now
                     Column(
-                        GlanceModifier.defaultWeight().then(
-                            if (active) GlanceModifier.background(ImageProvider(accent.pill))
+                        GlanceModifier.defaultWeight().padding(horizontal = 1.5.dp).then(
+                            if (active) GlanceModifier.background(ImageProvider(palette.pill))
                             else GlanceModifier
-                        ).padding(vertical = if (grid) 1.dp else 3.dp),
+                        ).padding(vertical = if (grid) 2.dp else 4.dp),
                         horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                     ) {
-                        if (!grid) Label(if (active) "●" else " ", 7f, gold)
                         val columnWidth = (width - if (height < 100 || width < 180) 16f else 28f) / group.size - 6f
-                        Label(data.name(p), fitSize(context, data.name(p), 9f * textScale, columnWidth,
-                            currentFontScale = true),
-                            if (active) gold else secondary,
-                            align = TextAlign.Center)
-                        if (!grid && width >= 390 && data.dual) {
-                            Label(data.otherName(p), fitSize(context, data.otherName(p), 8f * data.scale, columnWidth),
-                                muted, align = TextAlign.Center)
+                        val nameColor = when {
+                            active -> palette.accent
+                            passed -> palette.muted
+                            else -> palette.secondary
                         }
-                        Label(p.time, fitSize(context, p.time, 11f * textScale, columnWidth, true,
-                            currentFontScale = true),
-                            if (active) bright else ink, true,
-                            align = TextAlign.Center)
+                        val timeColor = when {
+                            active -> palette.bright
+                            passed -> palette.muted
+                            else -> palette.ink
+                        }
+                        Label(
+                            data.name(p),
+                            fitSize(context, data.name(p), 9.5f * textScale, columnWidth, active, currentFontScale = true),
+                            nameColor,
+                            active,
+                            align = TextAlign.Center
+                        )
+                        if (!grid && width >= 390 && data.dual) {
+                            Label(
+                                data.otherName(p),
+                                fitSize(context, data.otherName(p), 8f * data.scale, columnWidth),
+                                palette.muted,
+                                align = TextAlign.Center
+                            )
+                        }
+                        Spacer(GlanceModifier.height(1.dp))
+                        Label(
+                            p.time,
+                            fitSize(context, p.time, 11.5f * textScale, columnWidth, true, currentFontScale = true),
+                            timeColor,
+                            true,
+                            align = TextAlign.Center
+                        )
                     }
                 }
             }
         }
         if (showHeader) {
-            Spacer(GlanceModifier.height(6.dp))
+            Spacer(GlanceModifier.height(7.dp))
             Progress(data.dayProgress)
         }
     }
@@ -352,25 +568,45 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
 
 @Composable
 private fun ScheduleRows(data: WidgetData, dense: Boolean) {
-    val gold = Color(LocalAccent.current.color)
-    val accent = LocalAccent.current
-    val current = data.today.firstOrNull { it.timestamp == data.previous?.timestamp }
-        ?: data.today.firstOrNull { it.timestamp == data.next?.timestamp }
+    val palette = LocalPalette.current
+    val nextTimestamp = data.next?.timestamp
+    val prayers = data.displayDay.take(6)
     Column(GlanceModifier.fillMaxWidth()) {
-        for ((index, p) in data.today.take(6).withIndex()) {
-            val active = p.timestamp == current?.timestamp
-            Row(GlanceModifier.fillMaxWidth().then(
-                if (active) GlanceModifier.background(ImageProvider(accent.pill)) else GlanceModifier
-            ).padding(vertical = if (dense) 1.dp else 3.dp),
-                verticalAlignment = Alignment.Vertical.CenterVertically) {
-                Label(data.name(p), (if (dense) 10f else 12f) * data.scale,
-                    if (active) gold else ink, active, modifier = GlanceModifier.defaultWeight())
-                if (!dense && data.arabic) Label(p.ar, 11f * data.scale, secondary)
-                Spacer(GlanceModifier.width(6.dp))
-                Label(p.time, (if (dense) 10f else 12f) * data.scale, if (active) gold else ink, active)
+        for ((index, p) in prayers.withIndex()) {
+            val active = p.timestamp == nextTimestamp
+            val passed = p.timestamp <= data.now
+            val nameColor = when {
+                active -> palette.accent
+                passed -> palette.muted
+                else -> palette.ink
             }
-            if (!dense && index < data.today.take(6).lastIndex) {
-                Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(ColorProvider(Color(0x20FFFFFF))))
+            val timeColor = when {
+                active -> palette.bright
+                passed -> palette.muted
+                else -> palette.ink
+            }
+            Row(
+                GlanceModifier.fillMaxWidth().then(
+                    if (active) GlanceModifier.background(ImageProvider(palette.pill))
+                    else GlanceModifier
+                ).padding(horizontal = if (dense) 6.dp else 8.dp, vertical = if (dense) 2.dp else 4.dp),
+                verticalAlignment = Alignment.Vertical.CenterVertically
+            ) {
+                Label(
+                    data.name(p),
+                    (if (dense) 10.5f else 12f) * data.scale,
+                    nameColor,
+                    active,
+                    modifier = GlanceModifier.defaultWeight()
+                )
+                if (!dense && data.arabic) {
+                    Label(p.ar, 11f * data.scale, if (active) palette.accent else palette.muted)
+                    Spacer(GlanceModifier.width(8.dp))
+                }
+                Label(p.time, (if (dense) 10.5f else 12f) * data.scale, timeColor, active || !passed)
+            }
+            if (!dense && index < prayers.lastIndex) {
+                Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(ColorProvider(palette.divider)))
             }
         }
     }
@@ -378,8 +614,7 @@ private fun ScheduleRows(data: WidgetData, dense: Boolean) {
 
 @Composable
 private fun Dashboard(context: Context, data: WidgetData, width: Float, height: Float) {
-    val gold = Color(LocalAccent.current.color)
-    val bright = Color(LocalAccent.current.bright)
+    val palette = LocalPalette.current
     val next = data.next ?: return
     if (height < 225 || (data.scale > 1.2f && height < 400)) {
         val compactData = if (data.scale > 1.2f) {
@@ -388,44 +623,85 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
                     .coerceAtLeast(.6f)))
         } else data
         Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Column(GlanceModifier.defaultWeight().fillMaxHeight().padding(end = 8.dp),
-                verticalAlignment = Alignment.Vertical.CenterVertically) {
-                val columnWidth = (width - 44f) / 2f
-                Label(data.nextLabel, fitSize(context, data.nextLabel, 9f * compactData.scale, columnWidth, true,
-                    currentFontScale = true), gold, true)
-                Label(data.name(next), fitSize(context, data.name(next), 17f * compactData.scale, columnWidth, true,
-                    currentFontScale = true), ink, true)
-                Label(next.time, fitSize(context, next.time, 24f * compactData.scale, columnWidth, true,
-                    currentFontScale = true), bright, true)
-                Countdown(context, next.timestamp, 10f * compactData.scale)
+            Column(
+                GlanceModifier.defaultWeight().fillMaxHeight()
+                    .background(ImageProvider(palette.innerCard))
+                    .padding(10.dp),
+                verticalAlignment = Alignment.Vertical.CenterVertically
+            ) {
+                val columnWidth = (width - 64f) / 2f
+                Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                    CrescentMark(11f, palette.accent)
+                    Spacer(GlanceModifier.width(4.dp))
+                    Label(
+                        data.nextLabel.uppercase(),
+                        fitSize(context, data.nextLabel.uppercase(), 8.5f * compactData.scale, columnWidth - 18f, true, currentFontScale = true),
+                        palette.accent,
+                        true
+                    )
+                }
+                Spacer(GlanceModifier.height(3.dp))
+                Label(
+                    data.name(next),
+                    fitSize(context, data.name(next), 16f * compactData.scale, columnWidth, true, currentFontScale = true),
+                    palette.ink,
+                    true
+                )
+                Label(
+                    next.time,
+                    fitSize(context, next.time, 23f * compactData.scale, columnWidth, true, currentFontScale = true),
+                    palette.bright,
+                    true
+                )
+                Spacer(GlanceModifier.height(4.dp))
+                Countdown(context, next.timestamp, 10f * compactData.scale, compact = true)
+                Spacer(GlanceModifier.defaultWeight())
+                Spacer(GlanceModifier.height(4.dp))
+                Progress(data.progress)
             }
-            Column(GlanceModifier.defaultWeight()) { ScheduleRows(compactData, true) }
+            Spacer(GlanceModifier.width(8.dp))
+            Column(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.Vertical.CenterVertically) {
+                ScheduleRows(compactData, true)
+            }
         }
     } else {
         Column(GlanceModifier.fillMaxSize()) {
-            if (height >= 315) Header(data)
-            Column(GlanceModifier.fillMaxWidth().background(ImageProvider(
-                when (data.theme) {
-                    "amoled" -> R.drawable.widget_inner_amoled
-                    "pixel" -> R.drawable.widget_inner_pixel
-                    else -> R.drawable.widget_inner
+            if (height >= 310) {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
+                    Column(GlanceModifier.defaultWeight()) { Header(data) }
+                    if (data.arabic) Label(next.ar, 14f * data.scale, palette.accent)
                 }
-            )).padding(8.dp)) {
+                Spacer(GlanceModifier.height(6.dp))
+            }
+            Column(
+                GlanceModifier.fillMaxWidth()
+                    .background(ImageProvider(palette.innerCard))
+                    .padding(11.dp)
+            ) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
                     Column(GlanceModifier.defaultWeight()) {
-                        Label(data.nextLabel, 9f * data.scale, gold, true)
-                        Label(data.name(next), 18f * data.scale, ink, true)
+                        Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                            CrescentMark(11f, palette.accent)
+                            Spacer(GlanceModifier.width(4.dp))
+                            Label(data.nextLabel.uppercase(), 9f * data.scale, palette.accent, true)
+                        }
+                        Spacer(GlanceModifier.height(2.dp))
+                        Label(data.name(next), 18f * data.scale, palette.ink, true)
                     }
-                    Label(next.time, 23f * data.scale, bright, true)
+                    Column(horizontalAlignment = Alignment.Horizontal.End) {
+                        Label(next.time, 24f * data.scale, palette.bright, true)
+                        Spacer(GlanceModifier.height(2.dp))
+                        Countdown(context, next.timestamp, 10f * data.scale, compact = true)
+                    }
                 }
-                Countdown(context, next.timestamp, 10f * data.scale)
+                Spacer(GlanceModifier.height(7.dp))
                 Progress(data.progress)
             }
-            Spacer(GlanceModifier.height(5.dp))
-            ScheduleRows(data, height < 315)
-            if (height >= 315) {
+            Spacer(GlanceModifier.height(7.dp))
+            ScheduleRows(data, height < 310)
+            if (height >= 310) {
                 Spacer(GlanceModifier.defaultWeight())
-                Label(data.method, 9f * data.scale, muted)
+                Label(data.method, 9f * data.scale, palette.muted)
             }
         }
     }
@@ -433,29 +709,59 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
 
 @Composable
 private fun Arc(context: Context, data: WidgetData, width: Float, height: Float) {
-    val accent = LocalAccent.current
-    val gold = Color(accent.color)
-    val bright = Color(accent.bright)
+    val palette = LocalPalette.current
     val next = data.next ?: return
+    val wide = width >= 270
     Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-        val arcSize = minOf(if (width >= 280) width * .46f else width - 20, height - 20, 150f).coerceAtLeast(64f)
+        val arcSize = minOf(if (wide) width * .45f else width - 16f, height - 16f, 165f).coerceAtLeast(72f)
         Box(GlanceModifier.size(arcSize.dp), contentAlignment = Alignment.Center) {
-            Image(ImageProvider(arcBitmap(data.progress, accent)), null, GlanceModifier.fillMaxSize())
-            Column(horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
-                verticalAlignment = Alignment.Vertical.CenterVertically) {
-                Label(data.name(next), 12f * data.scale, ink, true, align = TextAlign.Center)
-                Label(next.time, 23f * data.scale, bright, true, align = TextAlign.Center)
-                Countdown(context, next.timestamp, 9f * data.scale)
+            Image(ImageProvider(arcBitmap(data.progress, palette)), null, GlanceModifier.fillMaxSize())
+            Column(
+                horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
+                verticalAlignment = Alignment.Vertical.CenterVertically
+            ) {
+                Label(
+                    data.name(next),
+                    fitSize(context, data.name(next), 11.5f * data.scale, arcSize * 0.62f, true),
+                    palette.secondary,
+                    true,
+                    align = TextAlign.Center
+                )
+                Label(
+                    next.time,
+                    fitSize(context, next.time, 22f * data.scale, arcSize * 0.66f, true),
+                    palette.bright,
+                    true,
+                    align = TextAlign.Center
+                )
+                Spacer(GlanceModifier.height(2.dp))
+                Countdown(context, next.timestamp, 10.5f * data.scale, compact = true, framed = false)
             }
         }
-        if (width >= 280) {
-            Spacer(GlanceModifier.width(8.dp))
-            Column(GlanceModifier.defaultWeight()) {
+        if (wide) {
+            Spacer(GlanceModifier.width(10.dp))
+            Column(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.Vertical.CenterVertically) {
                 Header(data)
-                if (data.arabic) Label(next.ar, 16f * data.scale, gold)
-                data.previous?.let { Label(data.name(it) + "  " + it.time, 10f * data.scale, secondary) }
-                Label(data.name(next) + "  " + next.time, 11f * data.scale, gold, true)
-                data.after?.let { Label(data.name(it) + "  " + it.time, 10f * data.scale, secondary) }
+                if (data.arabic) {
+                    Spacer(GlanceModifier.height(2.dp))
+                    Label(next.ar, 15.5f * data.scale, palette.accent)
+                }
+                Spacer(GlanceModifier.height(6.dp))
+                data.previous?.let {
+                    Label("${data.name(it)}  ${it.time}", 10f * data.scale, palette.muted)
+                    Spacer(GlanceModifier.height(2.dp))
+                }
+                Row(
+                    GlanceModifier.background(ImageProvider(palette.pill))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.Vertical.CenterVertically
+                ) {
+                    Label("${data.name(next)}  ${next.time}", 11f * data.scale, palette.bright, true)
+                }
+                data.after?.let {
+                    Spacer(GlanceModifier.height(2.dp))
+                    Label("${data.name(it)}  ${it.time}", 10f * data.scale, palette.secondary)
+                }
             }
         }
     }
@@ -463,38 +769,45 @@ private fun Arc(context: Context, data: WidgetData, width: Float, height: Float)
 
 @Composable
 private fun Pill(context: Context, data: WidgetData, width: Float, height: Float) {
-    val gold = Color(LocalAccent.current.color)
-    val bright = Color(LocalAccent.current.bright)
+    val palette = LocalPalette.current
     val next = data.next ?: return
     Column(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.Vertical.CenterVertically) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Image(ImageProvider(R.mipmap.ic_launcher), "Minar", GlanceModifier.size(20.dp))
-            Spacer(GlanceModifier.width(5.dp))
+            CrescentMark(18f, palette.accent)
+            Spacer(GlanceModifier.width(8.dp))
             Column(GlanceModifier.defaultWeight()) {
                 if (width < 235) {
-                    Label(data.name(next), 10f * data.scale, ink, true)
-                    Label(next.time, 14f * data.scale, bright, true)
+                    Label(data.name(next), 10.5f * data.scale, palette.secondary, true)
+                    Label(next.time, 15.5f * data.scale, palette.bright, true)
                 } else {
-                    Label("${data.name(next)}  ${next.time}", 14f * data.scale, bright, true)
+                    Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                        Label(data.name(next), 14f * data.scale, palette.ink, true)
+                        Spacer(GlanceModifier.width(6.dp))
+                        Label(next.time, 14.5f * data.scale, palette.bright, true)
+                    }
                 }
             }
-            if (width >= 235 && data.arabic) Label(next.ar, 13f * data.scale, gold)
-            Spacer(GlanceModifier.width(5.dp))
-            Countdown(context, next.timestamp, 9f * data.scale, compact = true)
-            if (width >= 310 && data.after != null) {
+            if (width >= 235 && data.arabic) {
+                Label(next.ar, 13f * data.scale, palette.accent)
                 Spacer(GlanceModifier.width(6.dp))
-                Column {
-                    Label("${data.afterLabel}:", 8f * data.scale, muted)
-                    Label(data.name(data.after), 9f * data.scale, secondary)
+            }
+            Countdown(context, next.timestamp, 10f * data.scale, compact = true)
+            if (width >= 315 && data.after != null) {
+                Spacer(GlanceModifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.Horizontal.End) {
+                    Label(data.afterLabel, 8.5f * data.scale, palette.muted)
+                    Label("${data.name(data.after)} ${data.after.time}", 9.5f * data.scale, palette.secondary)
                 }
             }
         }
-        if (width >= 235 && height >= 70) {
+        if (width >= 235 && height >= 72) {
             if (data.showHeader) {
-                Label(data.location, 9f * data.scale, secondary)
-                if (data.showHijri && data.hijri.isNotEmpty()) {
-                    Label(data.hijri, 9f * data.scale, secondary)
-                }
+                Spacer(GlanceModifier.height(3.dp))
+                Label(
+                    if (data.showHijri && data.hijri.isNotEmpty()) "${data.location} · ${data.hijri}" else data.location,
+                    9f * data.scale,
+                    palette.muted
+                )
             }
             Spacer(GlanceModifier.height(5.dp))
             Progress(data.progress)
@@ -513,22 +826,30 @@ abstract class MinarWidget(private val kind: Int) : GlanceAppWidget() {
             val size = LocalSize.current
             val width = size.width.value
             val height = size.height.value
-            CompositionLocalProvider(LocalAccent provides accent(data?.accent ?: "gold")) {
-            Box(GlanceModifier.fillMaxSize()
-                .background(ImageProvider(background(data?.theme ?: "navy")))
-                .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
-                .padding(if (height < 100 || width < 180) 8.dp else 14.dp)) {
-                if (data == null || data.next == null || data.today.isEmpty()) {
-                    Label(data?.refreshLabel ?: "Open Minar to update prayer times", 12f, secondary, maxLines = 2)
-                } else {
-                    when (kind) {
-                        0 -> Hero(context, data, width, height)
-                        1 -> Timeline(context, data, width, height)
-                        2 -> Dashboard(context, data, width, height)
-                        3 -> Arc(context, data, width, height)
-                        else -> Pill(context, data, width, height)
+            val theme = data?.theme ?: "navy"
+            val palette = resolvePalette(theme, data?.accent ?: "gold")
+            CompositionLocalProvider(LocalPalette provides palette) {
+                Box(
+                    GlanceModifier.fillMaxSize()
+                        .background(ImageProvider(background(theme)))
+                        .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
+                        .padding(if (height < 95 || width < 175) 10.dp else 14.dp)
+                ) {
+                    if (data == null || data.next == null || data.displayDay.isEmpty()) {
+                        Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                            CrescentMark(14f, palette.accent)
+                            Spacer(GlanceModifier.width(6.dp))
+                            Label(data?.refreshLabel ?: "Open Minar to update prayer times", 11.5f, palette.secondary, maxLines = 2)
+                        }
+                    } else {
+                        when (kind) {
+                            0 -> Hero(context, data, width, height)
+                            1 -> Timeline(context, data, width, height)
+                            2 -> Dashboard(context, data, width, height)
+                            3 -> Arc(context, data, width, height)
+                            else -> Pill(context, data, width, height)
+                        }
                     }
-                }
                 }
             }
         }

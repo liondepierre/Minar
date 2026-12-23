@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../state/prayer_controller.dart';
+import '../../utils/kerahat_times.dart';
 import '../theme.dart';
 import '../widgets/countdown_card.dart';
+import '../widgets/hijri_events_sheet.dart';
+import '../widgets/kerahat_sheet.dart';
 import '../widgets/prayer_tile.dart';
+import '../widgets/qibla_sheet.dart';
 import '../widgets/settings_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -18,6 +22,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final PageController _pageController;
   final ScrollController _pillsScrollController = ScrollController();
   bool _isSettingsOpen = false;
+  bool _isQiblaOpen = false;
+  bool _isHijriOpen = false;
+  bool _isKerahatOpen = false;
+  double _timetableHeight = 450;
 
   @override
   void initState() {
@@ -40,7 +48,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      if (_isSettingsOpen && !SettingsSheet.isUpdating && mounted) {
+      if ((_isSettingsOpen && !SettingsSheet.isUpdating ||
+              _isQiblaOpen ||
+              _isHijriOpen ||
+              _isKerahatOpen) &&
+          mounted) {
         Navigator.of(context, rootNavigator: true).maybePop();
       }
     }
@@ -82,6 +94,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final nextPrayer = c.nextPrayer;
         final weekly = c.weeklySchedule;
         final daysCount = weekly?.days.length ?? 1;
+        final activeKerahatRemaining = c.kerahatEnabled && schedule != null
+            ? (() {
+                final now = DateTime.now();
+                return KerahatTimes.activeWindow(schedule, now)
+                    ?.remainingFrom(now);
+              })()
+            : null;
 
         return Scaffold(
           body: Container(
@@ -136,6 +155,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 ),
                                 Row(
                                   children: [
+                                    IconButton(
+                                      tooltip: c.strings.qiblaTooltip,
+                                      icon: const Icon(
+                                        Icons.explore_outlined,
+                                        color: MinarTheme.textSecondary,
+                                        size: 20,
+                                      ),
+                                      onPressed: () {
+                                        _isQiblaOpen = true;
+                                        showModalBottomSheet(
+                                          context: context,
+                                          isScrollControlled: true,
+                                          enableDrag: true,
+                                          backgroundColor: Colors.transparent,
+                                          shape: const RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.vertical(
+                                              top: Radius.circular(24),
+                                            ),
+                                          ),
+                                          builder: (_) =>
+                                              QiblaSheet(controller: c),
+                                        ).then((_) {
+                                          if (mounted) _isQiblaOpen = false;
+                                        });
+                                      },
+                                    ),
                                     if (c.isLoading)
                                       Padding(
                                         padding: const EdgeInsets.all(8),
@@ -223,24 +268,71 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             if (schedule != null &&
                                 (schedule.gregorianDate.isNotEmpty ||
                                     schedule.hijriDate.isNotEmpty)) ...[
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 2),
                               Padding(
                                 padding: EdgeInsets.only(
-                                  left: c.zoomEnhanced ? 28 : 25,
+                                  left: c.zoomEnhanced ? 24 : 21,
                                 ),
-                                child: Text(
-                                  [
-                                    if (schedule.gregorianDate.isNotEmpty)
-                                      schedule.gregorianDate,
-                                    if (schedule.hijriDate.isNotEmpty)
-                                      schedule.hijriDate,
-                                  ].join(' • '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: MinarTheme.textSecondary,
-                                    fontSize: c.zoomEnhanced ? 14 : 12.5,
-                                    fontWeight: FontWeight.w500,
+                                child: Tooltip(
+                                  message: c.strings.hijriEventsTooltip,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () {
+                                      _isHijriOpen = true;
+                                      showModalBottomSheet(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        enableDrag: true,
+                                        backgroundColor: Colors.transparent,
+                                        shape: const RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.vertical(
+                                            top: Radius.circular(24),
+                                          ),
+                                        ),
+                                        builder: (_) =>
+                                            HijriEventsSheet(controller: c),
+                                      ).then((_) {
+                                        if (mounted) _isHijriOpen = false;
+                                      });
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 2,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              [
+                                                if (schedule
+                                                    .gregorianDate.isNotEmpty)
+                                                  schedule.gregorianDate,
+                                                if (schedule
+                                                    .hijriDate.isNotEmpty)
+                                                  schedule.hijriDate,
+                                              ].join(' • '),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: MinarTheme.textSecondary,
+                                                fontSize:
+                                                    c.zoomEnhanced ? 14 : 12.5,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 2),
+                                          Icon(
+                                            Icons.chevron_right_rounded,
+                                            size: c.zoomEnhanced ? 16 : 14,
+                                            color: MinarTheme.textSecondary
+                                                .withValues(alpha: 0.65),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -300,6 +392,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   ? (nextPrayer.isTomorrowFajr
                                       ? c.strings.tomorrowFajr
                                       : c.strings.nextPrayer)
+                                  : null,
+                              activeKerahatRemaining: activeKerahatRemaining,
+                              onKerahatTap: activeKerahatRemaining != null
+                                  ? () {
+                                      _isKerahatOpen = true;
+                                      showModalBottomSheet(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        enableDrag: true,
+                                        backgroundColor: Colors.transparent,
+                                        shape: const RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.vertical(
+                                            top: Radius.circular(24),
+                                          ),
+                                        ),
+                                        builder: (_) =>
+                                            KerahatSheet(controller: c),
+                                      ).then((_) {
+                                        if (mounted) _isKerahatOpen = false;
+                                      });
+                                    }
                                   : null,
                             ),
 
@@ -435,74 +548,99 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     SliverPadding(
                       padding: const EdgeInsets.symmetric(horizontal: 22),
                       sliver: SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: c.zoomLevel == 'xlarge'
-                              ? 450
-                              : (c.zoomLevel == 'large' ? 415 : 365),
-                          child: PageView.builder(
-                            controller: _pageController,
-                            itemCount: daysCount,
-                            onPageChanged: (page) {
-                              c.selectDayIndex(page);
-                              _scrollPillsTo(page);
-                            },
-                            physics: const BouncingScrollPhysics(),
-                            itemBuilder: (context, dayIdx) {
-                              final daySchedule =
-                                  weekly != null && dayIdx < weekly.days.length
-                                      ? weekly.days[dayIdx]
-                                      : schedule;
+                        child: LayoutBuilder(
+                          builder: (context, constraints) => SizedBox(
+                            height: _timetableHeight,
+                            child: PageView.builder(
+                              controller: _pageController,
+                              itemCount: daysCount,
+                              onPageChanged: (page) {
+                                c.selectDayIndex(page);
+                                _scrollPillsTo(page);
+                              },
+                              physics: const BouncingScrollPhysics(),
+                              itemBuilder: (context, dayIdx) {
+                                final daySchedule =
+                                    weekly != null && dayIdx < weekly.days.length
+                                        ? weekly.days[dayIdx]
+                                        : schedule;
 
-                              if (daySchedule == null) {
-                                return Center(
-                                  child: Text(
-                                    c.strings.noPrayerTimesAvailable,
-                                    style: const TextStyle(
-                                        color: MinarTheme.textSecondary),
+                                if (daySchedule == null) {
+                                  return Center(
+                                    child: Text(
+                                      c.strings.noPrayerTimesAvailable,
+                                      style: const TextStyle(
+                                          color: MinarTheme.textSecondary),
+                                    ),
+                                  );
+                                }
+
+                                // Allow Column to measure its natural height across any font/zoom without clipping Yatsi.
+                                return OverflowBox(
+                                  minWidth: constraints.maxWidth,
+                                  maxWidth: constraints.maxWidth,
+                                  minHeight: 0,
+                                  maxHeight: double.infinity,
+                                  alignment: Alignment.topCenter,
+                                  child: _MeasureSize(
+                                    onChange: (size) {
+                                      if (dayIdx == c.selectedDayIndex &&
+                                          (size.height - _timetableHeight)
+                                                  .abs() >
+                                              0.5) {
+                                        setState(() {
+                                          _timetableHeight = size.height;
+                                        });
+                                      }
+                                    },
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: MinarTheme.surfaceSubtle
+                                            .withOpacity(0.35),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                            color: MinarTheme.borderFaint),
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: List.generate(
+                                          daySchedule.items.length,
+                                          (index) {
+                                            final item =
+                                                daySchedule.items[index];
+                                            final isNext =
+                                                nextPrayer?.item.dateTime ==
+                                                    item.dateTime;
+                                            return Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                PrayerTile(
+                                                  item: item,
+                                                  isNext: isNext,
+                                                  useTurkish: c.useTurkish,
+                                                  zoomEnhanced: c.zoomEnhanced,
+                                                ),
+                                                if (index <
+                                                    daySchedule.items.length -
+                                                        1)
+                                                  Divider(
+                                                    height: 1,
+                                                    thickness: 0.6,
+                                                    indent: 14,
+                                                    endIndent: 14,
+                                                    color:
+                                                        MinarTheme.borderFaint,
+                                                  ),
+                                              ],
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 );
-                              }
-
-                              return Container(
-                                decoration: BoxDecoration(
-                                  color: MinarTheme.surfaceSubtle
-                                      .withOpacity(0.35),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border:
-                                      Border.all(color: MinarTheme.borderFaint),
-                                ),
-                                child: Column(
-                                  children: List.generate(
-                                    daySchedule.items.length,
-                                    (index) {
-                                      final item = daySchedule.items[index];
-                                      final isNext =
-                                          nextPrayer?.item.dateTime ==
-                                              item.dateTime;
-                                      return Column(
-                                        children: [
-                                          PrayerTile(
-                                            item: item,
-                                            isNext: isNext,
-                                            useTurkish: c.useTurkish,
-                                            zoomEnhanced: c.zoomEnhanced,
-                                          ),
-                                          if (index <
-                                              daySchedule.items.length - 1)
-                                            Divider(
-                                              height: 1,
-                                              thickness: 0.6,
-                                              indent: 14,
-                                              endIndent: 14,
-                                              color: MinarTheme.borderFaint,
-                                            ),
-                                        ],
-                                      );
-                                    },
-                                  ),
-                                ),
-                              );
-                            },
+                              },
+                            ),
                           ),
                         ),
                       ),
@@ -533,5 +671,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         );
       },
     );
+  }
+}
+
+class _MeasureSize extends StatefulWidget {
+  final Widget child;
+  final ValueChanged<Size> onChange;
+
+  const _MeasureSize({required this.child, required this.onChange});
+
+  @override
+  State<_MeasureSize> createState() => _MeasureSizeState();
+}
+
+class _MeasureSizeState extends State<_MeasureSize> {
+  Size? _lastSize;
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final size = context.size;
+      if (size != null && size != _lastSize) {
+        _lastSize = size;
+        widget.onChange(size);
+      }
+    });
+    return widget.child;
   }
 }

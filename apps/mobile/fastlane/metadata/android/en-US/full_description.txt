@@ -1,0 +1,29 @@
+Minar is a calm, privacy-focused Islamic prayer times app.
+
+Accurate daily schedules
+• Official Diyanet times for supported locations
+• Alternative calculation methods for Muslims around the world
+• 31-day schedules and offline cached prayer times
+
+Quiet, useful notifications
+• Alerts for each prayer, with Sunrise optional
+• Optional 5, 10, 15, 20 or 30 minute pre-prayer reminders
+• A native pinned shade notification
+
+Made for glances
+• Five customizable Android home screen widgets
+• Live next-prayer countdown and Hijri date
+• AMOLED, midnight, glass and colorful themes
+
+Private and lightweight
+• No account, ads or analytics
+• Location processing stays on your device
+• Battery-conscious native alarms and scheduled cache refresh
+
+Also included
+• Offline Qibla compass
+• Hijri events
+• Kerahat times
+• Five app languages
+
+Minar is designed to answer "What is the next prayer?" with no distractions.

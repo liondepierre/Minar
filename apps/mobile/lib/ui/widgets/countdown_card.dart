@@ -9,6 +9,8 @@ class CountdownCard extends StatelessWidget {
   final bool zoomEnhanced;
   final String? nextPrayerLabel;
   final AppStrings? strings;
+  final Duration? activeKerahatRemaining;
+  final VoidCallback? onKerahatTap;
 
   const CountdownCard({
     super.key,
@@ -17,6 +19,8 @@ class CountdownCard extends StatelessWidget {
     this.zoomEnhanced = false,
     this.nextPrayerLabel,
     this.strings,
+    this.activeKerahatRemaining,
+    this.onKerahatTap,
   });
 
   @override
@@ -167,6 +171,60 @@ class CountdownCard extends StatelessWidget {
               ),
             ],
           ),
+          if (activeKerahatRemaining != null) ...[
+            const SizedBox(height: 12),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onKerahatTap,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: MinarTheme.goldPill,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: MinarTheme.goldWarm.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 13,
+                        color: MinarTheme.goldWarm,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          strings?.kerahatActivePill(activeKerahatRemaining!) ??
+                              'Kerahat · ends in ${activeKerahatRemaining!.inMinutes}m',
+                          style: TextStyle(
+                            color: MinarTheme.goldLight,
+                            fontSize: zoomEnhanced ? 13 : 11.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      if (onKerahatTap != null) ...[
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 14,
+                          color: MinarTheme.goldWarm.withValues(alpha: 0.75),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

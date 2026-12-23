@@ -1,0 +1,12 @@
+Minar er en rolig og privatlivsfokuseret app til islamiske bønnetider.
+
+• Officielle Diyanet-tider for understøttede lokationer
+• Alternative beregningsmetoder
+• Op til 31 dages tidsplan og offline cache
+• Egne notifikationer for hver bøn
+• Valgfri påmindelse 5, 10, 15, 20 eller 30 minutter før
+• Fem tilpasselige Android-widgets
+• Qibla-kompas, Hijri-begivenheder og Kerahat-tider
+• Ingen konto, annoncer eller analyser
+
+Minar viser den næste bøn uden distraktioner.

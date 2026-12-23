@@ -10,6 +10,11 @@ public final class MinarScheduledNotificationAccess {
   private MinarScheduledNotificationAccess() {}
 
   public static void cancel(Context context, int id) {
+    cancelPendingAlarm(context, id);
+    FlutterLocalNotificationsPlugin.removeNotificationFromCache(context, id);
+  }
+
+  static void cancelPendingAlarm(Context context, int id) {
     Intent intent = new Intent(context, ScheduledNotificationReceiver.class);
     int flags = PendingIntent.FLAG_NO_CREATE;
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
@@ -18,6 +23,5 @@ public final class MinarScheduledNotificationAccess {
       ((AlarmManager) context.getSystemService(Context.ALARM_SERVICE)).cancel(pending);
       pending.cancel();
     }
-    FlutterLocalNotificationsPlugin.removeNotificationFromCache(context, id);
   }
 }

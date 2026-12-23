@@ -1,3 +1,6 @@
+import '../utils/hijri_events.dart';
+import '../utils/kerahat_times.dart';
+
 class AppStrings {
   final String code;
   const AppStrings._(this.code);
@@ -779,6 +782,13 @@ class AppStrings {
         'ar' => 'زجاج معتم',
         _ => 'Frosted glass',
       };
+  String get widgetTransparent => switch (code) {
+        'tr' => 'Tam Şeffaf',
+        'da' => 'Gennemsigtig',
+        'de' => 'Transparent',
+        'ar' => 'شفاف بالكامل',
+        _ => 'Transparent',
+      };
   String get widgetDualLabels => switch (code) {
         'tr' => 'Türkçe ve İngilizce adları göster',
         'da' => 'Vis tyrkiske og engelske navne',
@@ -988,6 +998,446 @@ class AppStrings {
         _ => 'Back',
       };
 
+  // Qibla Compass
+  String get qiblaTitle => switch (code) {
+        'tr' => 'Kıble',
+        'da' => 'Qibla',
+        'de' => 'Qibla',
+        'ar' => 'القبلة',
+        _ => 'Qibla',
+      };
+
+  String get qiblaTooltip => switch (code) {
+        'tr' => 'Kıble pusulası',
+        'da' => 'Qibla-kompas',
+        'de' => 'Qibla-Kompass',
+        'ar' => 'بوصلة القبلة',
+        _ => 'Qibla compass',
+      };
+
+  String get qiblaFromNorth => switch (code) {
+        'tr' => 'gerçek kuzeyden',
+        'da' => 'fra sand nord',
+        'de' => 'von geografisch Nord',
+        'ar' => 'من الشمال الحقيقي',
+        _ => 'from true north',
+      };
+
+  String get qiblaAligned => switch (code) {
+        'tr' => 'Kıbleye dönüksünüz',
+        'da' => 'Du vender mod Qibla',
+        'de' => 'Auf Qibla ausgerichtet',
+        'ar' => 'أنت باتجاه القبلة',
+        _ => 'Facing Qibla',
+      };
+
+  String get qiblaTurnLeft => switch (code) {
+        'tr' => 'Sola dönün',
+        'da' => 'Drej til venstre',
+        'de' => 'Nach links drehen',
+        'ar' => 'استدر يسارًا',
+        _ => 'Turn left',
+      };
+
+  String get qiblaTurnRight => switch (code) {
+        'tr' => 'Sağa dönün',
+        'da' => 'Drej til højre',
+        'de' => 'Nach rechts drehen',
+        'ar' => 'استدر يمينًا',
+        _ => 'Turn right',
+      };
+
+  String get qiblaCalibrateHint => switch (code) {
+        'tr' => 'Doğruluk için telefonu 8 çizerek hareket ettirin',
+        'da' => 'Bevæg telefonen i et 8-tal for at kalibrere',
+        'de' => 'Bewege das Gerät in einer Acht zum Kalibrieren',
+        'ar' => 'حرّك الهاتف على شكل رقم 8 للمعايرة',
+        _ => 'Move phone in a figure-8 to calibrate',
+      };
+
+  String get qiblaInterferenceHint => switch (code) {
+        'tr' => 'Manyetik kılıfı çıkarın veya metalden uzaklaşın',
+        'da' => 'Fjern magnetisk cover eller træd væk fra metal',
+        'de' => 'Magnetische Hülle entfernen oder von Metall entfernen',
+        'ar' => 'أزل الغطاء المغناطيسي أو ابتعد عن المعادن',
+        _ => 'Remove magnetic case or step away from metal',
+      };
+
+  String get qiblaSensorUnavailable => switch (code) {
+        'tr' => 'Pusula sensörü bulunamadı. Sabit yön gösteriliyor.',
+        'da' => 'Ingen kompassensor fundet. Viser statisk retning.',
+        'de' => 'Kein Kompasssensor gefunden. Statische Richtung wird angezeigt.',
+        'ar' => 'لا يوجد مستشعر بوصلة. يتم عرض الاتجاه الثابت.',
+        _ => 'Compass sensor unavailable. Showing static bearing.',
+      };
+
+  String get qiblaNoLocation => switch (code) {
+        'tr' => 'Kayıtlı koordinat yok. Ayarlardan konumunuzu yenileyin veya şehrinizi tekrar seçin.',
+        'da' => 'Ingen gemte koordinater. Opdater din placering eller vælg din by igen i Indstillinger.',
+        'de' => 'Keine gespeicherten Koordinaten. Aktualisiere deinen Standort oder wähle die Stadt in den Einstellungen erneut.',
+        'ar' => 'لا توجد إحداثيات محفوظة. حدّث موقعك أو أعد اختيار مدينتك من الإعدادات.',
+        _ => 'No coordinates saved yet. Refresh your location or re-apply your city in Settings.',
+      };
+
+  String get qiblaAtKaaba => switch (code) {
+        'tr' => 'Kabe’desiniz',
+        'da' => 'Du er ved Kabaen',
+        'de' => 'Du befindest dich an der Kaaba',
+        'ar' => 'أنت عند الكعبة',
+        _ => 'At the Kaaba',
+      };
+
+  String get qiblaFlatHint => switch (code) {
+        'tr' => 'En iyi sonuç için telefonu düz tutun',
+        'da' => 'Hold telefonen fladt for bedst resultat',
+        'de' => 'Gerät für beste Genauigkeit flach halten',
+        'ar' => 'أمسك الهاتف بشكل مسطح للحصول على أفضل دقة',
+        _ => 'Hold phone flat for best accuracy',
+      };
+
+  String get qiblaOfflineNote => switch (code) {
+        'tr' => 'Çevrimdışı hesaplandı',
+        'da' => 'Beregnet offline',
+        'de' => 'Offline berechnet',
+        'ar' => 'محسوب بدون إنترنت',
+        _ => 'Calculated offline',
+      };
+
+  String cardinalLabel(String key) {
+    return switch (code) {
+      'tr' => switch (key) {
+          'N' => 'K',
+          'NE' => 'KD',
+          'E' => 'D',
+          'SE' => 'GD',
+          'S' => 'G',
+          'SW' => 'GB',
+          'W' => 'B',
+          'NW' => 'KB',
+          _ => key,
+        },
+      'da' => switch (key) {
+          'N' => 'N',
+          'NE' => 'NØ',
+          'E' => 'Ø',
+          'SE' => 'SØ',
+          'S' => 'S',
+          'SW' => 'SV',
+          'W' => 'V',
+          'NW' => 'NV',
+          _ => key,
+        },
+      'de' => switch (key) {
+          'N' => 'N',
+          'NE' => 'NO',
+          'E' => 'O',
+          'SE' => 'SO',
+          'S' => 'S',
+          'SW' => 'SW',
+          'W' => 'W',
+          'NW' => 'NW',
+          _ => key,
+        },
+      'ar' => switch (key) {
+          'N' => 'ش',
+          'NE' => 'ش.ق',
+          'E' => 'ق',
+          'SE' => 'ج.ق',
+          'S' => 'ج',
+          'SW' => 'ج.غ',
+          'W' => 'غ',
+          'NW' => 'ش.غ',
+          _ => key,
+        },
+      _ => key,
+    };
+  }
+
+  // Hijri Events Sheet
+  String get hijriEventsTitle => switch (code) {
+        'tr' => 'Dini Günler',
+        'da' => 'Islamiske mærkedage',
+        'de' => 'Islamische Feiertage',
+        'ar' => 'المناسبات الهجرية',
+        _ => 'Islamic Dates',
+      };
+
+  String get hijriEventsTooltip => switch (code) {
+        'tr' => 'Yaklaşan dini günler',
+        'da' => 'Kommende islamiske mærkedage',
+        'de' => 'Kommende islamische Feiertage',
+        'ar' => 'المناسبات الهجرية القادمة',
+        _ => 'Upcoming Islamic dates',
+      };
+
+  String get hijriEstimatedNote => switch (code) {
+        'tr' =>
+          'Tarihler tahminidir; hilal gözlemine veya resmi takvime göre ±1 gün değişebilir.',
+        'da' =>
+          'Datoer er anslåede og kan variere ±1 dag efter måneobservation eller officiel kalender.',
+        'de' =>
+          'Daten sind geschätzt und können je nach Mondsichtung oder offiziellem Kalender um ±1 Tag abweichen.',
+        'ar' =>
+          'التواريخ تقريبية وقد تختلف بمقدار ±1 يوم حسب رؤية الهلال أو التقويم الرسمي.',
+        _ =>
+          'Dates are estimated and may vary by ±1 day depending on local moon sighting or official calendar.',
+      };
+
+  String get hijriIncludeRegionalTitle => switch (code) {
+        'tr' => 'Kandil gecelerini göster',
+        'da' => 'Vis kandil-nætter & Mawlid',
+        'de' => 'Kandil-Nächte & Mawlid anzeigen',
+        'ar' => 'إظهار ليالي القنديل والمولد',
+        _ => 'Show Kandil nights & Mawlid',
+      };
+
+  String get hijriIncludeRegionalCaption => switch (code) {
+        'tr' => 'Mevlid, Regaip, Miraç ve Berat geceleri',
+        'da' => 'Mawlid, Laylat al-Raghaib, Isra & Mi\'raj, midt-Sha\'ban',
+        'de' => 'Mawlid, Laylat al-Raghaib, Isra & Mi\'raj, Mitte Scha\'ban',
+        'ar' => 'المولد النبوي، الرغائب، الإسراء والمعراج، النصف من شعبان',
+        _ => 'Mawlid, Laylat al-Raghaib, Isra & Mi\'raj, Mid-Sha\'ban',
+      };
+
+  String hijriRelativeDays(int days) {
+    if (days <= 0) return today;
+    if (days == 1) return tomorrow;
+    return switch (code) {
+      'tr' => '$days gün kaldı',
+      'da' => 'om $days dage',
+      'de' => 'in $days Tagen',
+      'ar' => days == 2
+          ? 'بعد يومين'
+          : (days <= 10 ? 'بعد $days أيام' : 'بعد $days يوماً'),
+      _ => 'in $days days',
+    };
+  }
+
+  String hijriEventName(HijriEventKey key) {
+    return switch (code) {
+      'tr' => switch (key) {
+          HijriEventKey.islamicNewYear => 'Hicri Yılbaşı',
+          HijriEventKey.ashura => 'Aşure Günü',
+          HijriEventKey.mawlid => 'Mevlid Kandili',
+          HijriEventKey.regaip => 'Regaip Kandili',
+          HijriEventKey.israMiraj => 'Miraç Kandili',
+          HijriEventKey.midShaban => 'Berat Kandili',
+          HijriEventKey.ramadanStart => 'Ramazan Başlangıcı',
+          HijriEventKey.laylatAlQadr => 'Kadir Gecesi',
+          HijriEventKey.eidAlFitr => 'Ramazan Bayramı',
+          HijriEventKey.arafah => 'Arefe Günü',
+          HijriEventKey.eidAlAdha => 'Kurban Bayramı',
+        },
+      'da' => switch (key) {
+          HijriEventKey.islamicNewYear => 'Islamisk nytår',
+          HijriEventKey.ashura => 'Ashura',
+          HijriEventKey.mawlid => 'Mawlid',
+          HijriEventKey.regaip => 'Laylat al-Raghaib',
+          HijriEventKey.israMiraj => 'Isra og Mi\'raj',
+          HijriEventKey.midShaban => 'Midt-Sha\'ban',
+          HijriEventKey.ramadanStart => 'Ramadan begynder',
+          HijriEventKey.laylatAlQadr => 'Laylat al-Qadr',
+          HijriEventKey.eidAlFitr => 'Eid al-Fitr',
+          HijriEventKey.arafah => 'Arafah-dag',
+          HijriEventKey.eidAlAdha => 'Eid al-Adha',
+        },
+      'de' => switch (key) {
+          HijriEventKey.islamicNewYear => 'Islamisches Neujahr',
+          HijriEventKey.ashura => 'Aschura',
+          HijriEventKey.mawlid => 'Mawlid',
+          HijriEventKey.regaip => 'Laylat al-Raghaib',
+          HijriEventKey.israMiraj => 'Isra und Mi\'raj',
+          HijriEventKey.midShaban => 'Mitte Scha\'ban',
+          HijriEventKey.ramadanStart => 'Beginn des Ramadan',
+          HijriEventKey.laylatAlQadr => 'Laylat al-Qadr',
+          HijriEventKey.eidAlFitr => 'Eid al-Fitr',
+          HijriEventKey.arafah => 'Tag von Arafah',
+          HijriEventKey.eidAlAdha => 'Eid al-Adha',
+        },
+      'ar' => switch (key) {
+          HijriEventKey.islamicNewYear => 'رأس السنة الهجرية',
+          HijriEventKey.ashura => 'عاشوراء',
+          HijriEventKey.mawlid => 'المولد النبوي',
+          HijriEventKey.regaip => 'ليلة الرغائب',
+          HijriEventKey.israMiraj => 'الإسراء والمعراج',
+          HijriEventKey.midShaban => 'ليلة النصف من شعبان',
+          HijriEventKey.ramadanStart => 'بداية رمضان',
+          HijriEventKey.laylatAlQadr => 'ليلة القدر',
+          HijriEventKey.eidAlFitr => 'عيد الفطر',
+          HijriEventKey.arafah => 'يوم عرفة',
+          HijriEventKey.eidAlAdha => 'عيد الأضحى',
+        },
+      _ => switch (key) {
+          HijriEventKey.islamicNewYear => 'Islamic New Year',
+          HijriEventKey.ashura => 'Ashura',
+          HijriEventKey.mawlid => 'Mawlid',
+          HijriEventKey.regaip => 'Laylat al-Raghaib',
+          HijriEventKey.israMiraj => 'Isra and Mi\'raj',
+          HijriEventKey.midShaban => 'Mid-Sha\'ban',
+          HijriEventKey.ramadanStart => 'Start of Ramadan',
+          HijriEventKey.laylatAlQadr => 'Laylat al-Qadr',
+          HijriEventKey.eidAlFitr => 'Eid al-Fitr',
+          HijriEventKey.arafah => 'Day of Arafah',
+          HijriEventKey.eidAlAdha => 'Eid al-Adha',
+        },
+    };
+  }
+
+  String hijriMonthName(int month) {
+    return switch (code) {
+      'tr' => switch (month) {
+          1 => 'Muharrem',
+          2 => 'Safer',
+          3 => 'Rebiülevvel',
+          4 => 'Rebiülahir',
+          5 => 'Cemaziyelevvel',
+          6 => 'Cemaziyelahir',
+          7 => 'Recep',
+          8 => 'Şaban',
+          9 => 'Ramazan',
+          10 => 'Şevval',
+          11 => 'Zilkade',
+          12 => 'Zilhicce',
+          _ => '',
+        },
+      'ar' => switch (month) {
+          1 => 'محرم',
+          2 => 'صفر',
+          3 => 'ربيع الأول',
+          4 => 'ربيع الثاني',
+          5 => 'جمادى الأولى',
+          6 => 'جمادى الآخرة',
+          7 => 'رجب',
+          8 => 'شعبان',
+          9 => 'رمضان',
+          10 => 'شوال',
+          11 => 'ذو القعدة',
+          12 => 'ذو الحجة',
+          _ => '',
+        },
+      _ => switch (month) {
+          1 => 'Muharram',
+          2 => 'Safar',
+          3 => 'Rabi\' al-Awwal',
+          4 => 'Rabi\' al-Thani',
+          5 => 'Jumada al-Ula',
+          6 => 'Jumada al-Akhirah',
+          7 => 'Rajab',
+          8 => 'Sha\'ban',
+          9 => 'Ramadan',
+          10 => 'Shawwal',
+          11 => 'Dhu al-Qa\'dah',
+          12 => 'Dhu al-Hijjah',
+          _ => '',
+        },
+    };
+  }
+
+  // Kerahat Vakti
+  String get kerahatSettingTitle => switch (code) {
+        'tr' => 'Kerahat Vakti Göstergesi',
+        'da' => 'Kerahat-tider',
+        'de' => 'Kerahat-Zeiten',
+        'ar' => 'مؤشر أوقات الكراهة',
+        _ => 'Kerahat Times Indicator',
+      };
+
+  String get kerahatSettingCaption => switch (code) {
+        'tr' => 'Yalnızca aktif kerahat vakitlerinde sade bir gösterge gösterir',
+        'da' => 'Viser kun en diskret indikator under aktive kerahat-tider',
+        'de' => 'Zeigt nur während aktiver Kerahat-Zeiten einen dezenten Hinweis',
+        'ar' => 'يعرض مؤشراً هادئاً فقط أثناء أوقات الكراهة النشطة',
+        _ => 'Shows a quiet pill only during active Kerahat windows',
+      };
+
+  String get kerahatSheetTitle => switch (code) {
+        'tr' => 'Kerahat Vakitleri',
+        'da' => 'Kerahat-tider',
+        'de' => 'Kerahat-Zeiten',
+        'ar' => 'أوقات الكراهة',
+        _ => 'Kerahat Times',
+      };
+
+  String get kerahatViewTimes => switch (code) {
+        'tr' => 'Bugünkü kerahat vakitlerini gör',
+        'da' => 'Se dagens kerahat-tider',
+        'de' => 'Heutige Kerahat-Zeiten ansehen',
+        'ar' => 'عرض أوقات الكراهة لليوم',
+        _ => 'View today\'s Kerahat windows',
+      };
+
+  String get kerahatActiveNow => switch (code) {
+        'tr' => 'Aktif',
+        'da' => 'Aktiv',
+        'de' => 'Aktiv',
+        'ar' => 'نشط',
+        _ => 'Active',
+      };
+
+  String get kerahatNoWindows => switch (code) {
+        'tr' => 'Bugün için kerahat vakti hesaplanamadı.',
+        'da' => 'Ingen kerahat-tider tilgængelige i dag.',
+        'de' => 'Für heute sind keine Kerahat-Zeiten verfügbar.',
+        'ar' => 'لا توجد أوقات كراهة متاحة اليوم.',
+        _ => 'No Kerahat windows available for today.',
+      };
+
+  String get kerahatFootnote => switch (code) {
+        'tr' =>
+          'Süreler tahminidir (Güneş sonrası ~45 dk, Öğle öncesi ~15 dk, Akşam öncesi ~45 dk). Akşam öncesi kerahat vaktinde, henüz kılınmamışsa o günün ikindi farzı kılınabilir.',
+        'da' =>
+          'Varighederne er omtrentlige (~45 min efter solopgang, ~15 min før Dhuhr, ~45 min før Maghrib). I vinduet før Maghrib må dagens Asr-fard stadig bedes, hvis den ikke er udført endnu.',
+        'de' =>
+          'Die Zeiten sind Richtwerte (~45 Min. nach Sonnenaufgang, ~15 Min. vor Dhuhr, ~45 Min. vor Maghrib). Vor Maghrib darf das heutige Asr-Fard-Gebet noch verrichtet werden, falls es noch nicht gebetet wurde.',
+        'ar' =>
+          'المدد تقريبية (~45 د بعد الشروق، ~15 د قبل الظهر، ~45 د قبل المغرب). خلال وقت الكراهة قبل المغرب يجوز أداء فرض عصر اليوم لمن لم يصلِّه بعد.',
+        _ =>
+          'Durations are approximate (~45m after Sunrise, ~15m before Dhuhr, ~45m before Maghrib). During the pre-Maghrib window, today\'s Asr fard may still be prayed if not yet performed.',
+      };
+
+  String kerahatWindowLabel(KerahatWindowType type) {
+    return switch (code) {
+      'tr' => switch (type) {
+          KerahatWindowType.afterSunrise => 'Güneş sonrası',
+          KerahatWindowType.beforeDhuhr => 'İstiva (Öğle öncesi)',
+          KerahatWindowType.beforeMaghrib => 'Akşam öncesi',
+        },
+      'da' => switch (type) {
+          KerahatWindowType.afterSunrise => 'Efter solopgang',
+          KerahatWindowType.beforeDhuhr => 'Før Dhuhr (Istiwa)',
+          KerahatWindowType.beforeMaghrib => 'Før Maghrib',
+        },
+      'de' => switch (type) {
+          KerahatWindowType.afterSunrise => 'Nach Sonnenaufgang',
+          KerahatWindowType.beforeDhuhr => 'Vor Dhuhr (Istiwa)',
+          KerahatWindowType.beforeMaghrib => 'Vor Maghrib',
+        },
+      'ar' => switch (type) {
+          KerahatWindowType.afterSunrise => 'بعد الشروق',
+          KerahatWindowType.beforeDhuhr => 'الاستواء (قبل الظهر)',
+          KerahatWindowType.beforeMaghrib => 'قبل المغرب',
+        },
+      _ => switch (type) {
+          KerahatWindowType.afterSunrise => 'After Sunrise',
+          KerahatWindowType.beforeDhuhr => 'Before Dhuhr (Istiwa)',
+          KerahatWindowType.beforeMaghrib => 'Before Maghrib',
+        },
+    };
+  }
+
+  String kerahatActivePill(Duration remaining) {
+    final totalSecs = remaining.inSeconds;
+    final mins = (totalSecs / 60).ceil().clamp(1, 999);
+    final durationText = totalSecs < 60 ? '${totalSecs.clamp(1, 59)}$secUnit' : '$mins$minUnit';
+    return switch (code) {
+      'tr' => 'Kerahat Vakti · $durationText kaldı',
+      'da' => 'Kerahat · slutter om $durationText',
+      'de' => 'Kerahat · endet in $durationText',
+      'ar' => 'وقت كراهة · ينتهي خلال $durationText',
+      _ => 'Kerahat · ends in $durationText',
+    };
+  }
+
   String weekdayShort(int weekday) {
     switch (code) {
       case 'tr':
@@ -1047,4 +1497,297 @@ class AppStrings {
         };
     }
   }
+
+  // Per-prayer alerts & pre-prayer reminders
+  String get prayerAlertsSection => switch (code) {
+        'tr' => 'Vakit Bazlı Bildirimler',
+        'da' => 'Påmindelser pr. bøn',
+        'de' => 'Benachrichtigungen je Gebet',
+        'ar' => 'تنبيهات لكل صلاة',
+        _ => 'Alerts per prayer',
+      };
+
+  String get prayerAlertsCaption => switch (code) {
+        'tr' => 'Hangi vakitler için bildirim alacağınızı seçin',
+        'da' => 'Vælg hvilke bønnetider der skal give en påmindelse',
+        'de' => 'Wähle, für welche Gebetszeiten du erinnert wirst',
+        'ar' => 'اختر أوقات الصلاة التي تريد التنبيه بها',
+        _ => 'Choose which prayer times trigger an alert',
+      };
+
+  String get prePrayerReminder => switch (code) {
+        'tr' => 'Vakit öncesi hatırlatma',
+        'da' => 'Påmindelse før bøn',
+        'de' => 'Vorab-Erinnerung',
+        'ar' => 'تذكير قبل الصلاة',
+        _ => 'Pre-prayer reminder',
+      };
+
+  String get prePrayerOff => switch (code) {
+        'tr' => 'Kapalı',
+        'da' => 'Fra',
+        'de' => 'Aus',
+        'ar' => 'إيقاف',
+        _ => 'Off',
+      };
+
+  String prePrayerMinutesLabel(int minutes) {
+    if (minutes <= 0) return prePrayerOff;
+    return switch (code) {
+      'tr' => '$minutes dakika önce',
+      'da' => '$minutes min før',
+      'de' => '$minutes Min. vorher',
+      'ar' => 'قبل $minutes دقيقة',
+      _ => '$minutes min before',
+    };
+  }
+
+  String prayerTimeEntered(String prayerName) => switch (code) {
+        'tr' => '$prayerName vakti girdi.',
+        'da' => 'Tid til $prayerName bøn.',
+        'de' => 'Zeit für das $prayerName-Gebet.',
+        'ar' => 'حان وقت صلاة $prayerName.',
+        _ => 'Time for $prayerName prayer.',
+      };
+
+  String prePrayerReminderTitle(String prayerName, int minutes) =>
+      switch (code) {
+        'tr' => '$prayerName vaktine $minutes dk kaldı',
+        'da' => '$prayerName om $minutes min',
+        'de' => '$prayerName in $minutes Min.',
+        'ar' => '$prayerName بعد $minutes دقيقة',
+        _ => '$prayerName in $minutes min',
+      };
+
+  String prePrayerReminderBody(String prayerName, String time) =>
+      switch (code) {
+        'tr' => '$prayerName vakti $time saatinde girecek.',
+        'da' => '$prayerName begynder kl. $time.',
+        'de' => '$prayerName beginnt um $time.',
+        'ar' => 'يحين وقت $prayerName الساعة $time.',
+        _ => '$prayerName begins at $time.',
+      };
+
+  // Alarm & Widget Health + Diagnostics
+  String get healthSectionTitle => switch (code) {
+        'tr' => 'BİLDİRİM VE WIDGET SAĞLIĞI',
+        'da' => 'ALARM- OG WIDGET-STATUS',
+        'de' => 'ALARM- & WIDGET-STATUS',
+        'ar' => 'حالة التنبيهات والويدجت',
+        _ => 'ALARM & WIDGET HEALTH',
+      };
+
+  String get healthNotifications => switch (code) {
+        'tr' => 'Bildirim izni',
+        'da' => 'Notifikationstilladelse',
+        'de' => 'Benachrichtigungen',
+        'ar' => 'إذن الإشعارات',
+        _ => 'Notifications permission',
+      };
+
+  String get healthExactAlarms => switch (code) {
+        'tr' => 'Tam zamanlı alarmlar',
+        'da' => 'Præcise alarmer',
+        'de' => 'Genaue Alarme',
+        'ar' => 'المنبهات الدقيقة',
+        _ => 'Exact alarms',
+      };
+
+  String get healthBattery => switch (code) {
+        'tr' => 'Pil optimizasyonu',
+        'da' => 'Batterioptimering',
+        'de' => 'Akkuoptimierung',
+        'ar' => 'تحسين البطارية',
+        _ => 'Battery optimization',
+      };
+
+  String get healthScheduleCache => switch (code) {
+        'tr' => 'Çevrimdışı takvim önbelleği',
+        'da' => 'Offline tidsplan-cache',
+        'de' => 'Offline-Zeitplan-Cache',
+        'ar' => 'التقويم المخزن دون اتصال',
+        _ => 'Offline schedule cache',
+      };
+
+  String get healthBackgroundRefresh => switch (code) {
+        'tr' => 'Arka plan yenileme',
+        'da' => 'Baggrundsopdatering',
+        'de' => 'Hintergrundaktualisierung',
+        'ar' => 'التحديث التلقائي بالخلفية',
+        _ => 'Background cache refresh',
+      };
+
+  String get healthStatusOk => switch (code) {
+        'tr' => 'Hazır',
+        'da' => 'Klar',
+        'de' => 'Bereit',
+        'ar' => 'جاهز',
+        _ => 'Ready',
+      };
+
+  String get healthStatusActionNeeded => switch (code) {
+        'tr' => 'Ayar gerekli',
+        'da' => 'Handling påkrævet',
+        'de' => 'Prüfen',
+        'ar' => 'يتطلب إجراء',
+        _ => 'Action needed',
+      };
+
+  String get healthStatusRestricted => switch (code) {
+        'tr' => 'Kısıtlı',
+        'da' => 'Begrænset',
+        'de' => 'Eingeschränkt',
+        'ar' => 'مقيّد',
+        _ => 'Restricted',
+      };
+
+  String get healthStatusUnrestricted => switch (code) {
+        'tr' => 'Kısıtlanmamış',
+        'da' => 'Ubegrænset',
+        'de' => 'Uneingeschränkt',
+        'ar' => 'غير مقيّد',
+        _ => 'Unrestricted',
+      };
+
+  String get healthFix => switch (code) {
+        'tr' => 'Aç',
+        'da' => 'Åbn',
+        'de' => 'Öffnen',
+        'ar' => 'فتح',
+        _ => 'Fix',
+      };
+
+  String healthCachedDays(int days) {
+    if (days <= 0) {
+      return switch (code) {
+        'tr' => 'Yenileme gerekiyor',
+        'da' => 'Opdatering nødvendig',
+        'de' => 'Aktualisierung nötig',
+        'ar' => 'يلزم التحديث',
+        _ => 'Needs refresh',
+      };
+    }
+    return switch (code) {
+      'tr' => '$days gün hazır',
+      'da' => '$days dage klar',
+      'de' => '$days Tage bereit',
+      'ar' => '$days يوم جاهز',
+      _ => '$days days cached',
+    };
+  }
+
+  String get healthBackgroundScheduled => switch (code) {
+        'tr' => 'Otomatik etkin',
+        'da' => 'Aktiv (automatisk)',
+        'de' => 'Automatisch aktiv',
+        'ar' => 'مفعّل تلقائياً',
+        _ => 'Active (automatic)',
+      };
+
+  String get feedbackAndDiagnostics => switch (code) {
+        'tr' => 'GERİ BİLDİRİM VE TANILAMA',
+        'da' => 'FEEDBACK OG DIAGNOSTIK',
+        'de' => 'FEEDBACK & DIAGNOSE',
+        'ar' => 'الملاحظات والتشخيص',
+        _ => 'FEEDBACK & DIAGNOSTICS',
+      };
+
+  String get diagnosticsCaption => switch (code) {
+        'tr' =>
+            'Hata bildirmek için gizlilik dostu cihaz özetini kopyalayın. Konum veya kişisel veri içermez.',
+        'da' =>
+            'Kopiér en privatlivssikker statusrapport ved fejl. Indeholder hverken placering eller persondata.',
+        'de' =>
+            'Kopiere einen datenschutzfreundlichen Statusbericht für Feedback. Ohne Standort- oder Personendaten.',
+        'ar' =>
+            'انسخ ملخصاً تشخيصياً آمناً للخصوصية للإبلاغ عن المشكلات. لا يتضمن الموقع أو أي بيانات شخصية.',
+        _ =>
+            'Copy a privacy-safe status summary to report issues. Contains no location or personal data.',
+      };
+
+  String get copyDiagnostics => switch (code) {
+        'tr' => 'Tanılamayı Kopyala',
+        'da' => 'Kopiér diagnostik',
+        'de' => 'Diagnose kopieren',
+        'ar' => 'نسخ التشخيص',
+        _ => 'Copy Diagnostics',
+      };
+
+  String get diagnosticsCopied => switch (code) {
+        'tr' => 'Tanılama özeti panoya kopyalandı',
+        'da' => 'Diagnostik kopieret til udklipsholder',
+        'de' => 'Diagnose in die Zwischenablage kopiert',
+        'ar' => 'تم نسخ التشخيص إلى الحافظة',
+        _ => 'Diagnostics copied to clipboard',
+      };
+
+  String get sendFeedback => switch (code) {
+        'tr' => 'Geri Bildirim Gönder',
+        'da' => 'Send feedback',
+        'de' => 'Feedback senden',
+        'ar' => 'إرسال ملاحظات',
+        _ => 'Send Feedback',
+      };
+
+  // First-launch setup
+  String get onboardingTitle => switch (code) {
+        'tr' => 'Minar\'a Hoş Geldiniz',
+        'da' => 'Velkommen til Minar',
+        'de' => 'Willkommen bei Minar',
+        'ar' => 'مرحباً بك في منارة',
+        _ => 'Welcome to Minar',
+      };
+
+  String get onboardingSubtitle => switch (code) {
+        'tr' =>
+            'Sade, reklamsız ve pil dostu namaz vakitleri. Başlamak için tercihlerinizi seçin.',
+        'da' =>
+            'Rolige, reklamefri og batterivenlige bønnetider. Vælg dine præferencer for at komme i gang.',
+        'de' =>
+            'Ruhige, werbefreie und akkuschonende Gebetszeiten. Wähle deine Einstellungen zum Start.',
+        'ar' =>
+            'مواقيت صلاة هادئة دون إعلانات وصديقة للبطارية. اختر تفضيلاتك للبدء.',
+        _ =>
+            'Calm, ad-free, battery-first prayer times. Choose your preferences to get started.',
+      };
+
+  String get onboardingLocationLabel => switch (code) {
+        'tr' => 'KONUM',
+        'da' => 'PLACERING',
+        'de' => 'STANDORT',
+        'ar' => 'الموقع',
+        _ => 'LOCATION',
+      };
+
+  String get onboardingAlertsLabel => switch (code) {
+        'tr' => 'BİLDİRİMLER',
+        'da' => 'NOTIFIKATIONER',
+        'de' => 'BENACHRICHTIGUNGEN',
+        'ar' => 'التنبيهات',
+        _ => 'NOTIFICATIONS',
+      };
+
+  String get onboardingAlertsCaption => switch (code) {
+        'tr' => 'Yerel alarmlarla planlanır • Arka planda pil tüketmez',
+        'da' => 'Planlagt via lokale alarmer • 0% baggrundsforbrug',
+        'de' => 'Über lokale Alarme geplant • 0% Hintergrundverbrauch',
+        'ar' => 'تُجدول عبر منبهات النظام • بدون استهلاك في الخلفية',
+        _ => 'Scheduled via native alarms • 0% background drain',
+      };
+
+  String get onboardingStart => switch (code) {
+        'tr' => 'Minar\'ı Başlat',
+        'da' => 'Start Minar',
+        'de' => 'Minar starten',
+        'ar' => 'ابدأ منارة',
+        _ => 'Start Minar',
+      };
+
+  String get onboardingSettingUp => switch (code) {
+        'tr' => 'Vakitler hazırlanıyor...',
+        'da' => 'Henter bønnetider...',
+        'de' => 'Gebetszeiten werden geladen...',
+        'ar' => 'جارٍ تجهيز المواقيت...',
+        _ => 'Preparing prayer times...',
+      };
 }

@@ -1,0 +1,12 @@
+Minar, sade ve gizlilik odaklı bir namaz vakitleri uygulamasıdır.
+
+• Desteklenen konumlarda resmi Diyanet vakitleri
+• Dünyanın farklı bölgeleri için alternatif hesaplama yöntemleri
+• 31 günlük takvim ve çevrimdışı önbellek
+• Her vakit için ayrı bildirim ayarı
+• İsteğe bağlı 5, 10, 15, 20 veya 30 dakika öncesi hatırlatma
+• Beş özelleştirilebilir Android ana ekran widget'ı
+• Kıble pusulası, Hicri takvim olayları ve kerahat vakitleri
+• Hesap, reklam veya analiz yok
+
+Minar, dikkatinizi dağıtmadan yalnızca bir sonraki namaz vakitini sade biçimde gösterir.

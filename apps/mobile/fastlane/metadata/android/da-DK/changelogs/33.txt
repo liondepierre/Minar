@@ -1,0 +1,7 @@
+Minar 1.5.0
+• Påmindelser pr. bøn
+• Valgfri påmindelser før bøn
+• Status for alarmer og widgets
+• Privatlivssikker diagnostik
+• Første opsætning på én skærm
+• Automatisk baggrundsopdatering

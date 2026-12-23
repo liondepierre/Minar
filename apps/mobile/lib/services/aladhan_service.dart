@@ -125,7 +125,7 @@ class AlAdhanService {
         final gregorianObj = dateObj?['gregorian'] as Map<String, dynamic>?;
         final dNum = int.tryParse(gregorianObj?['day']?.toString() ?? '');
 
-        if (dNum != null && dNum >= todayDay && days.length < 8) {
+        if (dNum != null && dNum >= todayDay && days.length < 31) {
           final target = DateTime(now.year, now.month, dNum);
           days.add(_parseAlAdhanResponse(
             dayData,
@@ -224,7 +224,7 @@ class AlAdhanService {
         final gregorianObj = dateObj?['gregorian'] as Map<String, dynamic>?;
         final dNum = int.tryParse(gregorianObj?['day']?.toString() ?? '');
 
-        if (dNum != null && dNum >= todayDay && days.length < 8) {
+        if (dNum != null && dNum >= todayDay && days.length < 31) {
           final target = DateTime(now.year, now.month, dNum);
           days.add(_parseAlAdhanResponse(
             dayData,

@@ -1,0 +1,12 @@
+Minar ist eine ruhige, datenschutzorientierte App für islamische Gebetszeiten.
+
+• Offizielle Diyanet-Zeiten für unterstützte Orte
+• Alternative Berechnungsmethoden
+• Bis zu 31 Tage Zeitplan und Offline-Cache
+• Separate Benachrichtigungen für jedes Gebet
+• Optional 5, 10, 15, 20 oder 30 Minuten vorher erinnern
+• Fünf anpassbare Android-Widgets
+• Qibla-Kompass, Hijri-Ereignisse und Kerahat-Zeiten
+• Kein Konto, keine Werbung und keine Analytik
+
+Minar zeigt die nächste Gebetszeit ohne Ablenkung.

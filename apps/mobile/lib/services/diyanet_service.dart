@@ -185,10 +185,10 @@ class DiyanetService {
 
       final sortedDates = rawDaysByDate.keys.toList()..sort();
       final futureDates =
-          sortedDates.where((d) => d.compareTo(todayStr) >= 0).take(8).toList();
+          sortedDates.where((d) => d.compareTo(todayStr) >= 0).take(31).toList();
 
       final targetDates =
-          futureDates.isNotEmpty ? futureDates : sortedDates.take(8).toList();
+          futureDates.isNotEmpty ? futureDates : sortedDates.take(31).toList();
 
       final List<PrayerSchedule> days = [];
       for (int i = 0; i < targetDates.length; i++) {

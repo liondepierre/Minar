@@ -1,0 +1,7 @@
+Minar 1.5.0
+• Vakit bazlı bildirim ayarları
+• Vakit öncesi hatırlatmalar
+• Bildirim ve widget sağlık durumu
+• Gizlilik dostu tanılama
+• Tek ekranlı ilk açılış kurulumu
+• Otomatik arka plan takvim yenileme

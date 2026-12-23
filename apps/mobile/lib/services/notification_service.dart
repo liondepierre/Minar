@@ -6,8 +6,159 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import '../l10n/app_strings.dart';
 import '../models/prayer_schedule.dart';
+import '../models/prayer_type.dart';
 import '../models/weekly_schedule.dart';
 import 'pinned_notification_service.dart';
+
+class ScheduledPrayerAlert {
+  final int id;
+  final PrayerType type;
+  final DateTime scheduledAt;
+  final String title;
+  final String body;
+  final bool isPreReminder;
+  final int prayerEpochMs;
+
+  const ScheduledPrayerAlert({
+    required this.id,
+    required this.type,
+    required this.scheduledAt,
+    required this.title,
+    required this.body,
+    required this.isPreReminder,
+    required this.prayerEpochMs,
+  });
+}
+
+class PrayerReminderUpdateQueue {
+  Future<void> _pending = Future.value();
+  int _revision = 0;
+
+  Future<void> run(Future<void> Function() update) {
+    final revision = ++_revision;
+    final result = _pending.then((_) async {
+      if (revision == _revision) await update();
+    });
+    _pending =
+        result.then<void>((_) {}, onError: (Object error, StackTrace stack) {
+      debugPrint('Failed to update prayer reminders: $error\n$stack');
+    });
+    return result;
+  }
+}
+
+/// Builds deterministic scheduled alerts (main + optional pre-prayer reminders)
+/// for up to 8 days so AlarmManager is never flooded.
+List<ScheduledPrayerAlert> buildScheduledPrayerAlerts(
+  List<PrayerSchedule> days, {
+  required DateTime now,
+  required bool useTurkish,
+  AppStrings? strings,
+  Map<PrayerType, bool>? enabledPrayers,
+  int prePrayerMinutes = 0,
+  int? mutedEpochMs,
+  int maxDays = 8,
+}) {
+  final resolvedStrings =
+      strings ?? (useTurkish ? AppStrings.tr : AppStrings.en);
+  final language = resolvedStrings.code;
+  final alerts = <ScheduledPrayerAlert>[];
+  final limit = days.length < maxDays ? days.length : maxDays;
+
+  for (int dayIdx = 0; dayIdx < limit; dayIdx++) {
+    final daySchedule = days[dayIdx];
+    for (int pIdx = 0; pIdx < daySchedule.items.length; pIdx++) {
+      final item = daySchedule.items[pIdx];
+      final isEnabled =
+          enabledPrayers?[item.type] ?? (item.type != PrayerType.sunrise);
+      if (!isEnabled) continue;
+
+      final prayerEpoch = item.dateTime.millisecondsSinceEpoch;
+      if (mutedEpochMs != null && prayerEpoch == mutedEpochMs) continue;
+
+      final prayerName =
+          item.type.displayName(useTurkish: useTurkish, language: language);
+
+      if (prePrayerMinutes > 0) {
+        final preTime =
+            item.dateTime.subtract(Duration(minutes: prePrayerMinutes));
+        if (preTime.isAfter(now)) {
+          alerts.add(ScheduledPrayerAlert(
+            id: 200 + dayIdx * 10 + pIdx,
+            type: item.type,
+            scheduledAt: preTime,
+            title: resolvedStrings.prePrayerReminderTitle(
+              prayerName,
+              prePrayerMinutes,
+            ),
+            body: resolvedStrings.prePrayerReminderBody(prayerName, item.time),
+            isPreReminder: true,
+            prayerEpochMs: prayerEpoch,
+          ));
+        }
+      }
+
+      if (item.dateTime.isAfter(now)) {
+        alerts.add(ScheduledPrayerAlert(
+          id: dayIdx * 10 + pIdx,
+          type: item.type,
+          scheduledAt: item.dateTime,
+          title: '$prayerName (${item.time})',
+          body: resolvedStrings.prayerTimeEntered(prayerName),
+          isPreReminder: false,
+          prayerEpochMs: prayerEpoch,
+        ));
+      }
+    }
+  }
+  return alerts;
+}
+
+bool _isPrayerAlertId(int id) =>
+    (id >= 0 && id <= 79) || (id >= 200 && id <= 279);
+
+tz.TZDateTime _alertTime(ScheduledPrayerAlert alert) => tz.TZDateTime(
+      tz.local,
+      alert.scheduledAt.year,
+      alert.scheduledAt.month,
+      alert.scheduledAt.day,
+      alert.scheduledAt.hour,
+      alert.scheduledAt.minute,
+    );
+
+String prayerAlertPayload(ScheduledPrayerAlert alert, bool canExact) =>
+    'minar-prayer-v1:${_alertTime(alert).millisecondsSinceEpoch}:$canExact';
+
+({Set<int> cancelIds, List<ScheduledPrayerAlert> schedule})
+    planPrayerAlertUpdates(
+  List<ScheduledPrayerAlert> alerts,
+  List<PendingNotificationRequest> pending,
+  Set<int> activeIds, {
+  required bool canExact,
+}) {
+  final desired = {for (final alert in alerts) alert.id: alert};
+  final current = {
+    for (final request in pending)
+      if (_isPrayerAlertId(request.id)) request.id: request,
+  };
+  final cancelIds = activeIds.where(_isPrayerAlertId).toSet();
+  final schedule = <ScheduledPrayerAlert>[];
+  for (final request in current.values) {
+    final alert = desired[request.id];
+    if (alert == null ||
+        request.title != alert.title ||
+        request.body != alert.body ||
+        request.payload != prayerAlertPayload(alert, canExact)) {
+      cancelIds.add(request.id);
+    }
+  }
+  for (final alert in alerts) {
+    if (!current.containsKey(alert.id) || cancelIds.contains(alert.id)) {
+      schedule.add(alert);
+    }
+  }
+  return (cancelIds: cancelIds, schedule: schedule);
+}
 
 Map<String, Object> pinnedNotificationPayload(
   PrayerSchedule schedule,
@@ -42,6 +193,7 @@ Map<String, Object> pinnedNotificationPayload(
       'theme': theme,
       'accent': accent,
       'labelFormat': labelFormat,
+      'useTurkish': useTurkish,
       'nextPrayerLabel': strings.nextPrayerTitle,
       'refreshLabel': strings.widgetRefresh,
       'muteLabel': strings.muteNextPrayer,
@@ -82,6 +234,7 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   final PinnedNotificationService pinned = PinnedNotificationService();
+  final PrayerReminderUpdateQueue _prayerUpdates = PrayerReminderUpdateQueue();
   bool _isInitialized = false;
 
   Future<void> init() async {
@@ -149,12 +302,21 @@ class NotificationService {
     await androidPlugin?.requestExactAlarmsPermission();
   }
 
-  Future<void> cancelAll() async {
+  Future<void> cancelScheduledPrayerReminders() async {
     try {
-      await _plugin.cancelAll();
+      for (int i = 0; i <= 79; i++) {
+        await _plugin.cancel(i);
+      }
+      for (int i = 200; i <= 279; i++) {
+        await _plugin.cancel(i);
+      }
     } catch (error, stack) {
-      debugPrint('Failed to cancel notifications: $error\n$stack');
+      debugPrint('Failed to cancel prayer reminders: $error\n$stack');
     }
+  }
+
+  Future<void> cancelAll() async {
+    await _prayerUpdates.run(cancelScheduledPrayerReminders);
   }
 
   static const int _pinnedNotificationId = 888;
@@ -270,102 +432,46 @@ class NotificationService {
   Future<void> scheduleWeeklyPrayerReminders(
     WeeklySchedule weekly, {
     required bool useTurkish,
+    AppStrings? strings,
+    Map<PrayerType, bool>? enabledPrayers,
+    int prePrayerMinutes = 0,
   }) async {
-    try {
-      if (!_isInitialized) await init();
-      if (!_isInitialized) return;
-
-      // Cancel previous prayer reminder notifications (IDs 0..70)
-      for (int i = 0; i <= 70; i++) {
-        await _plugin.cancel(i);
-      }
-
-      final now = DateTime.now();
-      final mutedEpoch = Platform.isAndroid
-          ? await _nativeChannel.invokeMethod<int>('mutedPrayerEpoch')
-          : null;
-
-      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
-      final bool canExact =
-          await androidPlugin?.canScheduleExactNotifications() ?? false;
-      final scheduleMode = canExact
-          ? AndroidScheduleMode.exactAllowWhileIdle
-          : AndroidScheduleMode.inexactAllowWhileIdle;
-
-      const androidDetails = AndroidNotificationDetails(
-        'minar_prayer_channel',
-        'Minar Prayer Notifications',
-        channelDescription: 'Notifications for daily salah prayer times',
-        importance: Importance.max,
-        priority: Priority.max,
-        playSound: true,
-        enableVibration: true,
-      );
-
-      const darwinDetails = DarwinNotificationDetails(
-        presentAlert: true,
-        presentSound: true,
-      );
-
-      const notificationDetails = NotificationDetails(
-        android: androidDetails,
-        iOS: darwinDetails,
-        macOS: darwinDetails,
-      );
-
-      // Iterate through the week's days and schedule all upcoming prayers
-      for (int dayIdx = 0; dayIdx < weekly.days.length; dayIdx++) {
-        final daySchedule = weekly.days[dayIdx];
-        for (int pIdx = 0; pIdx < daySchedule.items.length; pIdx++) {
-          final item = daySchedule.items[pIdx];
-          if (item.dateTime.isAfter(now) &&
-              item.dateTime.millisecondsSinceEpoch != mutedEpoch) {
-            final prayerName = item.type.displayName(useTurkish: useTurkish);
-            final title = '$prayerName (${item.time})';
-            final body = useTurkish
-                ? '$prayerName vakti girdi.'
-                : 'Time for $prayerName prayer.';
-
-            final scheduledTz = tz.TZDateTime(
-              tz.local,
-              item.dateTime.year,
-              item.dateTime.month,
-              item.dateTime.day,
-              item.dateTime.hour,
-              item.dateTime.minute,
-            );
-
-            final notifId = dayIdx * 10 + pIdx;
-
-            await _plugin.zonedSchedule(
-              notifId,
-              title,
-              body,
-              scheduledTz,
-              notificationDetails,
-              androidScheduleMode: scheduleMode,
-              uiLocalNotificationDateInterpretation:
-                  UILocalNotificationDateInterpretation.absoluteTime,
-            );
-          }
-        }
-      }
-    } catch (_) {}
+    await _prayerUpdates.run(() => _scheduleAlertsForDays(
+          weekly.days,
+          useTurkish: useTurkish,
+          strings: strings,
+          enabledPrayers: enabledPrayers,
+          prePrayerMinutes: prePrayerMinutes,
+        ));
   }
 
   Future<void> schedulePrayerReminders(
     PrayerSchedule schedule, {
     required bool useTurkish,
+    AppStrings? strings,
+    Map<PrayerType, bool>? enabledPrayers,
+    int prePrayerMinutes = 0,
   }) async {
+    await _prayerUpdates.run(() => _scheduleAlertsForDays(
+          [schedule],
+          useTurkish: useTurkish,
+          strings: strings,
+          enabledPrayers: enabledPrayers,
+          prePrayerMinutes: prePrayerMinutes,
+        ));
+  }
+
+  Future<void> _scheduleAlertsForDays(
+    List<PrayerSchedule> days, {
+    required bool useTurkish,
+    AppStrings? strings,
+    Map<PrayerType, bool>? enabledPrayers,
+    int prePrayerMinutes = 0,
+  }) async {
+    final stopwatch = Stopwatch()..start();
     try {
       if (!_isInitialized) await init();
       if (!_isInitialized) return;
-
-      // Cancel previous scheduled reminders (IDs 0..5)
-      for (int i = 0; i < 6; i++) {
-        await _plugin.cancel(i);
-      }
 
       final now = DateTime.now();
       final mutedEpoch = Platform.isAndroid
@@ -401,39 +507,61 @@ class NotificationService {
         macOS: darwinDetails,
       );
 
-      for (int i = 0; i < schedule.items.length; i++) {
-        final item = schedule.items[i];
-        if (item.dateTime.isAfter(now) &&
-            item.dateTime.millisecondsSinceEpoch != mutedEpoch) {
-          final prayerName = item.type.displayName(useTurkish: useTurkish);
-          final title = '$prayerName (${item.time})';
-          final body = useTurkish
-              ? '$prayerName vakti girdi.'
-              : 'Time for $prayerName prayer.';
+      final alerts = buildScheduledPrayerAlerts(
+        days,
+        now: now,
+        useTurkish: useTurkish,
+        strings: strings,
+        enabledPrayers: enabledPrayers,
+        prePrayerMinutes: prePrayerMinutes,
+        mutedEpochMs: mutedEpoch,
+      );
 
-          final scheduledTz = tz.TZDateTime(
-            tz.local,
-            item.dateTime.year,
-            item.dateTime.month,
-            item.dateTime.day,
-            item.dateTime.hour,
-            item.dateTime.minute,
-          );
-
-          await _plugin.zonedSchedule(
-            i,
-            title,
-            body,
-            scheduledTz,
-            notificationDetails,
-            androidScheduleMode: scheduleMode,
-            uiLocalNotificationDateInterpretation:
-                UILocalNotificationDateInterpretation.absoluteTime,
-          );
+      var toSchedule = alerts;
+      var cancelled = 0;
+      if (Platform.isAndroid) {
+        final pending = await _plugin.pendingNotificationRequests();
+        final active = await _plugin.getActiveNotifications();
+        final changes = planPrayerAlertUpdates(
+          alerts,
+          pending,
+          {
+            for (final notification in active)
+              if (notification.id != null && notification.tag == null)
+                notification.id!,
+          },
+          canExact: canExact,
+        );
+        for (final id in changes.cancelIds) {
+          await _plugin.cancel(id);
         }
+        cancelled = changes.cancelIds.length;
+        toSchedule = changes.schedule;
+      } else {
+        await cancelScheduledPrayerReminders();
       }
-    } catch (e) {
-      // Non-fatal
+
+      for (final alert in toSchedule) {
+        final scheduledTz = _alertTime(alert);
+        if (!scheduledTz.isAfter(tz.TZDateTime.now(tz.local))) continue;
+        await _plugin.zonedSchedule(
+          alert.id,
+          alert.title,
+          alert.body,
+          scheduledTz,
+          notificationDetails,
+          androidScheduleMode: scheduleMode,
+          payload: prayerAlertPayload(alert, canExact),
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+      }
+      debugPrint(
+        'Prayer reminder update: $cancelled cancelled, '
+        '${toSchedule.length} scheduled in ${stopwatch.elapsedMilliseconds}ms',
+      );
+    } catch (error, stack) {
+      debugPrint('Failed to schedule prayer reminders: $error\n$stack');
     }
   }
 

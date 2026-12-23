@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'services/notification_service.dart';
 import 'services/storage_service.dart';
 import 'state/prayer_controller.dart';
+import 'ui/screens/first_launch_setup_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/theme.dart';
 
@@ -47,7 +48,9 @@ class MinarApp extends StatelessWidget {
           title: 'Minar',
           debugShowCheckedModeBanner: false,
           theme: MinarTheme.darkTheme(controller.fontFamily),
-          home: HomeScreen(controller: controller),
+          home: controller.onboardingCompleted
+              ? HomeScreen(controller: controller)
+              : FirstLaunchSetupScreen(controller: controller),
         );
       },
     );

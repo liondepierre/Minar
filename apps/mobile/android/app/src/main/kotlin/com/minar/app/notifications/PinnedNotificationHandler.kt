@@ -10,6 +10,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
@@ -18,6 +20,7 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.dexterous.flutterlocalnotifications.MinarScheduledNotificationAccess
 import com.minar.app.MainActivity
 import com.minar.app.R
@@ -44,7 +47,7 @@ object PinnedNotificationHandler {
     )
     private data class Day(val date: Long, val hijri: String, val prayers: List<Prayer>)
     private data class Snapshot(
-        val today: Day?, val next: Prayer?, val progress: Int, val nextUpdate: Long?
+        val today: Day?, val scheduleDay: Day?, val next: Prayer?, val progress: Int, val nextUpdate: Long?
     )
 
     private fun prefs(context: Context): android.content.SharedPreferences {
@@ -123,6 +126,7 @@ object PinnedNotificationHandler {
         val prayers = days.flatMap { it.prayers }.sortedBy { it.timestamp }
         val nextIndex = prayers.indexOfFirst { it.timestamp > now }
         val next = prayers.getOrNull(nextIndex)
+        val scheduleDay = days.firstOrNull { day -> day.prayers.any { it.timestamp == next?.timestamp } } ?: today
         val previous = if (nextIndex > 0) prayers[nextIndex - 1] else null
         val progress = if (previous != null && next != null && next.timestamp > previous.timestamp) {
             (((now - previous.timestamp).toDouble() / (next.timestamp - previous.timestamp)) * 100)
@@ -130,7 +134,7 @@ object PinnedNotificationHandler {
         } else 0
         val nextUpdate = (days.map { it.date } + prayers.map { it.timestamp })
             .filter { it > now }.minOrNull()
-        return Snapshot(today, next, progress, nextUpdate)
+        return Snapshot(today, scheduleDay, next, progress, nextUpdate)
     }
 
     private fun broadcast(context: Context, action: String, prayerEpoch: Long = 0): PendingIntent =
@@ -158,71 +162,91 @@ object PinnedNotificationHandler {
         else -> "${prayer.tr} (${prayer.en})"
     }
 
+    private fun slotLabel(prayer: Prayer, format: String, useTurkish: Boolean): String = when (format) {
+        "arabic" -> prayer.ar
+        "turkish" -> prayer.tr
+        else -> if (useTurkish) prayer.tr else prayer.en
+    }
+
     private fun accent(name: String): Pair<Int, Int> = when (name) {
-        "emerald" -> Pair(Color.rgb(74, 222, 128), R.drawable.widget_accent_emerald)
-        "white" -> Pair(Color.WHITE, R.drawable.widget_accent_white)
-        "blue" -> Pair(Color.rgb(96, 165, 250), R.drawable.widget_accent_blue)
-        "rose" -> Pair(Color.rgb(244, 114, 182), R.drawable.widget_accent_rose)
-        else -> Pair(Color.rgb(242, 210, 139), R.drawable.widget_gold_pill)
+        "emerald" -> Pair(R.color.notif_accent_emerald, R.drawable.notif_pill_emerald)
+        "white" -> Pair(R.color.notif_accent_white, R.drawable.notif_pill_white)
+        "blue" -> Pair(R.color.notif_accent_blue, R.drawable.notif_pill_blue)
+        "rose" -> Pair(R.color.notif_accent_rose, R.drawable.notif_pill_rose)
+        else -> Pair(R.color.notif_accent_gold, R.drawable.notif_pill_gold)
     }
 
-    private fun surface(name: String): Int = when (name) {
-        "navy" -> Color.rgb(18, 26, 45)
-        "amoled" -> Color.BLACK
-        else -> Color.rgb(28, 32, 40)
+    private fun setTextColorRes(context: Context, view: RemoteViews, viewId: Int, colorRes: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            view.setColor(viewId, "setTextColor", colorRes)
+        } else {
+            view.setTextColor(viewId, ContextCompat.getColor(context, colorRes))
+        }
     }
 
-    private fun progressBitmap(progress: Int, accent: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(300, 3, Bitmap.Config.ARGB_8888)
+    private fun progressBitmap(progress: Int, accentColor: Int): Bitmap {
+        val width = 900
+        val height = 9
+        val radius = height / 2f
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.rgb(50, 55, 66))
-        val paint = android.graphics.Paint().apply { color = accent }
-        canvas.drawRect(0f, 0f, progress.coerceIn(0, 100) * 3f, 3f, paint)
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(42, 128, 144, 168)
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, trackPaint)
+        val pct = progress.coerceIn(0, 100)
+        if (pct > 0) {
+            val fillWidth = ((pct / 100f) * width).coerceAtLeast(height.toFloat())
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor }
+            canvas.drawRoundRect(RectF(0f, 0f, fillWidth, height.toFloat()), radius, radius, fillPaint)
+        }
         return bitmap
     }
 
     private fun fillView(context: Context, view: RemoteViews, data: JSONObject,
-                         snapshot: Snapshot, accent: Int, expanded: Boolean) {
+                         snapshot: Snapshot, accentColorRes: Int, accentColor: Int, expanded: Boolean) {
         val next = snapshot.next
         val valid = snapshot.today != null && next != null
         val location = data.optString("location")
         val style = data.optString("style", "next")
-        val title = if (valid && style == "compact")
+        val showInlineTimes = !expanded && (style == "schedule" || style == "compact")
+        val title = if (valid && style == "compact" && !expanded)
                         "${label(next!!, data.optString("labelFormat", "dual"))} · ${next.time}"
                     else if (valid) label(next!!, data.optString("labelFormat", "dual"))
                     else data.optString("refreshLabel", "Open Minar to update prayer times")
         val fontScale = context.resources.configuration.fontScale
         view.setTextViewTextSize(R.id.notif_title, TypedValue.COMPLEX_UNIT_DIP,
-            (14f * fontScale).coerceAtMost(18f))
+            (14.5f * fontScale).coerceAtMost(18f))
         view.setTextViewTextSize(R.id.notif_countdown, TypedValue.COMPLEX_UNIT_DIP,
-            (13f * fontScale).coerceAtMost(18f))
+            (14f * fontScale).coerceAtMost(18f))
         view.setTextViewTextSize(R.id.notif_subtitle, TypedValue.COMPLEX_UNIT_DIP,
-            ((if (style == "compact" || style == "schedule") 10f else 11f) * fontScale)
-                .coerceAtMost(if (style == "compact" || style == "schedule") 11f else 14f))
+            ((if (showInlineTimes) 10.5f else 12f) * fontScale)
+                .coerceAtMost(if (showInlineTimes) 12f else 14f))
         view.setTextViewTextSize(R.id.notif_time, TypedValue.COMPLEX_UNIT_DIP,
-            (11f * fontScale).coerceAtMost(14f))
+            (12f * fontScale).coerceAtMost(14f))
         view.setTextViewText(R.id.notif_title, title)
-        view.setTextViewText(R.id.notif_time,
-            if (valid && style != "compact" && style != "schedule") next!!.time else "")
+        val showTime = valid && !showInlineTimes
+        view.setTextViewText(R.id.notif_time, if (showTime) next!!.time else "")
+        view.setViewVisibility(R.id.notif_time, if (showTime) View.VISIBLE else View.GONE)
         val subtitle = when {
             !valid -> ""
-            style == "schedule" || style == "compact" ->
-                snapshot.today!!.prayers.joinToString("  ") { it.time }
+            showInlineTimes ->
+                (snapshot.scheduleDay ?: snapshot.today)!!.prayers.joinToString("  ") { it.time }
             style == "minimal" -> snapshot.today!!.hijri
             else -> data.optString("subtitle", location)
         }
         view.setTextViewText(R.id.notif_subtitle, subtitle)
         view.setViewVisibility(R.id.notif_countdown, if (valid) View.VISIBLE else View.GONE)
         if (valid) {
-            view.setTextColor(R.id.notif_countdown, accent)
+            setTextColorRes(context, view, R.id.notif_countdown, accentColorRes)
             view.setChronometer(R.id.notif_countdown,
                 SystemClock.elapsedRealtime() + next!!.timestamp - System.currentTimeMillis(), null, true)
             view.setChronometerCountDown(R.id.notif_countdown, true)
         }
-        view.setImageViewBitmap(R.id.notif_progress, progressBitmap(snapshot.progress, accent))
-        val background = surface(data.optString("theme", "pixel"))
-        view.setInt(R.id.notif_root, "setBackgroundColor", background)
-        if (expanded) view.setInt(R.id.notif_expanded_root, "setBackgroundColor", background)
+        view.setViewVisibility(R.id.notif_progress, if (valid) View.VISIBLE else View.GONE)
+        if (valid) {
+            view.setImageViewBitmap(R.id.notif_progress, progressBitmap(snapshot.progress, accentColor))
+        }
     }
 
     private fun post(context: Context, data: JSONObject) {
@@ -244,13 +268,17 @@ object PinnedNotificationHandler {
         val open = PendingIntent.getActivity(context, ID,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val (accentColor, accentBackground) = accent(data.optString("accent", "gold"))
+        val (accentColorRes, accentPillRes) = accent(data.optString("accent", "gold"))
+        val accentColor = ContextCompat.getColor(context, accentColorRes)
         val next = state.next
         val valid = state.today != null && next != null
-        val title = if (valid) label(next!!, data.optString("labelFormat", "dual"))
+        val style = data.optString("style", "next")
+        val labelFormat = data.optString("labelFormat", "dual")
+        val useTurkish = data.optBoolean("useTurkish", false)
+        val title = if (valid) label(next!!, labelFormat)
                     else data.optString("refreshLabel", "Open Minar to update prayer times")
         val builder = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notif_transparent)
+            .setSmallIcon(R.drawable.ic_notif_minar)
             .setContentTitle(if (valid) "$title · ${next!!.time}" else title)
             .setContentText(data.optString("location"))
             .setContentIntent(open)
@@ -263,40 +291,51 @@ object PinnedNotificationHandler {
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setColor(accentColor)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setWhen(next?.timestamp ?: now)
-            .setUsesChronometer(valid)
-            .setChronometerCountDown(true)
+            .setShowWhen(false)
+            .setUsesChronometer(false)
 
-        if (data.optString("style") == "native") {
+        if (style == "native") {
             if (valid) {
                 builder.setWhen(next!!.timestamp).setShowWhen(true)
                     .setUsesChronometer(true).setChronometerCountDown(true)
-            } else builder.setShowWhen(false)
+            }
             val inbox = NotificationCompat.InboxStyle()
-            state.today?.prayers?.forEach { prayer ->
-                inbox.addLine("${label(prayer, data.optString("labelFormat", "dual"))}   ${prayer.time}")
+            (state.scheduleDay ?: state.today)?.prayers?.forEach { prayer ->
+                inbox.addLine("${label(prayer, labelFormat)}   ${prayer.time}")
             }
             builder.setStyle(inbox)
         } else {
-            builder.setShowWhen(false)
             val collapsed = RemoteViews(context.packageName, R.layout.notif_minar_collapsed)
-            fillView(context, collapsed, data, state, accentColor, false)
+            fillView(context, collapsed, data, state, accentColorRes, accentColor, false)
             builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomContentView(collapsed)
-            if (data.optString("style") == "schedule") {
+            val expandedDay = state.scheduleDay ?: state.today
+            if (style != "minimal" && expandedDay != null && expandedDay.prayers.isNotEmpty()) {
                 val config = context.resources.configuration
                 val grid = config.smallestScreenWidthDp <= 360 || config.fontScale >= 1.25f
                 val expanded = RemoteViews(context.packageName,
                     if (grid) R.layout.notif_minar_expanded_grid else R.layout.notif_minar_expanded)
-                fillView(context, expanded, data, state, accentColor, true)
+                fillView(context, expanded, data, state, accentColorRes, accentColor, true)
                 val ids = intArrayOf(R.id.notif_slot_0, R.id.notif_slot_1, R.id.notif_slot_2,
                     R.id.notif_slot_3, R.id.notif_slot_4, R.id.notif_slot_5)
                 ids.forEachIndexed { index, id ->
-                    val prayer = state.today?.prayers?.getOrNull(index)
-                    expanded.setTextViewText(id, if (prayer == null) "" else "${prayer.tr}\n${prayer.time}")
-                    if (prayer != null && prayer.timestamp == next?.timestamp) {
-                        expanded.setTextColor(id, accentColor)
-                        expanded.setInt(id, "setBackgroundResource", accentBackground)
+                    val prayer = expandedDay.prayers.getOrNull(index)
+                    expanded.setTextViewText(
+                        id,
+                        if (prayer == null) "" else "${slotLabel(prayer, labelFormat, useTurkish)}\n${prayer.time}"
+                    )
+                    when {
+                        prayer == null -> {}
+                        prayer.timestamp == next?.timestamp -> {
+                            setTextColorRes(context, expanded, id, accentColorRes)
+                            expanded.setInt(id, "setBackgroundResource", accentPillRes)
+                        }
+                        prayer.timestamp <= now -> {
+                            setTextColorRes(context, expanded, id, R.color.notif_muted)
+                        }
+                        else -> {
+                            setTextColorRes(context, expanded, id, R.color.notif_text)
+                        }
                     }
                 }
                 builder.setCustomBigContentView(expanded)

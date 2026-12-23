@@ -71,6 +71,9 @@ Prayer-boundary updates can be delayed if Android restricts exact alarms.
 
 ## Android pinned notification
 
+After a phone restart, Minar restores future prayer alerts but skips alerts
+whose scheduled times passed while the phone was off.
+
 The notification settings provide compact, schedule, system, and lock-screen
 styles, plus theme, accent, and prayer-label choices. The system style follows
 Android's own notification appearance. A native countdown runs without a

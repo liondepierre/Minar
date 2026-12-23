@@ -7,7 +7,24 @@
     <color name="horizon_accent">#E8C582</color>
     <color name="horizon_line">#354258</color>
     <color name="horizon_on_accent_muted">#21332E</color>
-    <color name="notif_text">#22342F</color>
-    <color name="notif_muted">#5E7268</color>
-    <color name="notif_accent">#217563</color>
+    <color name="notif_text">#111827</color>
+    <color name="notif_time">#334155</color>
+    <color name="notif_muted">#5B677B</color>
+    <color name="notif_divider">#1A111827</color>
+    <color name="notif_accent">#9E7018</color>
+    <color name="notif_accent_gold">#9E7018</color>
+    <color name="notif_accent_emerald">#15803D</color>
+    <color name="notif_accent_blue">#1D4ED8</color>
+    <color name="notif_accent_rose">#BE185D</color>
+    <color name="notif_accent_white">#111827</color>
+    <color name="notif_pill_gold_fill">#20B88622</color>
+    <color name="notif_pill_gold_stroke">#529E7018</color>
+    <color name="notif_pill_emerald_fill">#1C15803D</color>
+    <color name="notif_pill_emerald_stroke">#4D15803D</color>
+    <color name="notif_pill_blue_fill">#1C1D4ED8</color>
+    <color name="notif_pill_blue_stroke">#4D1D4ED8</color>
+    <color name="notif_pill_rose_fill">#1CBE185D</color>
+    <color name="notif_pill_rose_stroke">#4DBE185D</color>
+    <color name="notif_pill_white_fill">#14111827</color>
+    <color name="notif_pill_white_stroke">#33111827</color>
 </resources>

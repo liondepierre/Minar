@@ -1,0 +1,7 @@
+Minar 1.5.0
+• Per-prayer alert controls
+• Optional pre-prayer reminders
+• Alarm and widget health status
+• Privacy-safe feedback diagnostics
+• One-screen first-launch setup
+• Automatic background schedule refresh
