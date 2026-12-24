@@ -439,19 +439,27 @@ private fun Progress(value: Float) {
 }
 
 @Composable
-private fun Header(data: WidgetData, showCrescent: Boolean = true) {
+private fun Header(data: WidgetData, showCrescent: Boolean = true, compact: Boolean = false) {
     val palette = LocalPalette.current
     if (data.showHeader) {
         Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
             if (showCrescent) {
-                CrescentMark(13f, palette.accent)
-                Spacer(GlanceModifier.width(5.dp))
+                CrescentMark(if (compact) 11f else 13f, palette.accent)
+                Spacer(GlanceModifier.width(if (compact) 4.dp else 5.dp))
             }
-            Label(data.location, 10f * data.scale, palette.secondary)
+            Label(
+                data.location,
+                (if (compact) 9f else 10f) * data.scale,
+                palette.secondary
+            )
         }
-        if (data.showHijri && data.hijri.isNotEmpty()) {
-            Label(data.hijri, 9f * data.scale, palette.muted)
-        }
+    }
+    if (data.showHijri && data.hijri.isNotEmpty()) {
+        Label(
+            data.hijri,
+            (if (compact) 8f else 9f) * data.scale,
+            palette.muted
+        )
     }
 }
 
@@ -472,29 +480,35 @@ private fun Hero(context: Context, data: WidgetData, width: Float, height: Float
                 true,
                 modifier = GlanceModifier.defaultWeight()
             )
-            if (wide && data.arabic) {
-                Label(prayer.ar, 13.5f * data.scale, palette.accent)
+            if (data.arabic && width >= 170) {
+                Label(prayer.ar, (if (wide) 13.5f else 11.5f) * data.scale, palette.accent)
             }
         }
-        if (wide && tall && data.showHeader) {
+        if ((data.showHeader || (data.showHijri && data.hijri.isNotEmpty())) && width >= 170) {
             Spacer(GlanceModifier.height(2.dp))
-            Label(
-                if (data.showHijri && data.hijri.isNotEmpty()) "${data.location} · ${data.hijri}" else data.location,
-                9.5f * data.scale,
-                palette.muted
-            )
+            val meta = when {
+                data.showHeader && data.showHijri && data.hijri.isNotEmpty() -> "${data.location} · ${data.hijri}"
+                data.showHeader -> data.location
+                else -> data.hijri
+            }
+            Label(meta, 9f * data.scale, palette.muted)
         }
         Spacer(GlanceModifier.height(if (tall) 6.dp else 3.dp))
         if (wide) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
                     Label(data.name(prayer), 21f * data.scale, palette.ink, true)
-                    if (data.dual) Label(data.otherName(prayer), 10.5f * data.scale, palette.secondary)
+                    if (data.dual && data.name(prayer) != data.otherName(prayer)) {
+                        Label(data.otherName(prayer), 10.5f * data.scale, palette.secondary)
+                    }
                 }
                 Label(prayer.time, 27f * data.scale, palette.bright, true)
             }
         } else {
             Label(data.name(prayer), fitSize(context, data.name(prayer), 19f * data.scale, width - 28f, true, font = data.font), palette.ink, true)
+            if (data.dual && data.name(prayer) != data.otherName(prayer)) {
+                Label(data.otherName(prayer), 10f * data.scale, palette.secondary)
+            }
             Label(prayer.time, fitSize(context, prayer.time, 26f * data.scale, width - 28f, true, font = data.font), palette.bright, true)
         }
         Spacer(GlanceModifier.height(if (tall) 8.dp else 5.dp))
@@ -519,7 +533,7 @@ private fun Hero(context: Context, data: WidgetData, width: Float, height: Float
 private fun Timeline(context: Context, data: WidgetData, width: Float, height: Float) {
     val palette = LocalPalette.current
     val grid = data.scale > 1.2f && height >= 125
-    val showHeader = height >= 115 && (!grid || height >= 250)
+    val showHeader = height >= 100 && (data.showHeader || (data.showHijri && data.hijri.isNotEmpty())) && (!grid || height >= 250)
     val fontScale = context.resources.configuration.fontScale
     val availableHeight = height - (if (height < 100 || width < 180) 16f else 26f) -
         if (showHeader) 46f else 0f
@@ -569,7 +583,7 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
                             active,
                             align = TextAlign.Center
                         )
-                        if (!grid && width >= 390 && data.dual) {
+                        if (!grid && width >= 260 && data.dual && data.name(p) != data.otherName(p)) {
                             Label(
                                 data.otherName(p),
                                 fitSize(context, data.otherName(p), 8f * data.scale, columnWidth, font = data.font),
@@ -597,7 +611,7 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
 }
 
 @Composable
-private fun ScheduleRows(data: WidgetData, dense: Boolean, denseTextSize: Float? = null) {
+private fun ScheduleRows(data: WidgetData, dense: Boolean, denseTextSize: Float? = null, showArabicWhenDense: Boolean = false) {
     val palette = LocalPalette.current
     val nextTimestamp = data.next?.timestamp
     val prayers = data.displayDay.take(6)
@@ -615,6 +629,11 @@ private fun ScheduleRows(data: WidgetData, dense: Boolean, denseTextSize: Float?
                 passed -> palette.muted
                 else -> palette.ink
             }
+            val rowName = if (data.dual && data.name(p) != data.otherName(p)) {
+                "${data.name(p)} · ${data.otherName(p)}"
+            } else {
+                data.name(p)
+            }
             Row(
                 GlanceModifier.fillMaxWidth().then(
                     if (active) GlanceModifier.background(ImageProvider(palette.pill))
@@ -623,15 +642,19 @@ private fun ScheduleRows(data: WidgetData, dense: Boolean, denseTextSize: Float?
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
                 Label(
-                    data.name(p),
+                    rowName,
                     if (dense) denseTextSize ?: (10.5f * data.scale) else 12f * data.scale,
                     nameColor,
                     active,
                     modifier = GlanceModifier.defaultWeight()
                 )
-                if (!dense && data.arabic) {
-                    Label(p.ar, 11f * data.scale, if (active) palette.accent else palette.muted)
-                    Spacer(GlanceModifier.width(8.dp))
+                if (data.arabic && (!dense || showArabicWhenDense)) {
+                    Label(
+                        p.ar,
+                        (if (dense) 9.5f else 11f) * data.scale,
+                        if (active) palette.accent else palette.muted
+                    )
+                    Spacer(GlanceModifier.width(if (dense) 5.dp else 8.dp))
                 }
                 Label(p.time, if (dense) denseTextSize ?: (10.5f * data.scale) else 12f * data.scale,
                     timeColor, active || !passed)
@@ -661,6 +684,10 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
                 val columnWidth = (width - 64f) / 2f
+                if (data.showHeader || (data.showHijri && data.hijri.isNotEmpty())) {
+                    Header(compactData, showCrescent = false, compact = true)
+                    Spacer(GlanceModifier.height(3.dp))
+                }
                 Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
                     CrescentMark(11f, palette.accent)
                     Spacer(GlanceModifier.width(4.dp))
@@ -668,8 +695,12 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
                         data.nextLabel.uppercase(),
                         fitSize(context, data.nextLabel.uppercase(), 8.5f * compactData.scale, columnWidth - 18f, true, currentFontScale = true, font = compactData.font),
                         palette.accent,
-                        true
+                        true,
+                        modifier = GlanceModifier.defaultWeight()
                     )
+                    if (data.arabic) {
+                        Label(next.ar, 10.5f * compactData.scale, palette.accent)
+                    }
                 }
                 Spacer(GlanceModifier.height(3.dp))
                 Label(
@@ -678,6 +709,9 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
                     palette.ink,
                     true
                 )
+                if (data.dual && data.name(next) != data.otherName(next)) {
+                    Label(data.otherName(next), 9f * compactData.scale, palette.secondary)
+                }
                 Label(
                     next.time,
                     fitSize(context, next.time, 23f * compactData.scale, columnWidth, true, currentFontScale = true, font = compactData.font),
@@ -692,23 +726,30 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
             }
             Spacer(GlanceModifier.width(8.dp))
             Column(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-                ScheduleRows(compactData, true,
-                    dashboardScheduleTextSize(height, data.scale, context.resources.configuration.fontScale))
+                ScheduleRows(
+                    compactData,
+                    dense = true,
+                    denseTextSize = dashboardScheduleTextSize(height, data.scale, context.resources.configuration.fontScale),
+                    showArabicWhenDense = width >= 270
+                )
             }
         }
     } else {
         Column(GlanceModifier.fillMaxSize()) {
-            if (height >= 310) {
+            val hasHeader = data.showHeader || (data.showHijri && data.hijri.isNotEmpty())
+            if (hasHeader || data.arabic) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-                    Column(GlanceModifier.defaultWeight()) { Header(data) }
-                    if (data.arabic) Label(next.ar, 14f * data.scale, palette.accent)
+                    Column(GlanceModifier.defaultWeight()) {
+                        Header(data, compact = height < 310)
+                    }
+                    if (data.arabic) Label(next.ar, (if (height < 310) 12f else 14f) * data.scale, palette.accent)
                 }
-                Spacer(GlanceModifier.height(6.dp))
+                Spacer(GlanceModifier.height(if (height < 310) 4.dp else 6.dp))
             }
             Column(
                 GlanceModifier.fillMaxWidth()
                     .background(ImageProvider(palette.innerCard))
-                    .padding(11.dp)
+                    .padding(if (height < 310) 9.dp else 11.dp)
             ) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
                     Column(GlanceModifier.defaultWeight()) {
@@ -719,6 +760,9 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
                         }
                         Spacer(GlanceModifier.height(2.dp))
                         Label(data.name(next), 18f * data.scale, palette.ink, true)
+                        if (data.dual && data.name(next) != data.otherName(next)) {
+                            Label(data.otherName(next), 10f * data.scale, palette.secondary)
+                        }
                     }
                     Column(horizontalAlignment = Alignment.Horizontal.End) {
                         Label(next.time, 24f * data.scale, palette.bright, true)
@@ -726,11 +770,11 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
                         Countdown(context, next.timestamp, 10f * data.scale, compact = true)
                     }
                 }
-                Spacer(GlanceModifier.height(7.dp))
+                Spacer(GlanceModifier.height(if (height < 310) 5.dp else 7.dp))
                 Progress(data.progress)
             }
-            Spacer(GlanceModifier.height(7.dp))
-            ScheduleRows(data, height < 310)
+            Spacer(GlanceModifier.height(if (height < 310) 5.dp else 7.dp))
+            ScheduleRows(data, dense = height < 310, showArabicWhenDense = width >= 250)
             if (height >= 310) {
                 Spacer(GlanceModifier.defaultWeight())
                 Label(data.method, 9f * data.scale, palette.muted)
@@ -759,6 +803,9 @@ private fun Arc(context: Context, data: WidgetData, width: Float, height: Float)
                     true,
                     align = TextAlign.Center
                 )
+                if (!wide && data.dual && data.name(next) != data.otherName(next)) {
+                    Label(data.otherName(next), 8.5f * data.scale, palette.muted, align = TextAlign.Center)
+                }
                 Label(
                     next.time,
                     fitSize(context, next.time, 22f * data.scale, arcSize * 0.66f, true, font = data.font),
@@ -788,7 +835,12 @@ private fun Arc(context: Context, data: WidgetData, width: Float, height: Float)
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.Vertical.CenterVertically
                 ) {
-                    Label("${data.name(next)}  ${next.time}", 11f * data.scale, palette.bright, true)
+                    val activeLabel = if (data.dual && data.name(next) != data.otherName(next)) {
+                        "${data.name(next)} · ${data.otherName(next)}  ${next.time}"
+                    } else {
+                        "${data.name(next)}  ${next.time}"
+                    }
+                    Label(activeLabel, 11f * data.scale, palette.bright, true)
                 }
                 data.after?.let {
                     Spacer(GlanceModifier.height(2.dp))
@@ -810,16 +862,28 @@ private fun Pill(context: Context, data: WidgetData, width: Float, height: Float
             Column(GlanceModifier.defaultWeight()) {
                 if (width < 235) {
                     Label(data.name(next), 10.5f * data.scale, palette.secondary, true)
+                    if (data.dual && data.name(next) != data.otherName(next)) {
+                        Label(data.otherName(next), 8.5f * data.scale, palette.muted)
+                    }
                     Label(next.time, 15.5f * data.scale, palette.bright, true)
                 } else {
                     Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
-                        Label(data.name(next), 14f * data.scale, palette.ink, true)
+                        Label(
+                            if (data.dual && data.name(next) != data.otherName(next)) {
+                                "${data.name(next)} · ${data.otherName(next)}"
+                            } else {
+                                data.name(next)
+                            },
+                            14f * data.scale,
+                            palette.ink,
+                            true
+                        )
                         Spacer(GlanceModifier.width(6.dp))
                         Label(next.time, 14.5f * data.scale, palette.bright, true)
                     }
                 }
             }
-            if (width >= 235 && data.arabic) {
+            if (width >= 195 && data.arabic) {
                 Label(next.ar, 13f * data.scale, palette.accent)
                 Spacer(GlanceModifier.width(6.dp))
             }
