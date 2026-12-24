@@ -34,6 +34,7 @@ class StorageService {
   static const String _kWidgetAccent = 'minar_widget_accent';
   static const String _kWidgetHeader = 'minar_widget_show_header';
   static const String _kWidgetTextSize = 'minar_widget_text_size';
+  static const String _kWidgetFont = 'minar_widget_font';
   static const String _kWidgetDualLabels = 'minar_widget_dual_labels';
   static const String _kWidgetArabic = 'minar_widget_arabic';
   static const String _kWidgetHijri = 'minar_widget_hijri';
@@ -250,6 +251,13 @@ class StorageService {
 
   String get widgetTextSize => _prefs.getString(_kWidgetTextSize) ?? 'standard';
   set widgetTextSize(String value) => _prefs.setString(_kWidgetTextSize, value);
+
+  String get widgetFont => switch (_prefs.getString(_kWidgetFont)) {
+        'serif' => 'serif',
+        'monospace' => 'monospace',
+        _ => 'sans',
+      };
+  set widgetFont(String value) => _prefs.setString(_kWidgetFont, value);
 
   bool get widgetDualLabels => _prefs.getBool(_kWidgetDualLabels) ?? false;
   set widgetDualLabels(bool value) => _prefs.setBool(_kWidgetDualLabels, value);

@@ -329,6 +329,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       widgetAccent: widgetAccent,
       showHeader: widgetShowHeader,
       textSize: widgetTextSize,
+      widgetFont: widgetFont,
       showDualLabels: widgetDualLabels,
       showArabic: widgetArabic,
       showHijri: widgetHijri,
@@ -715,6 +716,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   String get widgetAccent => _storage.widgetAccent;
   bool get widgetShowHeader => _storage.widgetShowHeader;
   String get widgetTextSize => _storage.widgetTextSize;
+  String get widgetFont => _storage.widgetFont;
   bool get widgetDualLabels => _storage.widgetDualLabels;
   bool get widgetArabic => _storage.widgetArabic;
   bool get widgetHijri => _storage.widgetHijri;
@@ -757,6 +759,12 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> setWidgetTextSize(String value) async {
     _storage.widgetTextSize = value;
+    await syncWidgets();
+    notifyListeners();
+  }
+
+  Future<void> setWidgetFont(String value) async {
+    _storage.widgetFont = value;
     await syncWidgets();
     notifyListeners();
   }
@@ -805,6 +813,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       widgetAccent: widgetAccent,
       showHeader: widgetShowHeader,
       textSize: widgetTextSize,
+      widgetFont: widgetFont,
       showDualLabels: widgetDualLabels,
       showArabic: widgetArabic,
       showHijri: widgetHijri,

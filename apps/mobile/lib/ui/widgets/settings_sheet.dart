@@ -1370,6 +1370,83 @@ class _SettingsSheetState extends State<SettingsSheet>
                                   },
                                   onChanged: c.setWidgetTextSize,
                                 ),
+                                const SizedBox(height: 16),
+                                Text(c.strings.widgetTypography,
+                                    style: const TextStyle(
+                                        color: MinarTheme.textPrimary,
+                                        fontSize: 13)),
+                                const SizedBox(height: 6),
+                                Builder(builder: (context) {
+                                  final fontOptions = <String, String>{
+                                    'sans': c.strings.widgetFontSans,
+                                    'serif': c.strings.widgetFontSerif,
+                                    'monospace': c.strings.widgetFontMono,
+                                  };
+                                  TextStyle previewStyle(String key,
+                                      {required double size, Color? color}) {
+                                    return switch (key) {
+                                      'serif' => MinarTheme.fontTextStyle(
+                                          'Playfair Display',
+                                          baseStyle: TextStyle(
+                                              color: color, fontSize: size),
+                                        ),
+                                      'monospace' => MinarTheme.fontTextStyle(
+                                          'Space Mono',
+                                          baseStyle: TextStyle(
+                                              color: color, fontSize: size),
+                                        ),
+                                      _ => TextStyle(
+                                          color: color,
+                                          fontSize: size,
+                                          fontFamily: null,
+                                        ),
+                                    };
+                                  }
+
+                                  final current =
+                                      fontOptions.containsKey(c.widgetFont)
+                                          ? c.widgetFont
+                                          : 'sans';
+                                  return MinarSelectField(
+                                    label: fontOptions[current]!,
+                                    labelStyle: previewStyle(
+                                      current,
+                                      size: 14,
+                                      color: MinarTheme.textPrimary,
+                                    ),
+                                    onTap: () async {
+                                      final selected =
+                                          await showMinarPickerSheet<String>(
+                                        context: context,
+                                        title: c.strings.widgetTypography,
+                                        selectedValue: current,
+                                        options: [
+                                          for (final entry
+                                              in fontOptions.entries)
+                                            MinarPickerOption(
+                                              value: entry.key,
+                                              label: entry.value,
+                                              labelStyle: previewStyle(
+                                                entry.key,
+                                                size: 14,
+                                              ),
+                                              trailing: Text(
+                                                '12:45',
+                                                style: previewStyle(
+                                                  entry.key,
+                                                  size: 13,
+                                                  color: MinarTheme.goldLight,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      );
+                                      if (selected != null) {
+                                        await c.setWidgetFont(selected);
+                                      }
+                                    },
+                                  );
+                                }),
                                 const SizedBox(height: 22),
                                 Text(
                                   c.strings.widgetSectionShow,

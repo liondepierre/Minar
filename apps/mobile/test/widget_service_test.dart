@@ -47,12 +47,15 @@ void main() {
       widgetStyle: 'transparent',
       showHeader: false,
       textSize: 'large',
+      widgetFont: 'serif',
     );
     expect(payload['appTheme'], 'emerald');
     expect(payload['appAccent'], 'rose');
     expect(payload['widgetStyle'], 'transparent');
     expect(payload['showHeader'], false);
     expect(payload['textSize'], 'large');
+    expect(payload['widgetFont'], 'serif');
+    expect((payload['prefs'] as Map)['font'], 'serif');
     expect(payload['nextName'], 'Asr');
     expect(payload['nextArabic'], 'العصر');
     expect(payload['nextLabel'], 'NEXT PRAYER');

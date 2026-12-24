@@ -46,6 +46,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -88,6 +89,22 @@ private val defaultPalette = Palette(
 )
 
 private val LocalPalette = staticCompositionLocalOf { defaultPalette }
+private val LocalWidgetFont = staticCompositionLocalOf { "sans" }
+
+private fun resolveGlanceFont(font: String): FontFamily = when (font) {
+    "serif" -> FontFamily.Serif
+    "monospace" -> FontFamily.Monospace
+    else -> FontFamily.SansSerif
+}
+
+private fun resolveTypeface(font: String, bold: Boolean): Typeface {
+    val base = when (font) {
+        "serif" -> Typeface.SERIF
+        "monospace" -> Typeface.MONOSPACE
+        else -> Typeface.DEFAULT
+    }
+    return if (bold) Typeface.create(base, Typeface.BOLD) else base
+}
 
 private fun resolvePalette(theme: String, accentName: String): Palette {
     val isTransparent = theme == "transparent"
@@ -163,7 +180,8 @@ private data class WidgetData(
     val showHijri: Boolean,
     val showHeader: Boolean,
     val turkish: Boolean,
-    val scale: Float
+    val scale: Float,
+    val font: String = "sans"
 ) {
     fun name(prayer: Prayer): String = if (turkish) prayer.tr else prayer.en
     fun otherName(prayer: Prayer): String = if (turkish) prayer.en else prayer.tr
@@ -228,6 +246,11 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
             prefs.optBoolean("showHeader", true), prefs.optBoolean("useTurkish"),
             when (prefs.optString("textSize")) {
                 "large" -> 1.1f; "xlarge" -> 1.2f; "huge" -> 1.4f; "maximum" -> 1.6f; else -> 1f
+            },
+            when (prefs.optString("font", "sans")) {
+                "serif" -> "serif"
+                "monospace" -> "monospace"
+                else -> "sans"
             }
         )
     } catch (error: Exception) {
@@ -342,10 +365,11 @@ private fun arcBitmap(progress: Float, palette: Palette): Bitmap {
 }
 
 private fun fitSize(context: Context, text: String, preferred: Float, width: Float,
-                    bold: Boolean = false, currentFontScale: Boolean = false): Float {
+                    bold: Boolean = false, currentFontScale: Boolean = false,
+                    font: String = "sans"): Float {
     val metrics = context.resources.displayMetrics
     val paint = Paint().apply {
-        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        typeface = resolveTypeface(font, bold)
     }
     val allowance = if (currentFontScale) 1f
         else (1.8f / context.resources.configuration.fontScale).coerceAtLeast(1f)
@@ -364,6 +388,7 @@ private fun Label(text: String, size: Float, color: Color = LocalPalette.current
                   align: TextAlign = TextAlign.Start) {
     Text(text, modifier = modifier, maxLines = maxLines,
         style = TextStyle(color = ColorProvider(color), fontSize = size.sp,
+            fontFamily = resolveGlanceFont(LocalWidgetFont.current),
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, textAlign = align))
 }
 
@@ -381,7 +406,12 @@ private fun CrescentMark(sizeDp: Float = 14f, color: Color = LocalPalette.curren
 private fun Countdown(context: Context, target: Long, size: Float = 11.5f,
                       compact: Boolean = false, framed: Boolean = true) {
     val palette = LocalPalette.current
-    val views = RemoteViews(context.packageName, R.layout.widget_countdown).apply {
+    val layout = when (LocalWidgetFont.current) {
+        "serif" -> R.layout.widget_countdown_serif
+        "monospace" -> R.layout.widget_countdown_mono
+        else -> R.layout.widget_countdown
+    }
+    val views = RemoteViews(context.packageName, layout).apply {
         setTextViewTextSize(R.id.widget_countdown, TypedValue.COMPLEX_UNIT_SP, size)
         setTextColor(R.id.widget_countdown, palette.accentArgb)
         setChronometer(R.id.widget_countdown,
@@ -437,7 +467,7 @@ private fun Hero(context: Context, data: WidgetData, width: Float, height: Float
             Spacer(GlanceModifier.width(5.dp))
             Label(
                 data.nextLabel.uppercase(),
-                fitSize(context, data.nextLabel.uppercase(), 9.5f * data.scale, width - 48f, true),
+                fitSize(context, data.nextLabel.uppercase(), 9.5f * data.scale, width - 48f, true, font = data.font),
                 palette.accent,
                 true,
                 modifier = GlanceModifier.defaultWeight()
@@ -464,8 +494,8 @@ private fun Hero(context: Context, data: WidgetData, width: Float, height: Float
                 Label(prayer.time, 27f * data.scale, palette.bright, true)
             }
         } else {
-            Label(data.name(prayer), fitSize(context, data.name(prayer), 19f * data.scale, width - 28f, true), palette.ink, true)
-            Label(prayer.time, fitSize(context, prayer.time, 26f * data.scale, width - 28f, true), palette.bright, true)
+            Label(data.name(prayer), fitSize(context, data.name(prayer), 19f * data.scale, width - 28f, true, font = data.font), palette.ink, true)
+            Label(prayer.time, fitSize(context, prayer.time, 26f * data.scale, width - 28f, true, font = data.font), palette.bright, true)
         }
         Spacer(GlanceModifier.height(if (tall) 8.dp else 5.dp))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Vertical.CenterVertically) {
@@ -534,7 +564,7 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
                         }
                         Label(
                             data.name(p),
-                            fitSize(context, data.name(p), 9.5f * textScale, columnWidth, active, currentFontScale = true),
+                            fitSize(context, data.name(p), 9.5f * textScale, columnWidth, active, currentFontScale = true, font = data.font),
                             nameColor,
                             active,
                             align = TextAlign.Center
@@ -542,7 +572,7 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
                         if (!grid && width >= 390 && data.dual) {
                             Label(
                                 data.otherName(p),
-                                fitSize(context, data.otherName(p), 8f * data.scale, columnWidth),
+                                fitSize(context, data.otherName(p), 8f * data.scale, columnWidth, font = data.font),
                                 palette.muted,
                                 align = TextAlign.Center
                             )
@@ -550,7 +580,7 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
                         Spacer(GlanceModifier.height(1.dp))
                         Label(
                             p.time,
-                            fitSize(context, p.time, 11.5f * textScale, columnWidth, true, currentFontScale = true),
+                            fitSize(context, p.time, 11.5f * textScale, columnWidth, true, currentFontScale = true, font = data.font),
                             timeColor,
                             true,
                             align = TextAlign.Center
@@ -636,7 +666,7 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
                     Spacer(GlanceModifier.width(4.dp))
                     Label(
                         data.nextLabel.uppercase(),
-                        fitSize(context, data.nextLabel.uppercase(), 8.5f * compactData.scale, columnWidth - 18f, true, currentFontScale = true),
+                        fitSize(context, data.nextLabel.uppercase(), 8.5f * compactData.scale, columnWidth - 18f, true, currentFontScale = true, font = compactData.font),
                         palette.accent,
                         true
                     )
@@ -644,13 +674,13 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
                 Spacer(GlanceModifier.height(3.dp))
                 Label(
                     data.name(next),
-                    fitSize(context, data.name(next), 16f * compactData.scale, columnWidth, true, currentFontScale = true),
+                    fitSize(context, data.name(next), 16f * compactData.scale, columnWidth, true, currentFontScale = true, font = compactData.font),
                     palette.ink,
                     true
                 )
                 Label(
                     next.time,
-                    fitSize(context, next.time, 23f * compactData.scale, columnWidth, true, currentFontScale = true),
+                    fitSize(context, next.time, 23f * compactData.scale, columnWidth, true, currentFontScale = true, font = compactData.font),
                     palette.bright,
                     true
                 )
@@ -724,14 +754,14 @@ private fun Arc(context: Context, data: WidgetData, width: Float, height: Float)
             ) {
                 Label(
                     data.name(next),
-                    fitSize(context, data.name(next), 11.5f * data.scale, arcSize * 0.62f, true),
+                    fitSize(context, data.name(next), 11.5f * data.scale, arcSize * 0.62f, true, font = data.font),
                     palette.secondary,
                     true,
                     align = TextAlign.Center
                 )
                 Label(
                     next.time,
-                    fitSize(context, next.time, 22f * data.scale, arcSize * 0.66f, true),
+                    fitSize(context, next.time, 22f * data.scale, arcSize * 0.66f, true, font = data.font),
                     palette.bright,
                     true,
                     align = TextAlign.Center
@@ -830,7 +860,11 @@ abstract class MinarWidget(private val kind: Int) : GlanceAppWidget() {
             val height = size.height.value
             val theme = data?.theme ?: "navy"
             val palette = resolvePalette(theme, data?.accent ?: "gold")
-            CompositionLocalProvider(LocalPalette provides palette) {
+            val widgetFont = data?.font ?: "sans"
+            CompositionLocalProvider(
+                LocalPalette provides palette,
+                LocalWidgetFont provides widgetFont
+            ) {
                 Box(
                     GlanceModifier.fillMaxSize()
                         .background(ImageProvider(background(theme)))

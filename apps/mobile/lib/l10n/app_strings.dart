@@ -831,6 +831,34 @@ class AppStrings {
         'ar' => 'حجم خط الأدوات',
         _ => 'Widget text size',
       };
+  String get widgetTypography => switch (code) {
+        'tr' => 'Bileşen yazı tipi',
+        'da' => 'Widgettypografi',
+        'de' => 'Widget-Schriftart',
+        'ar' => 'خط الأدوات',
+        _ => 'Widget typography',
+      };
+  String get widgetFontSans => switch (code) {
+        'tr' => 'Sans-Serif (Varsayılan)',
+        'da' => 'Sans-Serif (Standard)',
+        'de' => 'Sans-Serif (Standard)',
+        'ar' => 'سانس سيريف (افتراضي)',
+        _ => 'Sans-Serif (Default)',
+      };
+  String get widgetFontSerif => switch (code) {
+        'tr' => 'Serif (Klasik)',
+        'da' => 'Serif (Klassisk)',
+        'de' => 'Serif (Klassisch)',
+        'ar' => 'سيريف (كلاسيكي)',
+        _ => 'Serif (Classic)',
+      };
+  String get widgetFontMono => switch (code) {
+        'tr' => 'Monospace (Teknik)',
+        'da' => 'Monospace (Teknisk)',
+        'de' => 'Monospace (Technisch)',
+        'ar' => 'أحادي المسافة',
+        _ => 'Monospace',
+      };
   String get widgetAccentColor => switch (code) {
         'tr' => 'Bileşen vurgu rengi',
         'da' => 'Widgetens accentfarve',
