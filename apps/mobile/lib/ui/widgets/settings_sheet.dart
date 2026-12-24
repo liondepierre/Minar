@@ -8,87 +8,9 @@ import '../../services/system_health_service.dart';
 import '../../services/update_service.dart';
 import '../../state/prayer_controller.dart';
 import '../theme.dart';
+import 'city_search_sheet.dart';
 import 'kerahat_sheet.dart';
 import 'minar_picker_sheet.dart';
-
-const Map<String, List<String>> _popularLocations = {
-  'Japan': [
-    'Tokyo',
-    'Osaka',
-    'Kyoto',
-    'Yokohama',
-    'Nagoya',
-    'Sapporo',
-    'Fukuoka',
-    'Kobe',
-  ],
-  'Türkiye': [
-    'Istanbul',
-    'Ankara',
-    'Izmir',
-    'Bursa',
-    'Antalya',
-    'Konya',
-    'Adana',
-    'Gaziantep',
-    'Trabzon',
-  ],
-  'Germany': [
-    'Berlin',
-    'Munich',
-    'Frankfurt',
-    'Hamburg',
-    'Cologne',
-    'Stuttgart',
-    'Düsseldorf',
-  ],
-  'United Kingdom': [
-    'London',
-    'Birmingham',
-    'Manchester',
-    'Leeds',
-    'Glasgow',
-  ],
-  'Netherlands': [
-    'Amsterdam',
-    'Rotterdam',
-    'The Hague',
-    'Utrecht',
-  ],
-  'Sweden': [
-    'Stockholm',
-    'Gothenburg',
-    'Malmö',
-    'Uppsala',
-  ],
-  'Norway': [
-    'Oslo',
-    'Bergen',
-    'Trondheim',
-  ],
-  'France': [
-    'Paris',
-    'Marseille',
-    'Lyon',
-  ],
-  'United States': [
-    'New York',
-    'Chicago',
-    'Los Angeles',
-    'Houston',
-  ],
-  'Denmark': [
-    'Copenhagen',
-    'Aarhus',
-    'Odense',
-    'Aalborg',
-    'Vejle',
-    'Esbjerg',
-  ],
-};
-
-const String _kOtherCity = 'Other city...';
-const String _kOtherCountry = 'Other country...';
 
 enum _SettingsPage { location, notifications, widgets, appearance, about }
 
@@ -214,11 +136,6 @@ class _SettingsSheetState extends State<SettingsSheet>
     Navigator.of(context).pop();
   }
 
-  late String _selectedCountry;
-  late String _selectedCity;
-  late TextEditingController _customCityCtrl;
-  late TextEditingController _customCountryCtrl;
-
   bool _isSyncing = false;
   bool _justSynced = false;
   String? _customCityError;
@@ -232,24 +149,6 @@ class _SettingsSheetState extends State<SettingsSheet>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _updateService = widget.updateService ?? UpdateService();
-    final currentCountry = widget.controller.country;
-    final currentCity = widget.controller.city;
-
-    if (_popularLocations.containsKey(currentCountry)) {
-      _selectedCountry = currentCountry;
-      final cities = _popularLocations[currentCountry]!;
-      if (cities.contains(currentCity)) {
-        _selectedCity = currentCity;
-      } else {
-        _selectedCity = _kOtherCity;
-      }
-    } else {
-      _selectedCountry = _kOtherCountry;
-      _selectedCity = _kOtherCity;
-    }
-
-    _customCityCtrl = TextEditingController(text: currentCity);
-    _customCountryCtrl = TextEditingController(text: currentCountry);
     _loadAppMetadata();
     _loadSystemHealth();
   }
@@ -285,66 +184,27 @@ class _SettingsSheetState extends State<SettingsSheet>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _customCityCtrl.dispose();
-    _customCountryCtrl.dispose();
     _updateService.close();
     super.dispose();
   }
 
-  void _onCountryChanged(String? country) {
-    if (country == null) return;
-    setState(() {
-      _selectedCountry = country;
-      if (country == _kOtherCountry) {
-        _selectedCity = _kOtherCity;
-      } else {
-        final cities = _popularLocations[country] ?? [];
-        if (cities.isNotEmpty) {
-          _selectedCity = cities.first;
-          _applyLocation(_selectedCity, _selectedCountry);
-        } else {
-          _selectedCity = _kOtherCity;
-        }
-      }
-    });
-  }
-
-  void _onCityChanged(String? city) {
-    if (city == null) return;
-    setState(() {
-      _selectedCity = city;
-      if (city != _kOtherCity && _selectedCountry != _kOtherCountry) {
-        _applyLocation(_selectedCity, _selectedCountry);
-      }
-    });
-  }
-
-  Future<void> _applyLocation(String city, String country) async {
-    final cleanCity = city.trim();
-    final cleanCountry = country.trim();
-    if (cleanCity.isEmpty || cleanCountry.isEmpty) {
-      setState(() {
-        _customCityError = 'Please enter a valid city and country.';
-      });
-      return;
-    }
-    final ok = await widget.controller.updateLocation(
-      newCity: cleanCity,
-      newCountry: cleanCountry,
-      isManual: true,
+  Future<void> _openCitySearch() async {
+    final c = widget.controller;
+    final picked = await showCitySearchSheet(
+      context: context,
+      controller: c,
+      onPlaceSelected: (place) async {
+        final ok = await c.selectManualPlace(place);
+        if (!mounted) return ok;
+        setState(() {
+          _customCityError =
+              ok ? null : (c.errorMessage ?? c.strings.cityLoadFailed(place.city));
+        });
+        return ok;
+      },
     );
-    if (ok && mounted) {
-      setState(() {
-        _customCityError = null;
-        _customCityCtrl.text = widget.controller.city;
-        _customCountryCtrl.text = widget.controller.country;
-      });
-      FocusScope.of(context).unfocus();
-    } else if (!ok && mounted) {
-      setState(() {
-        _customCityError = widget.controller.errorMessage ??
-            "Could not find '$cleanCity'. Kept previous location.";
-      });
+    if (picked != null && mounted) {
+      setState(() => _customCityError = null);
     }
   }
 
@@ -410,6 +270,103 @@ class _SettingsSheetState extends State<SettingsSheet>
     );
   }
 
+  Widget _buildVerifiedCityCard(PrayerController c) {
+    final s = c.strings;
+    final region = c.region;
+    final subtitle = (region != null && region.trim().isNotEmpty && region != c.city)
+        ? '$region, ${c.country}'
+        : c.country;
+    final coords = c.hasCoordinates
+        ? '${c.latitude!.abs().toStringAsFixed(2)}°${c.latitude! >= 0 ? 'N' : 'S'}, '
+            '${c.longitude!.abs().toStringAsFixed(2)}°${c.longitude! >= 0 ? 'E' : 'W'}'
+        : null;
+
+    return Material(
+      color: MinarTheme.surfaceSubtle,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: MinarTheme.goldWarm.withValues(alpha: 0.35),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _openCitySearch,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                Icons.verified_rounded,
+                size: 20,
+                color: MinarTheme.goldWarm,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.city,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: MinarTheme.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      coords != null ? '$subtitle • $coords' : subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: MinarTheme.textSecondary,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: MinarTheme.goldPill,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: MinarTheme.goldWarm.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.search_rounded,
+                      size: 14,
+                      color: MinarTheme.goldLight,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      s.changeCity,
+                      style: TextStyle(
+                        color: MinarTheme.goldLight,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCustomErrorBanner() {
     if (_customCityError == null) return const SizedBox.shrink();
     return Padding(
@@ -424,23 +381,6 @@ class _SettingsSheetState extends State<SettingsSheet>
     );
   }
 
-  Future<void> _syncSelectionFromController() async {
-    final c = widget.controller;
-    if (!mounted) return;
-    setState(() {
-      if (_popularLocations.containsKey(c.country)) {
-        _selectedCountry = c.country;
-        final cities = _popularLocations[c.country]!;
-        _selectedCity = cities.contains(c.city) ? c.city : _kOtherCity;
-      } else {
-        _selectedCountry = _kOtherCountry;
-        _selectedCity = _kOtherCity;
-      }
-      _customCityCtrl.text = c.city;
-      _customCountryCtrl.text = c.country;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -449,8 +389,6 @@ class _SettingsSheetState extends State<SettingsSheet>
         final c = widget.controller;
         final zoom = c.zoomEnhanced;
         final textScale = c.zoomScale;
-        final isCustomCountry = _selectedCountry == _kOtherCountry;
-        final isCustomCity = _selectedCity == _kOtherCity;
 
         return PopScope(
           canPop: _page == null,
@@ -558,9 +496,9 @@ class _SettingsSheetState extends State<SettingsSheet>
                                       selected: c.autoLocation &&
                                           c.locationMode == 'device',
                                       onTap: () async {
+                                        setState(() => _customCityError = null);
                                         await c.setLocationMode('device');
                                         await c.setAutoLocation(true);
-                                        await _syncSelectionFromController();
                                       },
                                     ),
                                     const SizedBox(width: 8),
@@ -571,9 +509,9 @@ class _SettingsSheetState extends State<SettingsSheet>
                                       selected: c.autoLocation &&
                                           c.locationMode != 'device',
                                       onTap: () async {
+                                        setState(() => _customCityError = null);
                                         await c.setLocationMode('ip');
                                         await c.setAutoLocation(true);
-                                        await _syncSelectionFromController();
                                       },
                                     ),
                                     const SizedBox(width: 8),
@@ -583,8 +521,11 @@ class _SettingsSheetState extends State<SettingsSheet>
                                       icon: Icons.edit_location_alt_rounded,
                                       selected: !c.autoLocation,
                                       onTap: () async {
+                                        final wasAuto = c.autoLocation;
                                         await c.setAutoLocation(false);
-                                        await _syncSelectionFromController();
+                                        if (wasAuto && mounted) {
+                                          await _openCitySearch();
+                                        }
                                       },
                                     ),
                                   ],
@@ -628,269 +569,11 @@ class _SettingsSheetState extends State<SettingsSheet>
                                     ),
                                   ),
 
-                                // Manual Location Selection
+                                // Manual Location Selection (Verified City Card)
                                 if (!c.autoLocation) ...[
                                   const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      // Country Dropdown
-                                      Expanded(
-                                        child: MinarSelectField(
-                                          compact: true,
-                                          label: isCustomCountry
-                                              ? _kOtherCountry
-                                              : _selectedCountry,
-                                          onTap: () async {
-                                            final current = isCustomCountry
-                                                ? _kOtherCountry
-                                                : _selectedCountry;
-                                            final selected =
-                                                await showMinarPickerSheet<
-                                                    String>(
-                                              context: context,
-                                              title: c.strings.selectCountry,
-                                              selectedValue: current,
-                                              options: [
-                                                for (final cnt
-                                                    in _popularLocations.keys)
-                                                  MinarPickerOption(
-                                                    value: cnt,
-                                                    label: cnt,
-                                                  ),
-                                                const MinarPickerOption(
-                                                  value: _kOtherCountry,
-                                                  label: _kOtherCountry,
-                                                  isAccentLabel: true,
-                                                ),
-                                              ],
-                                            );
-                                            if (selected != null) {
-                                              _onCountryChanged(selected);
-                                            }
-                                          },
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-
-                                      // City Dropdown (only when country is recognized)
-                                      if (!isCustomCountry)
-                                        Expanded(
-                                          child: MinarSelectField(
-                                            compact: true,
-                                            label: isCustomCity
-                                                ? _kOtherCity
-                                                : _selectedCity,
-                                            onTap: () async {
-                                              final current = isCustomCity
-                                                  ? _kOtherCity
-                                                  : _selectedCity;
-                                              final selected =
-                                                  await showMinarPickerSheet<
-                                                      String>(
-                                                context: context,
-                                                title: c.strings.selectCity,
-                                                selectedValue: current,
-                                                options: [
-                                                  for (final city
-                                                      in _popularLocations[
-                                                              _selectedCountry] ??
-                                                          const <String>[])
-                                                    MinarPickerOption(
-                                                      value: city,
-                                                      label: city,
-                                                    ),
-                                                  const MinarPickerOption(
-                                                    value: _kOtherCity,
-                                                    label: _kOtherCity,
-                                                    isAccentLabel: true,
-                                                  ),
-                                                ],
-                                              );
-                                              if (selected != null) {
-                                                _onCityChanged(selected);
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-
-                                  // Case 1: Known Country, custom City (ONLY 1 input!)
-                                  if (!isCustomCountry && isCustomCity) ...[
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: TextField(
-                                            controller: _customCityCtrl,
-                                            onSubmitted: (val) =>
-                                                _applyLocation(
-                                                    val, _selectedCountry),
-                                            decoration: InputDecoration(
-                                              hintText:
-                                                  '${c.strings.selectCity}: $_selectedCountry...',
-                                              hintStyle: const TextStyle(
-                                                color: MinarTheme.textSecondary,
-                                                fontSize: 13,
-                                              ),
-                                              filled: true,
-                                              fillColor:
-                                                  MinarTheme.surfaceSubtle,
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 14,
-                                                vertical: 10,
-                                              ),
-                                              border: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                                borderSide: BorderSide.none,
-                                              ),
-                                            ),
-                                            style: const TextStyle(
-                                              color: MinarTheme.textPrimary,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        ElevatedButton(
-                                          onPressed: () {
-                                            _applyLocation(
-                                              _customCityCtrl.text,
-                                              _selectedCountry,
-                                            );
-                                          },
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor:
-                                                MinarTheme.goldWarm,
-                                            foregroundColor:
-                                                MinarTheme.midnightBottom,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 16,
-                                              vertical: 12,
-                                            ),
-                                          ),
-                                          child: Text(c.strings.apply,
-                                              style: const TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.bold)),
-                                        ),
-                                      ],
-                                    ),
-                                    _buildCustomErrorBanner(),
-                                  ],
-
-                                  // Case 2: Other Country (User selected Other Country)
-                                  if (isCustomCountry) ...[
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: TextField(
-                                            controller: _customCityCtrl,
-                                            onSubmitted: (_) => _applyLocation(
-                                              _customCityCtrl.text,
-                                              _customCountryCtrl.text,
-                                            ),
-                                            decoration: InputDecoration(
-                                              hintText:
-                                                  c.strings.customCityName,
-                                              hintStyle: const TextStyle(
-                                                color: MinarTheme.textSecondary,
-                                                fontSize: 13,
-                                              ),
-                                              filled: true,
-                                              fillColor:
-                                                  MinarTheme.surfaceSubtle,
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 14,
-                                                vertical: 10,
-                                              ),
-                                              border: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                                borderSide: BorderSide.none,
-                                              ),
-                                            ),
-                                            style: const TextStyle(
-                                              color: MinarTheme.textPrimary,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: TextField(
-                                            controller: _customCountryCtrl,
-                                            onSubmitted: (_) => _applyLocation(
-                                              _customCityCtrl.text,
-                                              _customCountryCtrl.text,
-                                            ),
-                                            decoration: InputDecoration(
-                                              hintText:
-                                                  c.strings.customCountryName,
-                                              hintStyle: const TextStyle(
-                                                color: MinarTheme.textSecondary,
-                                                fontSize: 13,
-                                              ),
-                                              filled: true,
-                                              fillColor:
-                                                  MinarTheme.surfaceSubtle,
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 14,
-                                                vertical: 10,
-                                              ),
-                                              border: OutlineInputBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                                borderSide: BorderSide.none,
-                                              ),
-                                            ),
-                                            style: const TextStyle(
-                                              color: MinarTheme.textPrimary,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          _applyLocation(
-                                            _customCityCtrl.text,
-                                            _customCountryCtrl.text,
-                                          );
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: MinarTheme.goldWarm,
-                                          foregroundColor:
-                                              MinarTheme.midnightBottom,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 10),
-                                        ),
-                                        child: Text(
-                                            c.strings.applyCustomLocation,
-                                            style: const TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.bold)),
-                                      ),
-                                    ),
-                                    _buildCustomErrorBanner(),
-                                  ],
+                                  _buildVerifiedCityCard(c),
+                                  _buildCustomErrorBanner(),
                                 ],
 
                                 const SizedBox(height: 18),

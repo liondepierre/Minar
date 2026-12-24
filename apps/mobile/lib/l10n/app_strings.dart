@@ -77,11 +77,128 @@ class AppStrings {
       };
 
   String get pickFromList => switch (code) {
-        'tr' => 'Listeden seç',
-        'da' => 'Vælg fra liste',
-        'de' => 'Aus Liste wählen',
-        'ar' => 'اختر من القائمة',
-        _ => 'Pick from list',
+        'tr' => 'Şehir ara',
+        'da' => 'Søg efter enhver by',
+        'de' => 'Beliebige Stadt suchen',
+        'ar' => 'ابحث عن أي مدينة',
+        _ => 'Search any city',
+      };
+
+  String get searchCityTitle => switch (code) {
+        'tr' => 'Şehir Ara',
+        'da' => 'Søg efter by',
+        'de' => 'Stadt suchen',
+        'ar' => 'البحث عن مدينة',
+        _ => 'Search City',
+      };
+
+  String get searchCityHint => switch (code) {
+        'tr' => 'Şehir, ilçe veya kasaba ara...',
+        'da' => 'Søg efter by eller landsby...',
+        'de' => 'Stadt oder Ort suchen...',
+        'ar' => 'ابحث عن مدينة أو بلدة...',
+        _ => 'Search city, town, or village...',
+      };
+
+  String get recentCities => switch (code) {
+        'tr' => 'SON ARANANLAR',
+        'da' => 'SENESTE BYER',
+        'de' => 'ZULETZT GEWÄHLT',
+        'ar' => 'المدن الأخيرة',
+        _ => 'RECENT CITIES',
+      };
+
+  String get popularCities => switch (code) {
+        'tr' => 'POPÜLER ŞEHİRLER',
+        'da' => 'POPULÆRE BYER',
+        'de' => 'BELIEBTE STÄDTE',
+        'ar' => 'المدن الشائعة',
+        _ => 'POPULAR CITIES',
+      };
+
+  String get changeCity => switch (code) {
+        'tr' => 'Değiştir',
+        'da' => 'Skift',
+        'de' => 'Ändern',
+        'ar' => 'تغيير',
+        _ => 'Change',
+      };
+
+  String get searchOrChangeCity => switch (code) {
+        'tr' => 'Şehir Ara / Değiştir',
+        'da' => 'Søg / Skift by',
+        'de' => 'Stadt suchen / ändern',
+        'ar' => 'بحث / تغيير المدينة',
+        _ => 'Search / Change City',
+      };
+
+  String get verifiedLocation => switch (code) {
+        'tr' => 'Doğrulanmış konum',
+        'da' => 'Bekræftet placering',
+        'de' => 'Bestätigter Ort',
+        'ar' => 'موقع موثق',
+        _ => 'Verified location',
+      };
+
+  String get typeMoreHint => switch (code) {
+        'tr' => 'Aramak için en az 2 harf yazın',
+        'da' => 'Skriv mindst 2 bogstaver for at søge',
+        'de' => 'Mindestens 2 Buchstaben eingeben',
+        'ar' => 'اكتب حرفين على الأقل للبحث',
+        _ => 'Type at least 2 letters to search',
+      };
+
+  String noCitiesFound(String query) => switch (code) {
+        'tr' =>
+          "'$query' için şehir bulunamadı. Yazımı kontrol edin veya yakındaki büyük bir şehri deneyin.",
+        'da' =>
+          "Ingen byer fundet for '$query'. Tjek stavningen eller prøv en større by i nærheden.",
+        'de' =>
+          "Keine Städte für '$query' gefunden. Schreibweise prüfen oder größere Stadt in der Nähe suchen.",
+        'ar' =>
+          "لم يتم العثور على مدن لـ '$query'. تحقق من الإملاء أو جرّب مدينة أكبر قريبة.",
+        _ =>
+          "No cities found for '$query'. Check spelling or try a nearby larger city.",
+      };
+
+  String get citySearchError => switch (code) {
+        'tr' =>
+          'Şehir arama servisine ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin veya aşağıdan seçin.',
+        'da' =>
+          'Kunne ikke nå bysøgningen. Tjek forbindelsen og prøv igen, eller vælg en by nedenfor.',
+        'de' =>
+          'Stadtsuche nicht erreichbar. Verbindung prüfen und erneut versuchen oder unten wählen.',
+        'ar' =>
+          'تعذر الاتصال بخدمة البحث عن المدن. تحقق من الاتصال وحاول مجددًا أو اختر من القائمة أدناه.',
+        _ =>
+          "Couldn't reach city search. Check your connection and retry, or pick a city below.",
+      };
+
+  String get retry => switch (code) {
+        'tr' => 'Tekrar dene',
+        'da' => 'Prøv igen',
+        'de' => 'Erneut versuchen',
+        'ar' => 'إعادة المحاولة',
+        _ => 'Retry',
+      };
+
+  String cityLoadFailed(String city) => switch (code) {
+        'tr' => "'$city' için namaz vakitleri yüklenemedi. Önceki konum korundu.",
+        'da' =>
+          "Kunne ikke hente bedetider for '$city'. Din tidligere placering er beholdt.",
+        'de' =>
+          "Gebetszeiten für '$city' konnten nicht geladen werden. Vorheriger Ort beibehalten.",
+        'ar' => "تعذر تحميل مواقيت الصلاة لـ '$city'. تم الاحتفاظ بالموقع السابق.",
+        _ =>
+          "Could not load prayer times for '$city'. Your previous location was kept.",
+      };
+
+  String get selectVerifiedCityFirst => switch (code) {
+        'tr' => 'Devam etmek için sonuçlardan bir şehir arayıp seçin.',
+        'da' => 'Søg og vælg en by fra resultaterne for at fortsætte.',
+        'de' => 'Bitte suche und wähle eine Stadt aus den Ergebnissen.',
+        'ar' => 'ابحث واختر مدينة من النتائج للمتابعة.',
+        _ => 'Search and pick a city from the results to continue.',
       };
 
   String get selectCountry => switch (code) {

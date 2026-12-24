@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../models/calculation_method.dart';
+import '../../services/geocoding_service.dart';
 import '../../state/prayer_controller.dart';
 import '../theme.dart';
+import '../widgets/city_search_sheet.dart';
 import '../widgets/minar_picker_sheet.dart';
 
 /// Calm, single-screen first-launch setup matching Minar's Midnight & Gold aesthetic.
@@ -23,9 +25,7 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
   bool _notificationsEnabled = true;
   bool _isSubmitting = false;
   String? _manualError;
-
-  final TextEditingController _cityCtrl = TextEditingController();
-  final TextEditingController _countryCtrl = TextEditingController();
+  GeocodedPlace? _selectedManualPlace;
 
   @override
   void initState() {
@@ -34,17 +34,28 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
     _asrMadhhab = widget.controller.asrMadhhab;
   }
 
-  @override
-  void dispose() {
-    _cityCtrl.dispose();
-    _countryCtrl.dispose();
-    super.dispose();
+  Future<void> _openCityPicker() async {
+    final picked = await showCitySearchSheet(
+      context: context,
+      controller: widget.controller,
+      selectedPlace: _selectedManualPlace,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedManualPlace = picked;
+      _manualError = null;
+      if (!_methodTouched) {
+        _method = CalculationMethod.recommendedForCountry(picked.country);
+      }
+    });
   }
 
   Future<void> _submit() async {
     if (_isSubmitting) return;
-    if (_locationChoice == 'manual' && _cityCtrl.text.trim().isEmpty) {
-      setState(() => _manualError = widget.controller.strings.selectCity);
+    if (_locationChoice == 'manual' && _selectedManualPlace == null) {
+      setState(
+        () => _manualError = widget.controller.strings.selectVerifiedCityFirst,
+      );
       return;
     }
 
@@ -53,17 +64,23 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
       _manualError = null;
     });
 
-    await widget.controller.completeOnboarding(
+    final ok = await widget.controller.completeOnboarding(
       locationChoice: _locationChoice,
       method: _method,
       asrMadhhab: _asrMadhhab,
       enableNotifications: _notificationsEnabled,
-      manualCity: _cityCtrl.text.trim(),
-      manualCountry: _countryCtrl.text.trim(),
+      manualPlace: _selectedManualPlace,
     );
 
     if (mounted) {
-      setState(() => _isSubmitting = false);
+      setState(() {
+        _isSubmitting = false;
+        if (!ok && _locationChoice == 'manual') {
+          _manualError = widget.controller.errorMessage ??
+              widget.controller.strings
+                  .cityLoadFailed(_selectedManualPlace!.city);
+        }
+      });
     }
   }
 
@@ -207,83 +224,93 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
 
                     if (_locationChoice == 'manual') ...[
                       const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _cityCtrl,
-                              style: const TextStyle(
-                                color: MinarTheme.textPrimary,
-                                fontSize: 13.5,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: s.customCityName,
-                                hintStyle: const TextStyle(
-                                  color: MinarTheme.textSecondary,
-                                  fontSize: 13,
+                      Material(
+                        color: MinarTheme.surfaceSubtle,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: _selectedManualPlace != null
+                                ? MinarTheme.goldWarm.withValues(alpha: 0.45)
+                                : MinarTheme.borderFaint,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: _openCityPicker,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                if (_selectedManualPlace != null &&
+                                    _selectedManualPlace!
+                                        .flagEmoji.isNotEmpty) ...[
+                                  Text(
+                                    _selectedManualPlace!.flagEmoji,
+                                    style: const TextStyle(fontSize: 20),
+                                  ),
+                                  const SizedBox(width: 10),
+                                ] else ...[
+                                  Icon(
+                                    _selectedManualPlace != null
+                                        ? Icons.verified_rounded
+                                        : Icons.search_rounded,
+                                    color: _selectedManualPlace != null
+                                        ? MinarTheme.goldWarm
+                                        : MinarTheme.textSecondary,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 10),
+                                ],
+                                Expanded(
+                                  child: _selectedManualPlace == null
+                                      ? Text(
+                                          s.searchCityHint,
+                                          style: const TextStyle(
+                                            color: MinarTheme.textSecondary,
+                                            fontSize: 13.5,
+                                          ),
+                                        )
+                                      : Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              _selectedManualPlace!.city,
+                                              style: const TextStyle(
+                                                color: MinarTheme.textPrimary,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              _selectedManualPlace!.subtitle,
+                                              style: const TextStyle(
+                                                color: MinarTheme.textSecondary,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                 ),
-                                filled: true,
-                                fillColor: MinarTheme.surfaceSubtle,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
+                                const SizedBox(width: 8),
+                                Text(
+                                  _selectedManualPlace == null
+                                      ? s.searchCityTitle
+                                      : s.changeCity,
+                                  style: TextStyle(
+                                    color: MinarTheme.goldWarm,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                      color: MinarTheme.borderFaint),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                      color: MinarTheme.borderFaint),
-                                ),
-                              ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: _countryCtrl,
-                              onChanged: (value) {
-                                if (!_methodTouched) {
-                                  final suggested = CalculationMethod
-                                      .recommendedForCountry(value);
-                                  if (suggested != _method) {
-                                    setState(() => _method = suggested);
-                                  }
-                                }
-                              },
-                              style: const TextStyle(
-                                color: MinarTheme.textPrimary,
-                                fontSize: 13.5,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: s.customCountryName,
-                                hintStyle: const TextStyle(
-                                  color: MinarTheme.textSecondary,
-                                  fontSize: 13,
-                                ),
-                                filled: true,
-                                fillColor: MinarTheme.surfaceSubtle,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 12,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                      color: MinarTheme.borderFaint),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                      color: MinarTheme.borderFaint),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                       if (_manualError != null) ...[
                         const SizedBox(height: 6),

@@ -16,8 +16,59 @@ class DiyanetDistrict {
 class DiyanetService {
   static const String _baseUrl = 'https://ezanvakti.imsakiyem.com/api';
 
-  /// District IDs cached by normalized city name to avoid cross-city ID collisions.
+  /// District IDs cached by normalized "city|country" to avoid cross-country ID collisions.
   final Map<String, String> _districtCache = {};
+
+  static String _cacheKey(String city, String? country) {
+    return '${GeocodingService.normalize(city)}|${GeocodingService.normalize(country ?? '')}';
+  }
+
+  static String? _extractString(Map<String, dynamic> map, List<String> keys) {
+    for (final key in keys) {
+      final value = map[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+      if (value is Map<String, dynamic>) {
+        final nested = value['name_en'] ?? value['name'];
+        if (nested is String && nested.trim().isNotEmpty) return nested.trim();
+      }
+    }
+    return null;
+  }
+
+  static String? _extractItemCountry(Map<String, dynamic> item) {
+    final direct = _extractString(item, [
+      'country_name_en',
+      'country_name',
+      'country_en',
+      'country',
+    ]);
+    if (direct != null) return direct;
+    final state = item['state'];
+    if (state is Map<String, dynamic>) {
+      return _extractString(state, [
+        'country_name_en',
+        'country_name',
+        'country_en',
+        'country',
+      ]);
+    }
+    return null;
+  }
+
+  static String? _extractItemRegion(Map<String, dynamic> item, String rawName) {
+    final direct = _extractString(item, [
+      'state_name_en',
+      'state_name',
+      'state_en',
+      'state',
+      'region',
+      'city_name',
+      'city',
+    ]);
+    if (direct != null) return direct;
+    final match = RegExp(r'\(([^)]+)\)').firstMatch(rawName);
+    return match?.group(1)?.trim();
+  }
 
   DateTime _parseTime(String timeStr, DateTime targetDate) {
     final parts = timeStr.split(':');
@@ -32,14 +83,24 @@ class DiyanetService {
     );
   }
 
-  Future<DiyanetDistrict?> searchDistrict(String cityQuery) async {
+  Future<DiyanetDistrict?> searchDistrict(
+    String cityQuery, {
+    String? expectedCountry,
+    String? expectedRegion,
+    http.Client? client,
+  }) async {
     try {
       final cleanQuery = GeocodingService.sanitize(cityQuery);
       if (!GeocodingService.isValidPlaceName(cleanQuery)) return null;
 
+      final cleanCountry = expectedCountry != null
+          ? GeocodingService.sanitize(expectedCountry)
+          : '';
+      final strictCountryMode = cleanCountry.isNotEmpty;
       final normQuery = GeocodingService.normalize(cleanQuery);
-      if (_districtCache.containsKey(normQuery)) {
-        final id = _districtCache[normQuery]!;
+      final cacheKey = _cacheKey(cleanQuery, strictCountryMode ? cleanCountry : null);
+      if (_districtCache.containsKey(cacheKey)) {
+        final id = _districtCache[cacheKey]!;
         return DiyanetDistrict(id: id, name: cleanQuery.toUpperCase());
       }
 
@@ -71,41 +132,89 @@ class DiyanetService {
         if (searchWords.length > 1) normQuery,
       ];
 
+      final normExpectedRegion = expectedRegion != null
+          ? GeocodingService.normalize(expectedRegion)
+          : '';
+
       for (final q in queriesToTry) {
         final uri = Uri.parse('$_baseUrl/locations/search/districts')
             .replace(queryParameters: {'q': q.toLowerCase()});
 
-        final res = await http.get(uri).timeout(const Duration(seconds: 8));
+        final future = client != null ? client.get(uri) : http.get(uri);
+        final res = await future.timeout(const Duration(seconds: 8));
         if (res.statusCode != 200) continue;
 
         final json = jsonDecode(res.body) as Map<String, dynamic>;
         final data = json['data'] as List<dynamic>?;
         if (data == null || data.isEmpty) continue;
 
-        // 1. Exact match pass
+        // 1. Exact match pass (collecting all candidates to detect ambiguity)
+        final exactMatches = <Map<String, dynamic>>[];
         for (final raw in data) {
-          final item = raw as Map<String, dynamic>;
-          final rawName = (item['name_en'] ?? item['name']) as String?;
+          if (raw is! Map<String, dynamic>) continue;
+          final rawName = (raw['name_en'] ?? raw['name']) as String?;
           if (rawName == null) continue;
 
           final strippedName = rawName.split('(').first.trim();
           final normName = GeocodingService.normalize(strippedName);
           final normFull = GeocodingService.normalize(rawName);
+          final isExactName =
+              normName == normQuery || normFull == normQuery || normName == q;
+          if (!isExactName) continue;
 
-          if (normName == normQuery || normFull == normQuery || normName == q) {
-            final id = item['_id'] as String;
-            _districtCache[normQuery] = id;
-            return DiyanetDistrict(
-              id: id,
-              name: (item['name'] as String).toUpperCase(),
-            );
+          if (strictCountryMode) {
+            final itemCountry = _extractItemCountry(raw);
+            if (itemCountry == null ||
+                !GeocodingService.countriesMatch(itemCountry, cleanCountry)) {
+              continue;
+            }
           }
+          exactMatches.add(raw);
         }
 
-        // 2. Token match pass (e.g. query has "ikast", item is "IKAST")
+        if (exactMatches.length == 1) {
+          final item = exactMatches.first;
+          final id = item['_id'] as String;
+          _districtCache[cacheKey] = id;
+          return DiyanetDistrict(
+            id: id,
+            name: (item['name'] as String).toUpperCase(),
+          );
+        }
+
+        if (exactMatches.length > 1) {
+          if (normExpectedRegion.isNotEmpty) {
+            final regionMatches = exactMatches.where((item) {
+              final rawName = (item['name_en'] ?? item['name']) as String? ?? '';
+              final region = _extractItemRegion(item, rawName);
+              if (region == null) return false;
+              final normRegion = GeocodingService.normalize(region);
+              return normRegion == normExpectedRegion ||
+                  normRegion.contains(normExpectedRegion) ||
+                  normExpectedRegion.contains(normRegion);
+            }).toList();
+            if (regionMatches.length == 1) {
+              final item = regionMatches.first;
+              final id = item['_id'] as String;
+              _districtCache[cacheKey] = id;
+              return DiyanetDistrict(
+                id: id,
+                name: (item['name'] as String).toUpperCase(),
+              );
+            }
+          }
+          // Ambiguous match — never guess a district ID.
+          return null;
+        }
+
+        // In strict country mode, never fall back to loose substring matching.
+        if (strictCountryMode) continue;
+
+        // 2. Unverified legacy token match pass (only when no country is supplied)
+        final tokenMatches = <Map<String, dynamic>>[];
         for (final raw in data) {
-          final item = raw as Map<String, dynamic>;
-          final rawName = (item['name_en'] ?? item['name']) as String?;
+          if (raw is! Map<String, dynamic>) continue;
+          final rawName = (raw['name_en'] ?? raw['name']) as String?;
           if (rawName == null) continue;
 
           final strippedName = rawName.split('(').first.trim();
@@ -114,13 +223,17 @@ class DiyanetService {
           if (searchWords.contains(normName) ||
               normQuery.contains(normName) ||
               normName.contains(normQuery)) {
-            final id = item['_id'] as String;
-            _districtCache[normQuery] = id;
-            return DiyanetDistrict(
-              id: id,
-              name: (item['name'] as String).toUpperCase(),
-            );
+            tokenMatches.add(raw);
           }
+        }
+        if (tokenMatches.length == 1) {
+          final item = tokenMatches.first;
+          final id = item['_id'] as String;
+          _districtCache[cacheKey] = id;
+          return DiyanetDistrict(
+            id: id,
+            name: (item['name'] as String).toUpperCase(),
+          );
         }
       }
       return null;
@@ -136,25 +249,36 @@ class DiyanetService {
     required String city,
     required String country,
     String? districtId,
+    bool allowDistrictLookup = true,
+    http.Client? client,
   }) async {
     try {
-      final normCity = GeocodingService.normalize(city);
-      String? targetId = districtId ?? _districtCache[normCity];
+      final cacheKey = _cacheKey(city, country);
+      String? targetId = districtId;
+      if (targetId == null || targetId.isEmpty) {
+        if (!allowDistrictLookup) return null;
+        targetId = _districtCache[cacheKey];
+      }
 
       if (targetId == null || targetId.isEmpty) {
-        final district = await searchDistrict(city);
+        final district = await searchDistrict(
+          city,
+          expectedCountry: country,
+          client: client,
+        );
         if (district == null) return null;
         targetId = district.id;
       }
 
-      _districtCache[normCity] = targetId;
+      _districtCache[cacheKey] = targetId;
 
       final uriMonthly = Uri.parse('$_baseUrl/prayer-times/$targetId/monthly');
       final uriWeekly = Uri.parse('$_baseUrl/prayer-times/$targetId/weekly');
 
+      final getFn = client != null ? client.get : http.get;
       final responses = await Future.wait([
-        http.get(uriMonthly).timeout(const Duration(seconds: 8)),
-        http.get(uriWeekly).timeout(const Duration(seconds: 8)),
+        getFn(uriMonthly).timeout(const Duration(seconds: 8)),
+        getFn(uriWeekly).timeout(const Duration(seconds: 8)),
       ]).catchError((_) => <http.Response>[]);
 
       final Map<String, Map<String, dynamic>> rawDaysByDate = {};

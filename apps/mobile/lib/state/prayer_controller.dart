@@ -163,6 +163,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   String get city => _storage.city;
   String get country => _storage.country;
+  String? get region => _storage.region;
+  List<GeocodedPlace> get recentCities => _storage.recentCities;
   double? get latitude => _storage.latitude;
   double? get longitude => _storage.longitude;
   bool get hasCoordinates =>
@@ -246,14 +248,18 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     String? districtId,
     double? lat,
     double? lon,
+    bool allowDiyanetNameLookup = true,
   }) async {
     WeeklySchedule? weekly;
 
-    if (method == CalculationMethod.diyanet) {
+    if (method == CalculationMethod.diyanet &&
+        ((districtId != null && districtId.isNotEmpty) ||
+            allowDiyanetNameLookup)) {
       weekly = await _diyanetService.fetchWeeklyTimings(
         city: targetCity,
         country: targetCountry,
         districtId: districtId,
+        allowDistrictLookup: allowDiyanetNameLookup,
       );
     }
 
@@ -411,6 +417,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     _storage.autoLocationEnabled = true;
     _storage.city = GeocodingService.sanitize(result.city);
     _storage.country = GeocodingService.sanitize(result.country);
+    _storage.region = null;
     _storage.districtId = null;
     _saveCoordinates(result.latitude, result.longitude);
     await fetchSchedule(
@@ -465,6 +472,60 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     await _notifications.sendTestNotification(useTurkish: useTurkish);
   }
 
+  Future<bool> selectManualPlace(GeocodedPlace place) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final diyanetDistrict = method == CalculationMethod.diyanet
+          ? await _diyanetService
+              .searchDistrict(
+                place.city,
+                expectedCountry: place.country,
+                expectedRegion: place.admin1,
+              )
+              .catchError((_) => null)
+          : null;
+
+      final weekly = await _fetchWeeklyForPlace(
+        targetCity: place.city,
+        targetCountry: place.country,
+        districtId: diyanetDistrict?.id,
+        lat: place.latitude,
+        lon: place.longitude,
+        allowDiyanetNameLookup: false,
+      );
+
+      if (weekly == null || weekly.days.isEmpty) {
+        _errorMessage = strings.cityLoadFailed(place.city);
+        return false;
+      }
+
+      _storage.autoLocationEnabled = false;
+      _storage.city = place.city;
+      _storage.country = place.country;
+      _storage.region = place.admin1;
+      _storage.districtId = diyanetDistrict?.id;
+      _saveCoordinates(place.latitude, place.longitude);
+      _storage.addRecentCity(place);
+      _weeklySchedule = weekly;
+      _storage.cachedWeeklySchedule = weekly;
+      _schedule = weekly.today;
+      _storage.cachedSchedule = weekly.today;
+      _errorMessage = null;
+
+      await _syncNotificationsAndWidgets(weekly);
+      return true;
+    } catch (_) {
+      _errorMessage = strings.cityLoadFailed(place.city);
+      return false;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> updateLocation({
     required String newCity,
     required String newCountry,
@@ -504,8 +565,17 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
         country: cleanCountry,
       );
       final diyanetDistrict = place == null
-          ? await _diyanetService.searchDistrict(cleanCity)
-          : null;
+          ? await _diyanetService.searchDistrict(
+              cleanCity,
+              expectedCountry: cleanCountry,
+            )
+          : (method == CalculationMethod.diyanet
+              ? await _diyanetService.searchDistrict(
+                  place.city,
+                  expectedCountry: place.country,
+                  expectedRegion: place.admin1,
+                )
+              : null);
 
       if (place == null && diyanetDistrict == null) {
         _errorMessage =
@@ -524,6 +594,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
         districtId: diyanetDistrict?.id,
         lat: place?.latitude,
         lon: place?.longitude,
+        allowDiyanetNameLookup: false,
       );
 
       if (weekly == null || weekly.days.isEmpty) {
@@ -537,8 +608,12 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       }
       _storage.city = resolvedCity;
       _storage.country = resolvedCountry;
+      _storage.region = place?.admin1;
       _storage.districtId = diyanetDistrict?.id;
       _saveCoordinates(place?.latitude, place?.longitude);
+      if (isManual && place != null) {
+        _storage.addRecentCity(place);
+      }
       _weeklySchedule = weekly;
       _storage.cachedWeeklySchedule = weekly;
       _schedule = weekly.today;
@@ -874,11 +949,12 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> completeOnboarding({
+  Future<bool> completeOnboarding({
     required String locationChoice, // 'ip', 'device', or 'manual'
     required CalculationMethod method,
     required bool enableNotifications,
     AsrMadhhab? asrMadhhab,
+    GeocodedPlace? manualPlace,
     String? manualCity,
     String? manualCountry,
   }) async {
@@ -887,23 +963,25 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       _storage.asrMadhhab = asrMadhhab;
     }
     _storage.notificationsEnabled = enableNotifications;
-    _storage.onboardingCompleted = true;
 
-    if (enableNotifications) {
-      await _notifications.requestPermissions();
-    }
-
-    if (locationChoice == 'manual' &&
-        manualCity != null &&
-        manualCity.trim().isNotEmpty) {
-      _storage.autoLocationEnabled = false;
-      final ok = await updateLocation(
-        newCity: manualCity,
-        newCountry: manualCountry ?? '',
-        isManual: true,
-      );
+    if (locationChoice == 'manual') {
+      final bool ok;
+      if (manualPlace != null) {
+        ok = await selectManualPlace(manualPlace);
+      } else if (manualCity != null && manualCity.trim().isNotEmpty) {
+        ok = await updateLocation(
+          newCity: manualCity,
+          newCountry: manualCountry ?? '',
+          isManual: true,
+        );
+      } else {
+        _errorMessage = strings.selectVerifiedCityFirst;
+        notifyListeners();
+        return false;
+      }
       if (!ok) {
-        await fetchSchedule(force: true);
+        notifyListeners();
+        return false;
       }
     } else {
       _storage.locationMode = locationChoice == 'device' ? 'device' : 'ip';
@@ -914,8 +992,13 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
 
+    _storage.onboardingCompleted = true;
+    if (enableNotifications) {
+      await _notifications.requestPermissions();
+    }
     unawaited(_systemHealth.scheduleBackgroundRefresh());
     notifyListeners();
+    return true;
   }
 
   @override

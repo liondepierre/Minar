@@ -4,10 +4,14 @@ import '../models/calculation_method.dart';
 import '../models/prayer_schedule.dart';
 import '../models/prayer_type.dart';
 import '../models/weekly_schedule.dart';
+import 'geocoding_service.dart';
 
 class StorageService {
   static const String _kCity = 'minar_city';
   static const String _kCountry = 'minar_country';
+  static const String _kRegion = 'minar_region';
+  static const String _kRecentCities = 'minar_recent_cities';
+  static const int maxRecentCities = 5;
   static const String _kDistrictId = 'minar_district_id';
   static const String _kMethod = 'minar_method';
   static const String _kAsrSchool = 'minar_asr_school';
@@ -61,6 +65,66 @@ class StorageService {
 
   String get country => _prefs.getString(_kCountry) ?? 'Japan';
   set country(String value) => _prefs.setString(_kCountry, value);
+
+  String? get region {
+    final value = _prefs.getString(_kRegion)?.trim();
+    return (value == null || value.isEmpty) ? null : value;
+  }
+
+  set region(String? value) {
+    final clean = value?.trim();
+    if (clean == null || clean.isEmpty) {
+      _prefs.remove(_kRegion);
+    } else {
+      _prefs.setString(_kRegion, clean);
+    }
+  }
+
+  List<GeocodedPlace> get recentCities {
+    final raw = _prefs.getString(_kRecentCities);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      final parsed = <GeocodedPlace>[];
+      for (final item in list) {
+        if (item is Map<String, dynamic>) {
+          try {
+            parsed.add(GeocodedPlace.fromJson(item));
+          } catch (_) {
+            // Skip malformed entry.
+          }
+        }
+      }
+      return parsed;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  void addRecentCity(GeocodedPlace place) {
+    final rounded = GeocodedPlace(
+      city: place.city,
+      country: place.country,
+      countryCode: place.countryCode,
+      admin1: place.admin1,
+      timezone: place.timezone,
+      latitude: (place.latitude * 1000).roundToDouble() / 1000,
+      longitude: (place.longitude * 1000).roundToDouble() / 1000,
+      population: place.population,
+    );
+    final updated = <GeocodedPlace>[rounded];
+    for (final existing in recentCities) {
+      if (updated.length >= maxRecentCities) break;
+      if (existing.isSamePlace(rounded)) continue;
+      updated.add(existing);
+    }
+    _prefs.setString(
+      _kRecentCities,
+      jsonEncode(updated.map((p) => p.toJson()).toList()),
+    );
+  }
+
+  void clearRecentCities() => _prefs.remove(_kRecentCities);
 
   String? get districtId => _prefs.getString(_kDistrictId);
   set districtId(String? value) {
