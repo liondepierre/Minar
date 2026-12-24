@@ -9,6 +9,7 @@ import '../../services/update_service.dart';
 import '../../state/prayer_controller.dart';
 import '../theme.dart';
 import 'kerahat_sheet.dart';
+import 'minar_picker_sheet.dart';
 
 const Map<String, List<String>> _popularLocations = {
   'Japan': [
@@ -106,6 +107,7 @@ class SettingsSheet extends StatefulWidget {
 class _SettingsSheetState extends State<SettingsSheet>
     with WidgetsBindingObserver {
   bool _isDismissing = false;
+  bool _showOffsets = false;
   _SettingsPage? _page;
   SystemHealthSnapshot _health = const SystemHealthSnapshot.unsupported();
 
@@ -633,56 +635,39 @@ class _SettingsSheetState extends State<SettingsSheet>
                                     children: [
                                       // Country Dropdown
                                       Expanded(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 12),
-                                          decoration: BoxDecoration(
-                                            color: MinarTheme.surfaceSubtle,
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            border: Border.all(
-                                                color: MinarTheme.borderFaint),
-                                          ),
-                                          child: DropdownButtonHideUnderline(
-                                            child: DropdownButton<String>(
-                                              value: isCustomCountry
-                                                  ? _kOtherCountry
-                                                  : _selectedCountry,
-                                              isExpanded: true,
-                                              dropdownColor:
-                                                  MinarTheme.surfaceSolid,
-                                              icon: Icon(Icons.arrow_drop_down,
-                                                  color: MinarTheme.goldWarm,
-                                                  size: 18),
-                                              items: [
-                                                ..._popularLocations.keys.map(
-                                                  (cnt) => DropdownMenuItem(
+                                        child: MinarSelectField(
+                                          compact: true,
+                                          label: isCustomCountry
+                                              ? _kOtherCountry
+                                              : _selectedCountry,
+                                          onTap: () async {
+                                            final current = isCustomCountry
+                                                ? _kOtherCountry
+                                                : _selectedCountry;
+                                            final selected =
+                                                await showMinarPickerSheet<
+                                                    String>(
+                                              context: context,
+                                              title: c.strings.selectCountry,
+                                              selectedValue: current,
+                                              options: [
+                                                for (final cnt
+                                                    in _popularLocations.keys)
+                                                  MinarPickerOption(
                                                     value: cnt,
-                                                    child: Text(
-                                                      cnt,
-                                                      style: const TextStyle(
-                                                        color: MinarTheme
-                                                            .textPrimary,
-                                                        fontSize: 13,
-                                                      ),
-                                                    ),
+                                                    label: cnt,
                                                   ),
-                                                ),
-                                                DropdownMenuItem(
+                                                const MinarPickerOption(
                                                   value: _kOtherCountry,
-                                                  child: Text(
-                                                    _kOtherCountry,
-                                                    style: TextStyle(
-                                                      color:
-                                                          MinarTheme.goldLight,
-                                                      fontSize: 13,
-                                                    ),
-                                                  ),
+                                                  label: _kOtherCountry,
+                                                  isAccentLabel: true,
                                                 ),
                                               ],
-                                              onChanged: _onCountryChanged,
-                                            ),
-                                          ),
+                                            );
+                                            if (selected != null) {
+                                              _onCountryChanged(selected);
+                                            }
+                                          },
                                         ),
                                       ),
                                       const SizedBox(width: 8),
@@ -690,61 +675,41 @@ class _SettingsSheetState extends State<SettingsSheet>
                                       // City Dropdown (only when country is recognized)
                                       if (!isCustomCountry)
                                         Expanded(
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 12),
-                                            decoration: BoxDecoration(
-                                              color: MinarTheme.surfaceSubtle,
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              border: Border.all(
-                                                  color:
-                                                      MinarTheme.borderFaint),
-                                            ),
-                                            child: DropdownButtonHideUnderline(
-                                              child: DropdownButton<String>(
-                                                value: isCustomCity
-                                                    ? _kOtherCity
-                                                    : _selectedCity,
-                                                isExpanded: true,
-                                                dropdownColor:
-                                                    MinarTheme.surfaceSolid,
-                                                icon: Icon(
-                                                    Icons.arrow_drop_down,
-                                                    color: MinarTheme.goldWarm,
-                                                    size: 18),
-                                                items: [
-                                                  ...(_popularLocations[
+                                          child: MinarSelectField(
+                                            compact: true,
+                                            label: isCustomCity
+                                                ? _kOtherCity
+                                                : _selectedCity,
+                                            onTap: () async {
+                                              final current = isCustomCity
+                                                  ? _kOtherCity
+                                                  : _selectedCity;
+                                              final selected =
+                                                  await showMinarPickerSheet<
+                                                      String>(
+                                                context: context,
+                                                title: c.strings.selectCity,
+                                                selectedValue: current,
+                                                options: [
+                                                  for (final city
+                                                      in _popularLocations[
                                                               _selectedCountry] ??
-                                                          [])
-                                                      .map((city) =>
-                                                          DropdownMenuItem(
-                                                            value: city,
-                                                            child: Text(
-                                                              city,
-                                                              style:
-                                                                  const TextStyle(
-                                                                color: MinarTheme
-                                                                    .textPrimary,
-                                                                fontSize: 13,
-                                                              ),
-                                                            ),
-                                                          )),
-                                                  DropdownMenuItem(
-                                                    value: _kOtherCity,
-                                                    child: Text(
-                                                      _kOtherCity,
-                                                      style: TextStyle(
-                                                        color: MinarTheme
-                                                            .goldLight,
-                                                        fontSize: 13,
-                                                      ),
+                                                          const <String>[])
+                                                    MinarPickerOption(
+                                                      value: city,
+                                                      label: city,
                                                     ),
+                                                  const MinarPickerOption(
+                                                    value: _kOtherCity,
+                                                    label: _kOtherCity,
+                                                    isAccentLabel: true,
                                                   ),
                                                 ],
-                                                onChanged: _onCityChanged,
-                                              ),
-                                            ),
+                                              );
+                                              if (selected != null) {
+                                                _onCityChanged(selected);
+                                              }
+                                            },
                                           ),
                                         ),
                                     ],
@@ -941,41 +906,125 @@ class _SettingsSheetState extends State<SettingsSheet>
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: MinarTheme.surfaceSubtle,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                        color: MinarTheme.borderFaint),
-                                  ),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<CalculationMethod>(
-                                      value: c.method,
-                                      isExpanded: true,
-                                      dropdownColor: MinarTheme.surfaceSolid,
-                                      icon: Icon(Icons.arrow_drop_down,
-                                          color: MinarTheme.goldWarm),
-                                      items: CalculationMethod.values.map((m) {
-                                        return DropdownMenuItem(
-                                          value: m,
-                                          child: Text(
-                                            m.title,
-                                            style: const TextStyle(
-                                                color: MinarTheme.textPrimary,
-                                                fontSize: 13),
+                                MinarSelectField(
+                                  label: c.method.title,
+                                  onTap: () async {
+                                    final selected = await showMinarPickerSheet<
+                                        CalculationMethod>(
+                                      context: context,
+                                      title: c.strings.calculationMethod,
+                                      selectedValue: c.method,
+                                      options: [
+                                        for (final m
+                                            in CalculationMethod.values)
+                                          MinarPickerOption(
+                                            value: m,
+                                            label: m.title,
                                           ),
-                                        );
-                                      }).toList(),
-                                      onChanged: (newMethod) {
-                                        if (newMethod != null) {
-                                          c.updateMethod(newMethod);
-                                        }
-                                      },
+                                      ],
+                                    );
+                                    if (selected != null) {
+                                      c.updateMethod(selected);
+                                    }
+                                  },
+                                ),
+                                if (c.method != CalculationMethod.diyanet) ...[
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    c.strings.asrCalculation,
+                                    style: TextStyle(
+                                      color: MinarTheme.sectionHeader,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.2,
                                     ),
                                   ),
-                                ),
+                                  const SizedBox(height: 8),
+                                  MinarSelectField(
+                                    label: c.asrMadhhab == AsrMadhhab.hanafi
+                                        ? c.strings.asrHanafi
+                                        : c.strings.asrStandard,
+                                    onTap: () async {
+                                      final selected =
+                                          await showMinarPickerSheet<
+                                              AsrMadhhab>(
+                                        context: context,
+                                        title: c.strings.asrCalculation,
+                                        selectedValue: c.asrMadhhab,
+                                        options: [
+                                          MinarPickerOption(
+                                            value: AsrMadhhab.standard,
+                                            label: c.strings.asrStandard,
+                                          ),
+                                          MinarPickerOption(
+                                            value: AsrMadhhab.hanafi,
+                                            label: c.strings.asrHanafi,
+                                          ),
+                                        ],
+                                      );
+                                      if (selected != null) {
+                                        c.updateAsrMadhhab(selected);
+                                      }
+                                    },
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    c.strings.highLatitudeRule,
+                                    style: TextStyle(
+                                      color: MinarTheme.sectionHeader,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  MinarSelectField(
+                                    label: switch (c.highLatitudeRule) {
+                                      HighLatitudeRule.auto =>
+                                        c.strings.highLatAuto,
+                                      HighLatitudeRule.middleOfNight =>
+                                        c.strings.highLatMiddleOfNight,
+                                      HighLatitudeRule.oneSeventh =>
+                                        c.strings.highLatOneSeventh,
+                                      HighLatitudeRule.angleBased =>
+                                        c.strings.highLatAngleBased,
+                                    },
+                                    onTap: () async {
+                                      final selected =
+                                          await showMinarPickerSheet<
+                                              HighLatitudeRule>(
+                                        context: context,
+                                        title: c.strings.highLatitudeRule,
+                                        selectedValue: c.highLatitudeRule,
+                                        options: [
+                                          MinarPickerOption(
+                                            value: HighLatitudeRule.auto,
+                                            label: c.strings.highLatAuto,
+                                          ),
+                                          MinarPickerOption(
+                                            value:
+                                                HighLatitudeRule.middleOfNight,
+                                            label:
+                                                c.strings.highLatMiddleOfNight,
+                                          ),
+                                          MinarPickerOption(
+                                            value: HighLatitudeRule.oneSeventh,
+                                            label: c.strings.highLatOneSeventh,
+                                          ),
+                                          MinarPickerOption(
+                                            value: HighLatitudeRule.angleBased,
+                                            label: c.strings.highLatAngleBased,
+                                          ),
+                                        ],
+                                      );
+                                      if (selected != null) {
+                                        c.updateHighLatitudeRule(selected);
+                                      }
+                                    },
+                                  ),
+                                ],
+                                const SizedBox(height: 14),
+                                _buildTimeAdjustmentsCard(c),
                                 const SizedBox(height: 16),
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -1087,105 +1136,42 @@ class _SettingsSheetState extends State<SettingsSheet>
                                       fontSize: 11),
                                 ),
                                 const SizedBox(height: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: MinarTheme.surfaceSubtle,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                        color: MinarTheme.borderFaint),
-                                  ),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
-                                      value: const [
-                                        'compact',
-                                        'standard',
-                                        'default',
-                                        'medium',
-                                        'large',
-                                        'xlarge',
-                                        'max',
-                                      ].contains(c.zoomLevel)
+                                Builder(builder: (context) {
+                                  final zoomOptions = {
+                                    'compact': c.strings.compact,
+                                    'standard': c.strings.standard,
+                                    'default': c.strings.defaultZoom,
+                                    'medium': c.strings.medium,
+                                    'large': c.strings.large,
+                                    'xlarge': c.strings.xlarge,
+                                    'max': c.strings.maxZoom,
+                                  };
+                                  final current =
+                                      zoomOptions.containsKey(c.zoomLevel)
                                           ? c.zoomLevel
-                                          : 'default',
-                                      isExpanded: true,
-                                      dropdownColor: MinarTheme.surfaceSolid,
-                                      icon: Icon(Icons.arrow_drop_down,
-                                          color: MinarTheme.goldWarm),
-                                      items: [
-                                        DropdownMenuItem(
-                                          value: 'compact',
-                                          child: Text(
-                                            c.strings.compact,
-                                            style: const TextStyle(
-                                                color: MinarTheme.textPrimary,
-                                                fontSize: 13),
-                                          ),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'standard',
-                                          child: Text(
-                                            c.strings.standard,
-                                            style: const TextStyle(
-                                                color: MinarTheme.textPrimary,
-                                                fontSize: 13),
-                                          ),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'default',
-                                          child: Text(
-                                            c.strings.defaultZoom,
-                                            style: const TextStyle(
-                                                color: MinarTheme.textPrimary,
-                                                fontSize: 13),
-                                          ),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'medium',
-                                          child: Text(
-                                            c.strings.medium,
-                                            style: const TextStyle(
-                                                color: MinarTheme.textPrimary,
-                                                fontSize: 13),
-                                          ),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'large',
-                                          child: Text(
-                                            c.strings.large,
-                                            style: const TextStyle(
-                                                color: MinarTheme.textPrimary,
-                                                fontSize: 13),
-                                          ),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'xlarge',
-                                          child: Text(
-                                            c.strings.xlarge,
-                                            style: const TextStyle(
-                                                color: MinarTheme.textPrimary,
-                                                fontSize: 13),
-                                          ),
-                                        ),
-                                        DropdownMenuItem(
-                                          value: 'max',
-                                          child: Text(
-                                            c.strings.maxZoom,
-                                            style: const TextStyle(
-                                                color: MinarTheme.textPrimary,
-                                                fontSize: 13),
-                                          ),
-                                        ),
-                                      ],
-                                      onChanged: (lvl) {
-                                        if (lvl != null) {
-                                          c.setZoomLevel(lvl);
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                ),
+                                          : 'default';
+                                  return MinarSelectField(
+                                    label: zoomOptions[current]!,
+                                    onTap: () async {
+                                      final selected =
+                                          await showMinarPickerSheet<String>(
+                                        context: context,
+                                        title: c.strings.zoomEnhancedMode,
+                                        selectedValue: current,
+                                        options: [
+                                          for (final e in zoomOptions.entries)
+                                            MinarPickerOption(
+                                              value: e.key,
+                                              label: e.value,
+                                            ),
+                                        ],
+                                      );
+                                      if (selected != null) {
+                                        c.setZoomLevel(selected);
+                                      }
+                                    },
+                                  );
+                                }),
                                 const SizedBox(height: 6),
                               ],
                               if (_page == _SettingsPage.notifications) ...[
@@ -1202,7 +1188,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                                         fontSize: 11),
                                   ),
                                   value: c.notificationsEnabled,
-                                  activeColor: MinarTheme.goldWarm,
+                                  activeThumbColor: MinarTheme.goldWarm,
                                   onChanged: (_) => c.toggleNotifications(),
                                 ),
                                 if (c.notificationsEnabled) ...[
@@ -1264,7 +1250,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                                         fontSize: 11),
                                   ),
                                   value: c.pinnedNotificationEnabled,
-                                  activeColor: MinarTheme.goldWarm,
+                                  activeThumbColor: MinarTheme.goldWarm,
                                   onChanged: (_) async {
                                     await c.togglePinnedNotification();
                                     if (context.mounted &&
@@ -1301,11 +1287,23 @@ class _SettingsSheetState extends State<SettingsSheet>
                                   const SizedBox(height: 12),
                                   _settingsDropdown(
                                     label: c.strings.pinnedLabels,
-                                    value: c.pinnedLabels,
+                                    value: const {
+                                      'dual',
+                                      'turkish',
+                                      'arabic',
+                                      'english',
+                                      'english_arabic',
+                                      'arabic_only',
+                                    }.contains(c.pinnedLabels)
+                                        ? c.pinnedLabels
+                                        : 'dual',
                                     options: const {
                                       'dual': 'Türkçe + English',
                                       'turkish': 'Türkçe',
                                       'arabic': 'Türkçe + العربية',
+                                      'english': 'English',
+                                      'english_arabic': 'English + العربية',
+                                      'arabic_only': 'العربية',
                                     },
                                     onChanged: c.setPinnedLabels,
                                   ),
@@ -1530,68 +1528,40 @@ class _SettingsSheetState extends State<SettingsSheet>
                                   ),
                                 ),
                                 const SizedBox(height: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: MinarTheme.surfaceSubtle,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                        color: MinarTheme.borderFaint),
-                                  ),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
-                                      value: MinarTheme.availableFonts
-                                              .contains(c.fontFamily)
-                                          ? c.fontFamily
-                                          : MinarTheme.availableFonts.first,
-                                      isExpanded: true,
-                                      dropdownColor: MinarTheme.surfaceSolid,
-                                      icon: Icon(Icons.arrow_drop_down,
-                                          color: MinarTheme.goldWarm),
-                                      selectedItemBuilder: (context) {
-                                        return MinarTheme.availableFonts
-                                            .map((font) {
-                                          return Align(
-                                            alignment: Alignment.centerLeft,
-                                            child: Text(
-                                              font,
-                                              style: MinarTheme.fontTextStyle(
+                                Builder(builder: (context) {
+                                  final currentFont = MinarTheme.availableFonts
+                                          .contains(c.fontFamily)
+                                      ? c.fontFamily
+                                      : MinarTheme.availableFonts.first;
+                                  return MinarSelectField(
+                                    label: currentFont,
+                                    labelStyle: MinarTheme.fontTextStyle(
+                                      currentFont,
+                                      baseStyle: const TextStyle(
+                                        color: MinarTheme.textPrimary,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    onTap: () async {
+                                      final selected =
+                                          await showMinarPickerSheet<String>(
+                                        context: context,
+                                        title: c.strings.typography,
+                                        selectedValue: currentFont,
+                                        options: [
+                                          for (final font
+                                              in MinarTheme.availableFonts)
+                                            MinarPickerOption(
+                                              value: font,
+                                              label: font,
+                                              labelStyle:
+                                                  MinarTheme.fontTextStyle(
                                                 font,
                                                 baseStyle: const TextStyle(
-                                                  color: MinarTheme.textPrimary,
                                                   fontSize: 14,
                                                 ),
                                               ),
-                                            ),
-                                          );
-                                        }).toList();
-                                      },
-                                      items:
-                                          MinarTheme.availableFonts.map((font) {
-                                        return DropdownMenuItem(
-                                          value: font,
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  font,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style:
-                                                      MinarTheme.fontTextStyle(
-                                                    font,
-                                                    baseStyle: const TextStyle(
-                                                      color: MinarTheme
-                                                          .textPrimary,
-                                                      fontSize: 14,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              Text(
+                                              trailing: Text(
                                                 '12:45',
                                                 style: MinarTheme.fontTextStyle(
                                                   font,
@@ -1601,18 +1571,15 @@ class _SettingsSheetState extends State<SettingsSheet>
                                                   ),
                                                 ),
                                               ),
-                                            ],
-                                          ),
-                                        );
-                                      }).toList(),
-                                      onChanged: (newFont) {
-                                        if (newFont != null) {
-                                          c.setFontFamily(newFont);
-                                        }
-                                      },
-                                    ),
-                                  ),
-                                ),
+                                            ),
+                                        ],
+                                      );
+                                      if (selected != null) {
+                                        c.setFontFamily(selected);
+                                      }
+                                    },
+                                  );
+                                }),
                               ],
                               if (_page == _SettingsPage.about) ...[
                                 // Cache & Storage
@@ -1839,69 +1806,118 @@ class _SettingsSheetState extends State<SettingsSheet>
 
   Widget _buildPerPrayerControls(PrayerController c) {
     final s = c.strings;
+    const rows = [
+      [PrayerType.fajr, PrayerType.sunrise, PrayerType.dhuhr],
+      [PrayerType.asr, PrayerType.maghrib, PrayerType.isha],
+    ];
+    final preLabel = s.prePrayerMinutesLabel(c.prePrayerMinutes);
+    final preActive = c.prePrayerMinutes > 0;
     return Container(
-      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: MinarTheme.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: MinarTheme.borderFaint),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final type in PrayerType.values)
-                _buildPrayerAlertChip(type, c),
-            ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            child: Column(
+              children: [
+                for (var r = 0; r < rows.length; r++) ...[
+                  if (r > 0) const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (var i = 0; i < rows[r].length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(child: _buildPrayerAlertChip(rows[r][i], c)),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  s.prePrayerReminder,
-                  style: const TextStyle(
-                    color: MinarTheme.textPrimary,
-                    fontSize: 12.5,
+          const Divider(height: 1, color: MinarTheme.borderFaint),
+          InkWell(
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(14),
+            ),
+            onTap: () async {
+              final selected = await showMinarPickerSheet<int>(
+                context: context,
+                title: s.prePrayerReminder,
+                selectedValue: c.prePrayerMinutes,
+                options: [
+                  for (final mins in StorageService.validPrePrayerOffsets)
+                    MinarPickerOption(
+                      value: mins,
+                      label: s.prePrayerMinutesLabel(mins),
+                    ),
+                ],
+              );
+              if (selected != null) {
+                c.setPrePrayerMinutes(selected);
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.prePrayerReminder,
+                      style: const TextStyle(
+                        color: MinarTheme.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  value: c.prePrayerMinutes,
-                  isDense: true,
-                  dropdownColor: MinarTheme.surfaceSolid,
-                  icon: Icon(Icons.arrow_drop_down,
-                      color: MinarTheme.goldWarm, size: 18),
-                  style: TextStyle(
-                    color: MinarTheme.goldLight,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  items: [
-                    for (final mins in StorageService.validPrePrayerOffsets)
-                      DropdownMenuItem<int>(
-                        value: mins,
-                        child: Text(
-                          s.prePrayerMinutesLabel(mins),
-                          style: const TextStyle(
-                            color: MinarTheme.textPrimary,
-                            fontSize: 12.5,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: preActive
+                          ? MinarTheme.goldWarm.withValues(alpha: 0.16)
+                          : MinarTheme.surfaceSolid,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: preActive
+                            ? MinarTheme.goldWarm.withValues(alpha: 0.5)
+                            : MinarTheme.borderFaint,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          preLabel,
+                          style: TextStyle(
+                            color: preActive
+                                ? MinarTheme.goldLight
+                                : MinarTheme.textSecondary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) {
-                      c.setPrePrayerMinutes(val);
-                    }
-                  },
-                ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 16,
+                          color: preActive
+                              ? MinarTheme.goldWarm
+                              : MinarTheme.textSecondary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ],
       ),
@@ -1914,39 +1930,266 @@ class _SettingsSheetState extends State<SettingsSheet>
       useTurkish: c.useTurkish,
       language: c.appLanguage,
     );
-    return GestureDetector(
-      onTap: () => c.setPrayerAlertEnabled(type, !enabled),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
+    return Material(
+      color: enabled
+          ? MinarTheme.goldWarm.withValues(alpha: 0.14)
+          : MinarTheme.surfaceSolid,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
           color: enabled
-              ? MinarTheme.goldWarm.withValues(alpha: 0.16)
-              : MinarTheme.surfaceSolid,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: enabled ? MinarTheme.goldWarm : MinarTheme.borderFaint,
+              ? MinarTheme.goldWarm.withValues(alpha: 0.75)
+              : MinarTheme.borderFaint,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => c.setPrayerAlertEnabled(type, !enabled),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                enabled
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_off_outlined,
+                size: 13,
+                color: enabled ? MinarTheme.goldWarm : MinarTheme.textSecondary,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: enabled
+                        ? MinarTheme.goldLight
+                        : MinarTheme.textSecondary,
+                    fontSize: 12,
+                    fontWeight: enabled ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              enabled
-                  ? Icons.notifications_active_outlined
-                  : Icons.notifications_off_outlined,
-              size: 13,
-              color: enabled ? MinarTheme.goldWarm : MinarTheme.textSecondary,
+      ),
+    );
+  }
+
+  Widget _buildTimeAdjustmentsCard(PrayerController c) {
+    final s = c.strings;
+    final active = c.hasPrayerOffsets;
+    return Container(
+      decoration: BoxDecoration(
+        color: MinarTheme.surfaceSubtle,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: active
+              ? MinarTheme.goldWarm.withValues(alpha: 0.4)
+              : MinarTheme.borderFaint,
+        ),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => setState(() => _showOffsets = !_showOffsets),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.timeAdjustments,
+                          style: const TextStyle(
+                            color: MinarTheme.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          s.timeAdjustmentsCaption,
+                          style: const TextStyle(
+                            color: MinarTheme.textSecondary,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? MinarTheme.goldPill
+                          : MinarTheme.surfaceSolid,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: active
+                            ? MinarTheme.goldWarm.withValues(alpha: 0.45)
+                            : MinarTheme.borderFaint,
+                      ),
+                    ),
+                    child: Text(
+                      active ? s.timeAdjustmentsActive : s.off,
+                      style: TextStyle(
+                        color: active
+                            ? MinarTheme.goldLight
+                            : MinarTheme.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    _showOffsets
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: MinarTheme.textSecondary,
+                    size: 20,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                color: enabled ? MinarTheme.goldLight : MinarTheme.textSecondary,
-                fontSize: 12,
-                fontWeight: enabled ? FontWeight.w600 : FontWeight.w400,
+          ),
+          if (_showOffsets) ...[
+            const Divider(height: 1, color: MinarTheme.borderFaint),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (c.method == CalculationMethod.diyanet) ...[
+                    Text(
+                      s.diyanetTemkinNote,
+                      style: const TextStyle(
+                        color: MinarTheme.textSecondary,
+                        fontSize: 11,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  for (final type in PrayerType.values) ...[
+                    _buildOffsetRow(c, type),
+                    if (type != PrayerType.isha) const SizedBox(height: 6),
+                  ],
+                  if (active) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => c.resetPrayerOffsets(),
+                        style: TextButton.styleFrom(
+                          foregroundColor: MinarTheme.goldWarm,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(
+                          s.reset,
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOffsetRow(PrayerController c, PrayerType type) {
+    final offset = c.prayerOffset(type);
+    final label = type.displayName(
+      useTurkish: c.useTurkish,
+      language: c.appLanguage,
+    );
+    final formatted = offset > 0
+        ? '+$offset${c.strings.minUnit}'
+        : '$offset${c.strings.minUnit}';
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: MinarTheme.textPrimary,
+              fontSize: 12.5,
+            ),
+          ),
+        ),
+        _offsetStepperButton(
+          icon: Icons.remove_rounded,
+          enabled: offset > StorageService.minPrayerOffset,
+          tooltip: '-1 ${c.strings.minUnit} $label',
+          onTap: () => c.setPrayerOffset(type, offset - 1),
+        ),
+        SizedBox(
+          width: 48,
+          child: Center(
+            child: Text(
+              formatted,
+              style: TextStyle(
+                color: offset == 0
+                    ? MinarTheme.textSecondary
+                    : MinarTheme.goldLight,
+                fontSize: 12.5,
+                fontWeight: offset == 0 ? FontWeight.w500 : FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+        _offsetStepperButton(
+          icon: Icons.add_rounded,
+          enabled: offset < StorageService.maxPrayerOffset,
+          tooltip: '+1 ${c.strings.minUnit} $label',
+          onTap: () => c.setPrayerOffset(type, offset + 1),
+        ),
+      ],
+    );
+  }
+
+  Widget _offsetStepperButton({
+    required IconData icon,
+    required bool enabled,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: MinarTheme.surfaceSolid,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: MinarTheme.borderFaint),
+          ),
+          child: Icon(
+            icon,
+            size: 16,
+            color: enabled
+                ? MinarTheme.goldWarm
+                : MinarTheme.textSecondary.withValues(alpha: 0.35),
+          ),
         ),
       ),
     );
@@ -2250,6 +2493,7 @@ class _SettingsSheetState extends State<SettingsSheet>
     required Map<String, String> options,
     required ValueChanged<String> onChanged,
   }) {
+    final current = options.containsKey(value) ? value : options.keys.first;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2257,23 +2501,18 @@ class _SettingsSheetState extends State<SettingsSheet>
             style:
                 const TextStyle(color: MinarTheme.textPrimary, fontSize: 13)),
         const SizedBox(height: 6),
-        DropdownButtonFormField<String>(
-          value: options.containsKey(value) ? value : options.keys.first,
-          dropdownColor: MinarTheme.surfaceSolid,
-          style: const TextStyle(color: MinarTheme.textPrimary, fontSize: 14),
-          isExpanded: true,
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: MinarTheme.surfaceSubtle,
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide.none),
-          ),
-          items: options.entries
-              .map((entry) =>
-                  DropdownMenuItem(value: entry.key, child: Text(entry.value)))
-              .toList(),
-          onChanged: (selected) {
+        MinarSelectField(
+          label: options[current]!,
+          onTap: () async {
+            final selected = await showMinarPickerSheet<String>(
+              context: context,
+              title: label,
+              selectedValue: current,
+              options: [
+                for (final entry in options.entries)
+                  MinarPickerOption(value: entry.key, label: entry.value),
+              ],
+            );
             if (selected != null) onChanged(selected);
           },
         ),

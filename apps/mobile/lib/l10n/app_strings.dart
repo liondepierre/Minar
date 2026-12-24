@@ -1333,6 +1333,126 @@ class AppStrings {
     };
   }
 
+  String get asrCalculation => switch (code) {
+        'tr' => 'İkindi Mezhebi',
+        'da' => 'Asr-beregning (madhhab)',
+        'de' => 'Asr-Berechnung (Rechtsschule)',
+        'ar' => 'مذهب حساب العصر',
+        _ => 'Asr calculation (Madhhab)',
+      };
+
+  String get asrStandard => switch (code) {
+        'tr' => 'Standart (Şafii, Maliki, Hanbeli)',
+        'da' => 'Standard (Shafi‘i, Maliki, Hanbali)',
+        'de' => 'Standard (Schafiitisch, Malikitisch, Hanbalitisch)',
+        'ar' => 'الجمهور (الشافعي، المالكي، الحنبلي)',
+        _ => 'Standard (Shafi‘i, Maliki, Hanbali)',
+      };
+
+  String get asrHanafi => switch (code) {
+        'tr' => 'Hanefi (daha geç İkindi)',
+        'da' => 'Hanafi (senere Asr)',
+        'de' => 'Hanafitisch (späteres Asr)',
+        'ar' => 'الحنفي (وقت عصر متأخر)',
+        _ => 'Hanafi (later Asr)',
+      };
+
+  String get asrHanafiShort => switch (code) {
+        'tr' => 'Hanefi',
+        'da' => 'Hanafi',
+        'de' => 'Hanafi',
+        'ar' => 'حنفي',
+        _ => 'Hanafi',
+      };
+
+  String get asrStandardShort => switch (code) {
+        'tr' => 'Standart',
+        'da' => 'Standard',
+        'de' => 'Standard',
+        'ar' => 'الجمهور',
+        _ => 'Standard',
+      };
+
+  String get highLatitudeRule => switch (code) {
+        'tr' => 'Yüksek enlem ayarı',
+        'da' => 'Høj breddegrad-justering',
+        'de' => 'Hohe Breitengrade',
+        'ar' => 'تعديل خطوط العرض العليا',
+        _ => 'High-latitude adjustment',
+      };
+
+  String get highLatAuto => switch (code) {
+        'tr' => 'Otomatik',
+        'da' => 'Automatisk',
+        'de' => 'Automatisch',
+        'ar' => 'تلقائي',
+        _ => 'Automatic',
+      };
+
+  String get highLatMiddleOfNight => switch (code) {
+        'tr' => 'Gece yarısı',
+        'da' => 'Midt på natten',
+        'de' => 'Mitte der Nacht',
+        'ar' => 'منتصف الليل',
+        _ => 'Middle of the night',
+      };
+
+  String get highLatOneSeventh => switch (code) {
+        'tr' => 'Gecenin yedide biri',
+        'da' => 'En syvendedel af natten',
+        'de' => 'Ein Siebtel der Nacht',
+        'ar' => 'سُبع الليل',
+        _ => 'One-seventh of the night',
+      };
+
+  String get highLatAngleBased => switch (code) {
+        'tr' => 'Açı tabanlı',
+        'da' => 'Vinkelbaseret',
+        'de' => 'Winkelbasiert',
+        'ar' => 'حسب الزاوية',
+        _ => 'Angle-based',
+      };
+
+  String get timeAdjustments => switch (code) {
+        'tr' => 'Vakit ince ayarı',
+        'da' => 'Tidsjusteringer',
+        'de' => 'Zeitanpassungen',
+        'ar' => 'ضبط المواقيت يدوياً',
+        _ => 'Time adjustments',
+      };
+
+  String get timeAdjustmentsCaption => switch (code) {
+        'tr' => 'Yerel cami vaktiyle eşitle (±15 dk)',
+        'da' => 'Tilpas til din lokale moské (±15 min)',
+        'de' => 'An deine lokale Moschee anpassen (±15 Min.)',
+        'ar' => 'مطابقة وقت المسجد المحلي (±15 دقيقة)',
+        _ => 'Match your local mosque (±15 min)',
+      };
+
+  String get timeAdjustmentsActive => switch (code) {
+        'tr' => 'Ayarlı',
+        'da' => 'Justeret',
+        'de' => 'Angepasst',
+        'ar' => 'مُعدَّل',
+        _ => 'Adjusted',
+      };
+
+  String get diyanetTemkinNote => switch (code) {
+        'tr' => 'Resmi Diyanet vakitleri zaten temkin sürelerini içerir.',
+        'da' => 'Officielle Diyanet-tider indeholder allerede temkin-marginer.',
+        'de' => 'Offizielle Diyanet-Zeiten enthalten bereits Temkin-Puffer.',
+        'ar' => 'مواقيت ديانت الرسمية تتضمن بالفعل هوامش الاحتياط.',
+        _ => 'Official Diyanet times already include temkin safety margins.',
+      };
+
+  String get reset => switch (code) {
+        'tr' => 'Sıfırla',
+        'da' => 'Nulstil',
+        'de' => 'Zurücksetzen',
+        'ar' => 'إعادة ضبط',
+        _ => 'Reset',
+      };
+
   // Kerahat Vakti
   String get kerahatSettingTitle => switch (code) {
         'tr' => 'Kerahat Vakti Göstergesi',

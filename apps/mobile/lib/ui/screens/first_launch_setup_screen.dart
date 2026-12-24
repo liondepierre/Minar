@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/calculation_method.dart';
 import '../../state/prayer_controller.dart';
 import '../theme.dart';
+import '../widgets/minar_picker_sheet.dart';
 
 /// Calm, single-screen first-launch setup matching Minar's Midnight & Gold aesthetic.
 class FirstLaunchSetupScreen extends StatefulWidget {
@@ -17,6 +18,8 @@ class FirstLaunchSetupScreen extends StatefulWidget {
 class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
   String _locationChoice = 'ip';
   late CalculationMethod _method;
+  late AsrMadhhab _asrMadhhab;
+  bool _methodTouched = false;
   bool _notificationsEnabled = true;
   bool _isSubmitting = false;
   String? _manualError;
@@ -28,6 +31,7 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
   void initState() {
     super.initState();
     _method = widget.controller.method;
+    _asrMadhhab = widget.controller.asrMadhhab;
   }
 
   @override
@@ -52,6 +56,7 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
     await widget.controller.completeOnboarding(
       locationChoice: _locationChoice,
       method: _method,
+      asrMadhhab: _asrMadhhab,
       enableNotifications: _notificationsEnabled,
       manualCity: _cityCtrl.text.trim(),
       manualCountry: _countryCtrl.text.trim(),
@@ -240,6 +245,15 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
                           Expanded(
                             child: TextField(
                               controller: _countryCtrl,
+                              onChanged: (value) {
+                                if (!_methodTouched) {
+                                  final suggested = CalculationMethod
+                                      .recommendedForCountry(value);
+                                  if (suggested != _method) {
+                                    setState(() => _method = suggested);
+                                  }
+                                }
+                              },
                               style: const TextStyle(
                                 color: MinarTheme.textPrimary,
                                 fontSize: 13.5,
@@ -296,43 +310,90 @@ class _FirstLaunchSetupScreenState extends State<FirstLaunchSetupScreen> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: MinarTheme.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: MinarTheme.borderFaint),
+                    MinarSelectField(
+                      label: _method.title,
+                      onTap: () async {
+                        final selected =
+                            await showMinarPickerSheet<CalculationMethod>(
+                          context: context,
+                          title: s.calculationMethod,
+                          selectedValue: _method,
+                          options: [
+                            for (final m in CalculationMethod.values)
+                              MinarPickerOption(value: m, label: m.title),
+                          ],
+                        );
+                        if (selected != null) {
+                          setState(() {
+                            _method = selected;
+                            _methodTouched = true;
+                          });
+                        }
+                      },
+                    ),
+                    if (_method != CalculationMethod.diyanet) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        s.asrCalculation,
+                        style: const TextStyle(
+                          color: MinarTheme.sectionHeader,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                        ),
                       ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<CalculationMethod>(
-                          value: _method,
-                          isExpanded: true,
-                          dropdownColor: MinarTheme.surfaceSolid,
-                          icon: Icon(Icons.arrow_drop_down,
-                              color: MinarTheme.goldWarm),
-                          items: CalculationMethod.values
-                              .map(
-                                (m) => DropdownMenuItem(
-                                  value: m,
-                                  child: Text(
-                                    m.title,
-                                    style: const TextStyle(
-                                      color: MinarTheme.textPrimary,
-                                      fontSize: 13.5,
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          for (final (madhhab, label) in [
+                            (AsrMadhhab.standard, s.asrStandardShort),
+                            (AsrMadhhab.hanafi, s.asrHanafiShort),
+                          ]) ...[
+                            Expanded(
+                              child: Material(
+                                color: _asrMadhhab == madhhab
+                                    ? MinarTheme.goldPill
+                                    : MinarTheme.surfaceSubtle,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(
+                                    color: _asrMadhhab == madhhab
+                                        ? MinarTheme.goldWarm
+                                            .withValues(alpha: 0.5)
+                                        : MinarTheme.borderFaint,
+                                  ),
+                                ),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () =>
+                                      setState(() => _asrMadhhab = madhhab),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 10, horizontal: 12),
+                                    child: Center(
+                                      child: Text(
+                                        label,
+                                        style: TextStyle(
+                                          color: _asrMadhhab == madhhab
+                                              ? MinarTheme.goldLight
+                                              : MinarTheme.textSecondary,
+                                          fontSize: 13,
+                                          fontWeight: _asrMadhhab == madhhab
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              setState(() => _method = value);
-                            }
-                          },
-                        ),
+                              ),
+                            ),
+                            if (madhhab == AsrMadhhab.standard)
+                              const SizedBox(width: 8),
+                          ],
+                        ],
                       ),
-                    ),
+                    ],
 
                     const SizedBox(height: 22),
 

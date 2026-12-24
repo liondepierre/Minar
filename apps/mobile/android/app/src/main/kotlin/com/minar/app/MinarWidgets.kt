@@ -567,7 +567,7 @@ private fun Timeline(context: Context, data: WidgetData, width: Float, height: F
 }
 
 @Composable
-private fun ScheduleRows(data: WidgetData, dense: Boolean) {
+private fun ScheduleRows(data: WidgetData, dense: Boolean, denseTextSize: Float? = null) {
     val palette = LocalPalette.current
     val nextTimestamp = data.next?.timestamp
     val prayers = data.displayDay.take(6)
@@ -594,7 +594,7 @@ private fun ScheduleRows(data: WidgetData, dense: Boolean) {
             ) {
                 Label(
                     data.name(p),
-                    (if (dense) 10.5f else 12f) * data.scale,
+                    if (dense) denseTextSize ?: (10.5f * data.scale) else 12f * data.scale,
                     nameColor,
                     active,
                     modifier = GlanceModifier.defaultWeight()
@@ -603,7 +603,8 @@ private fun ScheduleRows(data: WidgetData, dense: Boolean) {
                     Label(p.ar, 11f * data.scale, if (active) palette.accent else palette.muted)
                     Spacer(GlanceModifier.width(8.dp))
                 }
-                Label(p.time, (if (dense) 10.5f else 12f) * data.scale, timeColor, active || !passed)
+                Label(p.time, if (dense) denseTextSize ?: (10.5f * data.scale) else 12f * data.scale,
+                    timeColor, active || !passed)
             }
             if (!dense && index < prayers.lastIndex) {
                 Spacer(GlanceModifier.fillMaxWidth().height(1.dp).background(ColorProvider(palette.divider)))
@@ -661,7 +662,8 @@ private fun Dashboard(context: Context, data: WidgetData, width: Float, height: 
             }
             Spacer(GlanceModifier.width(8.dp))
             Column(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.Vertical.CenterVertically) {
-                ScheduleRows(compactData, true)
+                ScheduleRows(compactData, true,
+                    dashboardScheduleTextSize(height, data.scale, context.resources.configuration.fontScale))
             }
         }
     } else {

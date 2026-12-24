@@ -1,0 +1,5 @@
+Minar 1.5.1
+• Daha fazla küresel hesaplama yöntemi
+• İkindi mezhep ve yüksek enlem kuralları
+• Vakit bazlı dakika ayarı ve sıfırlama
+• Daha iyi widget yazı boyutu ve etiketler

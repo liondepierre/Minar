@@ -1,0 +1,5 @@
+Minar 1.5.1
+• More global calculation methods
+• Asr madhhab & high-latitude rules
+• Per-prayer minute adjustments with reset
+• Smarter widget text sizing & labels

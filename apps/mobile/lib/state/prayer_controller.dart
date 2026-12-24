@@ -101,8 +101,14 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
+  WeeklySchedule? get _adjustedWeekly =>
+      _weeklySchedule?.withOffsets(_storage.prayerOffsets);
+
+  PrayerSchedule? get _adjustedSingle =>
+      _schedule?.withOffsets(_storage.prayerOffsets);
+
   WeeklySchedule? get weeklySchedule {
-    final weekly = _weeklySchedule;
+    final weekly = _adjustedWeekly;
     if (weekly == null) return null;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -118,13 +124,14 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   PrayerSchedule? get schedule {
-    final weekly = _weeklySchedule;
+    final weekly = _adjustedWeekly;
     if (weekly != null) {
       return weekly.days
           .where((day) => day.isSameDay(DateTime.now()))
           .firstOrNull;
     }
-    return _schedule?.isSameDay(DateTime.now()) == true ? _schedule : null;
+    final single = _adjustedSingle;
+    return single?.isSameDay(DateTime.now()) == true ? single : null;
   }
 
   int get selectedDayIndex {
@@ -134,19 +141,20 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Returns the schedule currently displayed on the home screen page.
   PrayerSchedule get displayedSchedule {
-    if (_weeklySchedule != null &&
-        _selectedDayIndex < _weeklySchedule!.days.length) {
-      return _weeklySchedule!.days[_selectedDayIndex];
+    final weekly = _adjustedWeekly;
+    if (weekly != null && _selectedDayIndex < weekly.days.length) {
+      return weekly.days[_selectedDayIndex];
     }
-    return _schedule ?? defaultSchedule(city, country);
+    return _adjustedSingle ?? defaultSchedule(city, country);
   }
 
   /// Returns today's schedule.
   PrayerSchedule get effectiveSchedule {
-    if (_weeklySchedule != null) {
-      return _weeklySchedule!.effectiveSchedule();
+    final weekly = _adjustedWeekly;
+    if (weekly != null) {
+      return weekly.effectiveSchedule();
     }
-    return _schedule ?? defaultSchedule(city, country);
+    return _adjustedSingle ?? defaultSchedule(city, country);
   }
 
   bool get isLoading => _isLoading;
@@ -162,6 +170,11 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       longitude != null &&
       Qibla.isValidCoordinates(latitude!, longitude!);
   CalculationMethod get method => _storage.method;
+  AsrMadhhab get asrMadhhab => _storage.asrMadhhab;
+  HighLatitudeRule get highLatitudeRule => _storage.highLatitudeRule;
+  Map<PrayerType, int> get prayerOffsets => _storage.prayerOffsets;
+  int prayerOffset(PrayerType type) => _storage.prayerOffset(type);
+  bool get hasPrayerOffsets => _storage.hasPrayerOffsets;
   bool get useTurkish => _storage.useTurkishNames;
   bool get kerahatEnabled => _storage.kerahatEnabled;
   bool get showRegionalHijriEvents => _storage.showRegionalHijriEvents;
@@ -203,7 +216,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   /// When current time is past today's Isha, accurately shows tomorrow's Fajr
   /// with tomorrow's real time and date.
   NextPrayer? get nextPrayer {
-    if (_weeklySchedule != null) return _weeklySchedule!.nextPrayer();
+    final weekly = _adjustedWeekly;
+    if (weekly != null) return weekly.nextPrayer();
     final today = schedule;
     if (today == null) return null;
     final raw = today.nextPrayer();
@@ -253,6 +267,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
         city: targetCity,
         country: targetCountry,
         method: method,
+        asrMadhhab: asrMadhhab,
+        highLatitudeRule: highLatitudeRule,
       );
       if (weekly != null) return weekly;
     }
@@ -269,6 +285,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
         city: targetCity,
         country: targetCountry,
         method: method,
+        asrMadhhab: asrMadhhab,
+        highLatitudeRule: highLatitudeRule,
       );
       if (weekly != null) return weekly;
     }
@@ -277,15 +295,18 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       city: targetCity,
       country: targetCountry,
       method: method,
+      asrMadhhab: asrMadhhab,
+      highLatitudeRule: highLatitudeRule,
     );
   }
 
   Future<void> _syncNotificationsAndWidgets(WeeklySchedule weekly) async {
-    final eff = weekly.effectiveSchedule();
+    final adjusted = weekly.withOffsets(_storage.prayerOffsets);
+    final eff = adjusted.effectiveSchedule();
 
     if (notificationsEnabled) {
       await _notifications.scheduleWeeklyPrayerReminders(
-        weekly,
+        adjusted,
         useTurkish: useTurkish,
         strings: strings,
         enabledPrayers: prayerAlertPreferences,
@@ -311,7 +332,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       showDualLabels: widgetDualLabels,
       showArabic: widgetArabic,
       showHijri: widgetHijri,
-      days: weekly.days.take(8).toList(),
+      days: adjusted.days.take(8).toList(),
     );
     unawaited(_systemHealth.scheduleBackgroundRefresh());
   }
@@ -610,7 +631,48 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> updateMethod(CalculationMethod newMethod) async {
     _storage.method = newMethod;
+    notifyListeners();
     await fetchSchedule(force: true);
+  }
+
+  Future<void> updateAsrMadhhab(AsrMadhhab newMadhhab) async {
+    if (_storage.asrMadhhab == newMadhhab) return;
+    _storage.asrMadhhab = newMadhhab;
+    notifyListeners();
+    if (method != CalculationMethod.diyanet) {
+      await fetchSchedule(force: true);
+    }
+  }
+
+  Future<void> updateHighLatitudeRule(HighLatitudeRule newRule) async {
+    if (_storage.highLatitudeRule == newRule) return;
+    _storage.highLatitudeRule = newRule;
+    notifyListeners();
+    if (method != CalculationMethod.diyanet) {
+      await fetchSchedule(force: true);
+    }
+  }
+
+  Future<void> setPrayerOffset(PrayerType type, int minutes) async {
+    final clamped = minutes.clamp(
+        StorageService.minPrayerOffset, StorageService.maxPrayerOffset);
+    if (_storage.prayerOffset(type) == clamped) return;
+    _storage.setPrayerOffset(type, clamped);
+    notifyListeners();
+    _refreshNativeSurfaces();
+    if (notificationsEnabled) {
+      await _rescheduleReminders();
+    }
+  }
+
+  Future<void> resetPrayerOffsets() async {
+    if (!_storage.hasPrayerOffsets) return;
+    _storage.resetPrayerOffsets();
+    notifyListeners();
+    _refreshNativeSurfaces();
+    if (notificationsEnabled) {
+      await _rescheduleReminders();
+    }
   }
 
   Future<void> clearCache() async {
@@ -752,9 +814,10 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _rescheduleReminders() async {
     if (!notificationsEnabled) return;
-    if (_weeklySchedule != null) {
+    final weekly = _adjustedWeekly;
+    if (weekly != null) {
       await _notifications.scheduleWeeklyPrayerReminders(
-        _weeklySchedule!,
+        weekly,
         useTurkish: useTurkish,
         strings: strings,
         enabledPrayers: prayerAlertPreferences,
@@ -806,10 +869,14 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     required String locationChoice, // 'ip', 'device', or 'manual'
     required CalculationMethod method,
     required bool enableNotifications,
+    AsrMadhhab? asrMadhhab,
     String? manualCity,
     String? manualCountry,
   }) async {
     _storage.method = method;
+    if (asrMadhhab != null) {
+      _storage.asrMadhhab = asrMadhhab;
+    }
     _storage.notificationsEnabled = enableNotifications;
     _storage.onboardingCompleted = true;
 

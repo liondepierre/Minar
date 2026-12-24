@@ -10,6 +10,11 @@ class StorageService {
   static const String _kCountry = 'minar_country';
   static const String _kDistrictId = 'minar_district_id';
   static const String _kMethod = 'minar_method';
+  static const String _kAsrSchool = 'minar_asr_school';
+  static const String _kHighLatRule = 'minar_high_latitude_rule';
+  static const String _kOffsetPrefix = 'minar_offset_';
+  static const int minPrayerOffset = -15;
+  static const int maxPrayerOffset = 15;
   static const String _kUseTurkish = 'minar_use_turkish';
   static const String _kNotifications = 'minar_notifications';
   static const String _kPrePrayerMinutes = 'minar_pre_prayer_minutes';
@@ -85,7 +90,50 @@ class StorageService {
 
   set method(CalculationMethod value) => _prefs.setInt(_kMethod, value.id);
 
-  bool get useTurkishNames => _prefs.getBool(_kUseTurkish) ?? true;
+  AsrMadhhab get asrMadhhab =>
+      AsrMadhhab.fromSchool(_prefs.getInt(_kAsrSchool));
+  set asrMadhhab(AsrMadhhab value) => _prefs.setInt(_kAsrSchool, value.school);
+
+  HighLatitudeRule get highLatitudeRule =>
+      HighLatitudeRule.fromId(_prefs.getInt(_kHighLatRule));
+  set highLatitudeRule(HighLatitudeRule value) =>
+      _prefs.setInt(_kHighLatRule, value.id);
+
+  int prayerOffset(PrayerType type) {
+    final raw = _prefs.getInt('$_kOffsetPrefix${type.name}') ?? 0;
+    return raw.clamp(minPrayerOffset, maxPrayerOffset);
+  }
+
+  void setPrayerOffset(PrayerType type, int minutes) {
+    final clamped = minutes.clamp(minPrayerOffset, maxPrayerOffset);
+    if (clamped == 0) {
+      _prefs.remove('$_kOffsetPrefix${type.name}');
+    } else {
+      _prefs.setInt('$_kOffsetPrefix${type.name}', clamped);
+    }
+  }
+
+  Map<PrayerType, int> get prayerOffsets => {
+        for (final type in PrayerType.values) type: prayerOffset(type),
+      };
+
+  bool get hasPrayerOffsets =>
+      PrayerType.values.any((type) => prayerOffset(type) != 0);
+
+  void resetPrayerOffsets() {
+    for (final type in PrayerType.values) {
+      _prefs.remove('$_kOffsetPrefix${type.name}');
+    }
+  }
+
+  bool get hasExplicitTurkishNamesPreference => _prefs.containsKey(_kUseTurkish);
+
+  bool get useTurkishNames {
+    final explicit = _prefs.getBool(_kUseTurkish);
+    if (explicit != null) return explicit;
+    return appLanguage == 'tr' || method == CalculationMethod.diyanet;
+  }
+
   set useTurkishNames(bool value) => _prefs.setBool(_kUseTurkish, value);
 
   bool get kerahatEnabled => _prefs.getBool(_kKerahatEnabled) ?? false;
@@ -176,12 +224,14 @@ class StorageService {
   set pinnedTheme(String value) => _prefs.setString(_kPinnedTheme, value);
   String get pinnedAccent => _prefs.getString(_kPinnedAccent) ?? 'gold';
   set pinnedAccent(String value) => _prefs.setString(_kPinnedAccent, value);
-  String get pinnedLabels => _prefs.getString(_kPinnedLabels) ?? 'dual';
+  String get pinnedLabels =>
+      _prefs.getString(_kPinnedLabels) ?? (useTurkishNames ? 'dual' : 'english');
   set pinnedLabels(String value) => _prefs.setString(_kPinnedLabels, value);
 
   String get widgetStyle => switch (_prefs.getString(_kWidgetStyle)) {
         'amoled' => 'amoled',
-        'glass' || 'transparent' => 'glass',
+        'glass' => 'glass',
+        'transparent' => 'transparent',
         'emerald' => 'emerald',
         'royal' => 'royal',
         'burgundy' => 'burgundy',

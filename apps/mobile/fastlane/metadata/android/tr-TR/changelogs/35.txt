@@ -1,0 +1,4 @@
+Minar 1.5.2
+• Seçiciler modern alt sayfalara yenilendi
+• Dengeli 3×2 vakit bildirim düğmeleri
+• Gelişmiş vakit öncesi hatırlatma satırı

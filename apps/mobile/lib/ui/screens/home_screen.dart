@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/calculation_method.dart';
 import '../../state/prayer_controller.dart';
 import '../../utils/kerahat_times.dart';
 import '../theme.dart';
@@ -618,6 +619,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                                   item: item,
                                                   isNext: isNext,
                                                   useTurkish: c.useTurkish,
+                                                  language: c.appLanguage,
                                                   zoomEnhanced: c.zoomEnhanced,
                                                 ),
                                                 if (index <
@@ -652,7 +654,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         padding: const EdgeInsets.symmetric(vertical: 24),
                         child: Center(
                           child: Text(
-                            c.method.title,
+                            [
+                              c.method.title,
+                              if (c.method != CalculationMethod.diyanet &&
+                                  c.asrMadhhab == AsrMadhhab.hanafi)
+                                c.strings.asrHanafiShort,
+                              if (c.hasPrayerOffsets)
+                                c.strings.timeAdjustmentsActive,
+                            ].join(' · '),
                             style: TextStyle(
                               color: MinarTheme.textSecondary.withOpacity(0.5),
                               fontSize: 11,

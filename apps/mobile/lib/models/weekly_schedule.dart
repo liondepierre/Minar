@@ -1,5 +1,6 @@
 import 'calculation_method.dart';
 import 'prayer_schedule.dart';
+import 'prayer_type.dart';
 
 class WeeklySchedule {
   final String city;
@@ -13,6 +14,16 @@ class WeeklySchedule {
     required this.method,
     required this.days,
   });
+
+  WeeklySchedule withOffsets(Map<PrayerType, int> offsets) {
+    if (offsets.values.every((v) => v == 0)) return this;
+    return WeeklySchedule(
+      city: city,
+      country: country,
+      method: method,
+      days: [for (final day in days) day.withOffsets(offsets)],
+    );
+  }
 
   PrayerSchedule get today {
     final now = DateTime.now();

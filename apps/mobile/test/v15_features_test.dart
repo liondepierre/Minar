@@ -10,12 +10,14 @@ import 'package:minar_mobile/models/calculation_method.dart';
 import 'package:minar_mobile/models/prayer_schedule.dart';
 import 'package:minar_mobile/models/prayer_type.dart';
 import 'package:minar_mobile/models/weekly_schedule.dart';
+import 'package:minar_mobile/services/aladhan_service.dart';
 import 'package:minar_mobile/services/notification_service.dart';
 import 'package:minar_mobile/services/storage_service.dart';
 import 'package:minar_mobile/services/system_health_service.dart';
 import 'package:minar_mobile/state/prayer_controller.dart';
 import 'package:minar_mobile/ui/screens/first_launch_setup_screen.dart';
 import 'package:minar_mobile/ui/screens/home_screen.dart';
+import 'package:minar_mobile/ui/widgets/prayer_tile.dart';
 import 'package:minar_mobile/ui/widgets/settings_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -530,6 +532,169 @@ void main() {
     });
   });
 
+  group('Global calculation methods, madhhab, high-lat & minute offsets', () {
+    test('AlAdhan query params encode method, school, and high-latitude rule',
+        () {
+      expect(CalculationMethod.karachi.id, 1);
+      expect(CalculationMethod.singapore.id, 11);
+      expect(CalculationMethod.uoif.id, 12);
+      expect(CalculationMethod.moonsighting.id, 15);
+      expect(CalculationMethod.jakim.id, 17);
+      expect(CalculationMethod.kemenag.id, 20);
+      expect(CalculationMethod.recommendedForCountry('Pakistan'),
+          CalculationMethod.karachi);
+      expect(CalculationMethod.recommendedForCountry('United States'),
+          CalculationMethod.isna);
+      expect(CalculationMethod.recommendedForCountry('United Kingdom'),
+          CalculationMethod.moonsighting);
+      expect(CalculationMethod.recommendedForCountry('Indonesia'),
+          CalculationMethod.kemenag);
+      expect(CalculationMethod.recommendedForCountry('Türkiye'),
+          CalculationMethod.diyanet);
+
+      final autoParams = AlAdhanService.buildQueryParams(
+        method: CalculationMethod.karachi,
+        asrMadhhab: AsrMadhhab.hanafi,
+        highLatitudeRule: HighLatitudeRule.auto,
+      );
+      expect(autoParams['method'], '1');
+      expect(autoParams['school'], '1');
+      expect(autoParams.containsKey('latitudeAdjustmentMethod'), isFalse);
+
+      final highLatParams = AlAdhanService.buildQueryParams(
+        method: CalculationMethod.mwl,
+        asrMadhhab: AsrMadhhab.standard,
+        highLatitudeRule: HighLatitudeRule.angleBased,
+      );
+      expect(highLatParams['school'], '0');
+      expect(highLatParams['latitudeAdjustmentMethod'], '3');
+    });
+
+    test('per-prayer minute offsets shift times cleanly and clamp to ±15m',
+        () async {
+      SharedPreferences.setMockInitialValues({'minar_auto_location': false});
+      final storage = await StorageService.init();
+
+      storage.setPrayerOffset(PrayerType.fajr, 40);
+      storage.setPrayerOffset(PrayerType.maghrib, -40);
+      expect(storage.prayerOffset(PrayerType.fajr), 15);
+      expect(storage.prayerOffset(PrayerType.maghrib), -15);
+      expect(storage.hasPrayerOffsets, isTrue);
+
+      final raw = PrayerSchedule(
+        city: 'London',
+        country: 'United Kingdom',
+        method: CalculationMethod.moonsighting,
+        hijriDate: '1 Recep 1448 AH',
+        gregorianDate: '23.12.2026',
+        date: DateTime(2026, 12, 23),
+        items: [
+          PrayerItem(
+            type: PrayerType.fajr,
+            time: '05:55',
+            dateTime: DateTime(2026, 12, 23, 5, 55),
+          ),
+          PrayerItem(
+            type: PrayerType.maghrib,
+            time: '16:02',
+            dateTime: DateTime(2026, 12, 23, 16, 2),
+          ),
+        ],
+      );
+      final shifted = raw.withOffsets({
+        PrayerType.fajr: 10,
+        PrayerType.maghrib: -5,
+      });
+      expect(shifted.items[0].time, '06:05');
+      expect(shifted.items[0].dateTime, DateTime(2026, 12, 23, 6, 5));
+      expect(shifted.items[1].time, '15:57');
+      expect(shifted.items[1].dateTime, DateTime(2026, 12, 23, 15, 57));
+      // Raw schedule remains untouched.
+      expect(raw.items[0].time, '05:55');
+
+      storage.resetPrayerOffsets();
+      expect(storage.hasPrayerOffsets, isFalse);
+    });
+
+    test('non-Diyanet methods default to non-Turkish names and English labels',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'minar_auto_location': false,
+        'minar_method': CalculationMethod.karachi.id,
+        'minar_app_language': 'en',
+      });
+      final storage = await StorageService.init();
+      expect(storage.useTurkishNames, isFalse);
+      expect(storage.pinnedLabels, 'english');
+
+      storage.appLanguage = 'tr';
+      expect(storage.useTurkishNames, isTrue);
+    });
+
+    testWidgets(
+        'PrayerTile shows Arabic secondary instead of Turkish when useTurkish is false',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: PrayerTile(
+            item: PrayerItem(
+              type: PrayerType.fajr,
+              time: '05:30',
+              dateTime: DateTime(2026, 12, 23, 5, 30),
+            ),
+            isNext: true,
+            useTurkish: false,
+            language: 'en',
+          ),
+        ),
+      ));
+      expect(find.text('Fajr'), findsOneWidget);
+      expect(find.text('الفجر'), findsOneWidget);
+      expect(find.text('İmsak'), findsNothing);
+    });
+
+    testWidgets(
+        'SettingsSheet exposes madhhab, high-lat, and time adjustments with instant reset',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'minar_auto_location': false,
+        'minar_notifications': false,
+        'minar_method': CalculationMethod.mwl.id,
+      });
+      final storage = await StorageService.init();
+      final controller = PrayerController(storage);
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: SettingsSheet(controller: controller)),
+      ));
+      await tester.pump();
+
+      await tester.tap(find.text('Location & prayer times'));
+      await tester.pump();
+
+      expect(find.text('Asr calculation (Madhhab)'), findsOneWidget);
+      expect(find.text('High-latitude adjustment'), findsOneWidget);
+      expect(find.text('Time adjustments'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Time adjustments'));
+      await tester.tap(find.text('Time adjustments'));
+      await tester.pump();
+
+      await tester.ensureVisible(find.byTooltip('+1 m Fajr'));
+      await tester.tap(find.byTooltip('+1 m Fajr'));
+      await tester.pump();
+      expect(controller.prayerOffset(PrayerType.fajr), 1);
+      expect(find.text('Adjusted'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Reset'));
+      await tester.tap(find.text('Reset'));
+      await tester.pump();
+      expect(controller.hasPrayerOffsets, isFalse);
+      expect(find.text('Off'), findsOneWidget);
+    });
+  });
+
   test('all 5 locales provide non-empty v1.5 strings', () {
     for (final code in ['en', 'tr', 'da', 'de', 'ar']) {
       final s = AppStrings.get(code);
@@ -542,6 +707,13 @@ void main() {
       expect(s.copyDiagnostics, isNotEmpty);
       expect(s.onboardingTitle, isNotEmpty);
       expect(s.onboardingStart, isNotEmpty);
+      expect(s.asrCalculation, isNotEmpty);
+      expect(s.asrStandard, isNotEmpty);
+      expect(s.asrHanafi, isNotEmpty);
+      expect(s.highLatitudeRule, isNotEmpty);
+      expect(s.timeAdjustments, isNotEmpty);
+      expect(s.diyanetTemkinNote, isNotEmpty);
+      expect(s.reset, isNotEmpty);
     }
   });
 }

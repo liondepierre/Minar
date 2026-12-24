@@ -128,11 +128,9 @@ class ScheduleRefreshWorker(
             return Result.success()
         }
 
-        val methodId = try {
-            prefs.getLong("flutter.minar_method", 13L).toInt()
-        } catch (_: ClassCastException) {
-            prefs.getInt("flutter.minar_method", 13)
-        }
+        val methodId = readFlutterInt(prefs, "flutter.minar_method", 13)
+        val asrSchool = readFlutterInt(prefs, "flutter.minar_asr_school", 0)
+        val highLatRule = readFlutterInt(prefs, "flutter.minar_high_latitude_rule", 0)
         val districtId = prefs.getString("flutter.minar_district_id", null)?.trim()
         val lat = readFlutterDouble(prefs, "flutter.minar_latitude")
         val lon = readFlutterDouble(prefs, "flutter.minar_longitude")
@@ -140,9 +138,9 @@ class ScheduleRefreshWorker(
         val fetchedDays: List<ParsedDay>? = try {
             if (methodId == 13) {
                 fetchDiyanetDays(city, districtId)
-                    ?: fetchAlAdhanDays(city, country, lat, lon, methodId)
+                    ?: fetchAlAdhanDays(city, country, lat, lon, methodId, asrSchool, highLatRule)
             } else {
-                fetchAlAdhanDays(city, country, lat, lon, methodId)
+                fetchAlAdhanDays(city, country, lat, lon, methodId, asrSchool, highLatRule)
             }
         } catch (error: Exception) {
             Log.w(TAG, "Background schedule fetch failed, will retry", error)
@@ -155,8 +153,10 @@ class ScheduleRefreshWorker(
 
         try {
             persistToFlutterCache(prefs, city, country, methodId, fetchedDays)
-            updateHomeWidgetPayload(fetchedDays)
-            updatePinnedNotificationPayload(fetchedDays)
+            val offsets = readPrayerOffsets(prefs)
+            val adjustedDays = applyOffsets(fetchedDays, offsets)
+            updateHomeWidgetPayload(adjustedDays)
+            updatePinnedNotificationPayload(adjustedDays)
             ScheduleRefreshScheduler.recordRefresh(applicationContext, nowMs)
         } catch (error: Exception) {
             Log.e(TAG, "Failed persisting background refresh", error)
@@ -164,6 +164,50 @@ class ScheduleRefreshWorker(
         }
 
         return Result.success()
+    }
+
+    private fun readFlutterInt(
+        prefs: android.content.SharedPreferences,
+        key: String,
+        defaultValue: Int
+    ): Int = try {
+        prefs.getLong(key, defaultValue.toLong()).toInt()
+    } catch (_: ClassCastException) {
+        prefs.getInt(key, defaultValue)
+    }
+
+    private fun readPrayerOffsets(
+        prefs: android.content.SharedPreferences
+    ): Map<String, Int> = mapOf(
+        "fajr" to readFlutterInt(prefs, "flutter.minar_offset_fajr", 0).coerceIn(-15, 15),
+        "sunrise" to readFlutterInt(prefs, "flutter.minar_offset_sunrise", 0).coerceIn(-15, 15),
+        "dhuhr" to readFlutterInt(prefs, "flutter.minar_offset_dhuhr", 0).coerceIn(-15, 15),
+        "asr" to readFlutterInt(prefs, "flutter.minar_offset_asr", 0).coerceIn(-15, 15),
+        "maghrib" to readFlutterInt(prefs, "flutter.minar_offset_maghrib", 0).coerceIn(-15, 15),
+        "isha" to readFlutterInt(prefs, "flutter.minar_offset_isha", 0).coerceIn(-15, 15)
+    )
+
+    private fun applyOffsets(days: List<ParsedDay>, offsets: Map<String, Int>): List<ParsedDay> {
+        if (offsets.values.all { it == 0 }) return days
+        return days.map { day ->
+            day.copy(prayers = day.prayers.map { p ->
+                val shift = offsets[p.id] ?: 0
+                if (shift == 0) p else {
+                    val cal = Calendar.getInstance().apply {
+                        timeInMillis = p.timestamp + shift * 60_000L
+                    }
+                    p.copy(
+                        time = String.format(
+                            Locale.US,
+                            "%02d:%02d",
+                            cal.get(Calendar.HOUR_OF_DAY),
+                            cal.get(Calendar.MINUTE)
+                        ),
+                        timestamp = cal.timeInMillis
+                    )
+                }
+            })
+        }
     }
 
     private fun readFlutterDouble(
@@ -327,23 +371,32 @@ class ScheduleRefreshWorker(
         country: String,
         lat: Double?,
         lon: Double?,
-        methodId: Int
+        methodId: Int,
+        asrSchool: Int = 0,
+        highLatRule: Int = 0
     ): List<ParsedDay>? {
         val cal = Calendar.getInstance()
         val year = cal.get(Calendar.YEAR)
         val month = cal.get(Calendar.MONTH) + 1
         val todayDay = cal.get(Calendar.DAY_OF_MONTH)
 
+        val extra = buildString {
+            append("&school=").append(if (asrSchool == 1) 1 else 0)
+            if (highLatRule in 1..3) {
+                append("&latitudeAdjustmentMethod=").append(highLatRule)
+            }
+        }
+
         val url = if (lat != null && lon != null) {
             String.format(
                 Locale.US,
-                "https://api.aladhan.com/v1/calendar/%d/%d?latitude=%.5f&longitude=%.5f&method=%d",
-                year, month, lat, lon, methodId
+                "https://api.aladhan.com/v1/calendar/%d/%d?latitude=%.5f&longitude=%.5f&method=%d%s",
+                year, month, lat, lon, methodId, extra
             )
         } else {
             val encCity = URLEncoder.encode(city, "UTF-8")
             val encCountry = URLEncoder.encode(country, "UTF-8")
-            "https://api.aladhan.com/v1/calendarByCity/$year/$month?city=$encCity&country=$encCountry&method=$methodId"
+            "https://api.aladhan.com/v1/calendarByCity/$year/$month?city=$encCity&country=$encCountry&method=$methodId$extra"
         }
 
         val json = httpGetJson(url) ?: return null

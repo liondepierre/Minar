@@ -1,0 +1,5 @@
+Minar 1.5.1
+• Flere globale beregningsmetoder
+• Asr-madhhab og regler for høje breddegrader
+• Minutjustering pr. bøn med nulstilling
+• Bedre widget-tekststørrelse og etiketter

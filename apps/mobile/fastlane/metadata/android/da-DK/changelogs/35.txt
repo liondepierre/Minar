@@ -1,0 +1,4 @@
+Minar 1.5.2
+• Nydesignede vælgere som bundark
+• Afbalanceret 3×2 gitter til bønnepåmindelser
+• Forbedret række til påmindelse før bøn

@@ -1,0 +1,5 @@
+Minar 1.5.1
+• Weitere globale Berechnungsmethoden
+• Asr-Rechtsschule & Regeln für hohe Breiten
+• Minutengenaue Anpassung je Gebet mit Reset
+• Verbesserte Widget-Textgröße & Beschriftungen

@@ -1,0 +1,4 @@
+Minar 1.5.2
+• Redesigned pickers as clean bottom sheets
+• Balanced 3×2 prayer alert controls
+• Refined pre-prayer reminder row & switches

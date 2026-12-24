@@ -6,6 +6,7 @@ class PrayerTile extends StatelessWidget {
   final PrayerItem item;
   final bool isNext;
   final bool useTurkish;
+  final String? language;
   final String? timeRemaining;
   final bool zoomEnhanced;
 
@@ -14,15 +15,18 @@ class PrayerTile extends StatelessWidget {
     required this.item,
     required this.isNext,
     required this.useTurkish,
+    this.language,
     this.timeRemaining,
     this.zoomEnhanced = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final name = item.type.displayName(useTurkish: useTurkish);
-    final secondary =
-        useTurkish ? item.type.englishName : item.type.turkishName;
+    final name =
+        item.type.displayName(useTurkish: useTurkish, language: language);
+    final secondary = useTurkish
+        ? item.type.englishName
+        : (language == 'ar' ? item.type.englishName : item.type.arabicName);
 
     return Container(
       padding: EdgeInsets.symmetric(

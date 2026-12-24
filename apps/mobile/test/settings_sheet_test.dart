@@ -133,10 +133,11 @@ void main() {
     controller.notifyListeners();
     await tester.pump();
     expect(find.text('Pinned notification style'), findsOneWidget);
+    await tester.ensureVisible(find.text('Next prayer'));
     await tester.tap(find.text('Next prayer'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('All prayer times').last);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(controller.pinnedNotificationStyle, 'schedule');
     await tester.ensureVisible(find.text('Sky Blue'));
     await tester.tap(find.text('Sky Blue'));

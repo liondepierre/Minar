@@ -158,13 +158,17 @@ object PinnedNotificationHandler {
 
     private fun label(prayer: Prayer, format: String): String = when (format) {
         "turkish" -> prayer.tr
+        "english" -> prayer.en
+        "arabic_only" -> prayer.ar
+        "english_arabic" -> "${prayer.en} (${prayer.ar})"
         "arabic" -> "${prayer.tr} (${prayer.ar})"
         else -> "${prayer.tr} (${prayer.en})"
     }
 
     private fun slotLabel(prayer: Prayer, format: String, useTurkish: Boolean): String = when (format) {
-        "arabic" -> prayer.ar
+        "arabic", "arabic_only" -> prayer.ar
         "turkish" -> prayer.tr
+        "english", "english_arabic" -> prayer.en
         else -> if (useTurkish) prayer.tr else prayer.en
     }
 

@@ -1,0 +1,4 @@
+Minar 1.5.2
+• Neu gestaltete Auswahlmenüs als Bottom Sheets
+• Ausgewogenes 3×2-Raster für Gebetsalarme
+• Überarbeitete Vorab-Erinnerung & Schalter

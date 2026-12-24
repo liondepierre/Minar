@@ -39,9 +39,11 @@ class CountdownCard extends StatelessWidget {
     }
 
     final item = nextPrayer!.item;
-    final name = item.type.displayName(useTurkish: useTurkish);
-    final secondary =
-        useTurkish ? item.type.englishName : item.type.turkishName;
+    final lang = strings?.code;
+    final name = item.type.displayName(useTurkish: useTurkish, language: lang);
+    final secondary = useTurkish
+        ? item.type.englishName
+        : (lang == 'ar' ? item.type.englishName : null);
 
     return Container(
       width: double.infinity,
@@ -115,15 +117,17 @@ class CountdownCard extends StatelessWidget {
                           letterSpacing: -0.5,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '($secondary)',
-                        style: TextStyle(
-                          color: MinarTheme.textSecondary,
-                          fontSize: zoomEnhanced ? 17 : 13,
-                          fontWeight: FontWeight.w400,
+                      if (secondary != null) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          '($secondary)',
+                          style: TextStyle(
+                            color: MinarTheme.textSecondary,
+                            fontSize: zoomEnhanced ? 17 : 13,
+                            fontWeight: FontWeight.w400,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),

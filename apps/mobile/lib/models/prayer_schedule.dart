@@ -13,6 +13,14 @@ class PrayerItem {
     required this.dateTime,
   });
 
+  PrayerItem withOffset(int minutes) {
+    if (minutes == 0) return this;
+    final shifted = dateTime.add(Duration(minutes: minutes));
+    final formatted =
+        '${shifted.hour.toString().padLeft(2, '0')}:${shifted.minute.toString().padLeft(2, '0')}';
+    return PrayerItem(type: type, time: formatted, dateTime: shifted);
+  }
+
   Map<String, dynamic> toJson() => {
         'type': type.englishName,
         'time': time,
@@ -83,6 +91,21 @@ class PrayerSchedule {
     if (date != null) return date!;
     if (items.isNotEmpty) return items.first.dateTime;
     return DateTime.now();
+  }
+
+  PrayerSchedule withOffsets(Map<PrayerType, int> offsets) {
+    if (offsets.values.every((v) => v == 0)) return this;
+    return PrayerSchedule(
+      city: city,
+      country: country,
+      method: method,
+      hijriDate: hijriDate,
+      gregorianDate: gregorianDate,
+      date: date,
+      items: [
+        for (final item in items) item.withOffset(offsets[item.type] ?? 0),
+      ],
+    );
   }
 
   bool isSameDay(DateTime other) {

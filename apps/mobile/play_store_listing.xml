@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <storeListing
     package="com.minar.app"
-    version="1.5.0"
-    build="33">
+    version="1.5.2"
+    build="35">
   <locale code="en-US">
     <title>Minar - Prayer Times</title>
     <shortDescription>Ad-free prayer times, widgets, Qibla and offline schedules.</shortDescription>
@@ -35,13 +35,10 @@ Also included
 • Five app languages
 
 Minar is designed to answer "What is the next prayer?" with no distractions.</fullDescription>
-    <releaseNotes>Minar 1.5.0
-• Per-prayer alert controls
-• Optional pre-prayer reminders
-• Alarm and widget health status
-• Privacy-safe feedback diagnostics
-• One-screen first-launch setup
-• Automatic background schedule refresh</releaseNotes>
+    <releaseNotes>Minar 1.5.2
+• Redesigned pickers as clean bottom sheets
+• Balanced 3×2 prayer alert controls
+• Refined pre-prayer reminder row &amp; switches</releaseNotes>
   </locale>
   <locale code="tr-TR">
     <title>Minar - Namaz Vakitleri</title>
@@ -58,13 +55,10 @@ Minar is designed to answer "What is the next prayer?" with no distractions.</fu
 • Hesap, reklam veya analiz olmadan
 
 Minar, dikkatinizi dağıtmadan yalnızca bir sonraki namaz vakitini sade biçimde gösterir.</fullDescription>
-    <releaseNotes>Minar 1.5.0
-• Vakit bazlı bildirim ayarları
-• Vakit öncesi hatırlatmalar
-• Bildirim ve widget sağlık durumu
-• Gizlilik dostu tanılama
-• Tek ekranlı ilk açılış kurulumu
-• Otomatik arka plan takvim yenileme</releaseNotes>
+    <releaseNotes>Minar 1.5.2
+• Seçiciler modern alt sayfalara yenilendi
+• Dengeli 3×2 vakit bildirim düğmeleri
+• Gelişmiş vakit öncesi hatırlatma satırı</releaseNotes>
   </locale>
   <locale code="da-DK">
     <title>Minar - Bønnetider</title>
@@ -81,13 +75,10 @@ Minar, dikkatinizi dağıtmadan yalnızca bir sonraki namaz vakitini sade biçim
 • Ingen konto, annoncer eller analyser
 
 Minar viser den næste bøn uden distraktioner.</fullDescription>
-    <releaseNotes>Minar 1.5.0
-• Påmindelser pr. bøn
-• Valgfri påmindelser før bøn
-• Status for alarmer og widgets
-• Privatlivssikker diagnostik
-• Første opsætning på én skærm
-• Automatisk baggrundsopdatering</releaseNotes>
+    <releaseNotes>Minar 1.5.2
+• Nydesignede vælgere som bundark
+• Afbalanceret 3×2 gitter til bønnepåmindelser
+• Forbedret række til påmindelse før bøn</releaseNotes>
   </locale>
   <locale code="de-DE">
     <title>Minar - Gebetszeiten</title>
@@ -104,13 +95,10 @@ Minar viser den næste bøn uden distraktioner.</fullDescription>
 • Kein Konto, keine Werbung und keine Analytik
 
 Minar zeigt die nächste Gebetszeit ohne Ablenkung.</fullDescription>
-    <releaseNotes>Minar 1.5.0
-• Benachrichtigungen je Gebet
-• Vorab-Erinnerungen
-• Alarm- und Widget-Status
-• Datenschutzfreundliche Diagnose
-• Einrichtung auf einem Bildschirm
-• Automatische Hintergrundaktualisierung</releaseNotes>
+    <releaseNotes>Minar 1.5.2
+• Neu gestaltete Auswahlmenüs als Bottom Sheets
+• Ausgewogenes 3×2-Raster für Gebetsalarme
+• Überarbeitete Vorab-Erinnerung &amp; Schalter</releaseNotes>
   </locale>
   <locale code="ar">
     <title>مِنارة - مواقيت الصلاة</title>
@@ -127,12 +115,9 @@ Minar zeigt die nächste Gebetszeit ohne Ablenkung.</fullDescription>
 • بلا حساب أو إعلانات أو تحليلات
 
 منارة مصمم لعرض الصلاة القادمة بدون مشتتات.</fullDescription>
-    <releaseNotes>منارة 1.5.0
-• تنبيهات منفصلة لكل صلاة
-• تذكيرات قبل الصلاة
-• حالة التنبيهات والويدجت
-• تشخيص يحافظ على الخصوصية
-• إعداد أولي في شاشة واحدة
-• تحديث جدول المواقيت بالخلفية</releaseNotes>
+    <releaseNotes>منارة 1.5.2
+• تصميم جديد لقوائم الاختيار السفلية
+• شبكة متناسقة 3×2 لتنبيهات الصلوات
+• تحسين صف التذكير قبل الصلاة</releaseNotes>
   </locale>
 </storeListing>
