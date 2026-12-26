@@ -53,11 +53,6 @@ class WeeklySchedule {
     return today;
   }
 
-  PrayerSchedule getDay(int index) {
-    if (index >= 0 && index < days.length) return days[index];
-    return today;
-  }
-
   NextPrayer? nextPrayer([DateTime? currentTime]) {
     final now = currentTime ?? DateTime.now();
     final today = days.where((day) => day.isSameDay(now)).firstOrNull;
