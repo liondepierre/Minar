@@ -86,6 +86,7 @@ def generate_icons(src_icon_path, res_dir):
         print(f"Generated {dir_name}: fg={fg_size}x{fg_size}, legacy={leg_size}x{leg_size}")
 
 if __name__ == '__main__':
-    src = '/Users/yma/dev/minar_mobile/assets/icon/app_icon.png'
-    res = '/Users/yma/dev/minar_mobile/android/app/src/main/res'
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    src = os.path.normpath(os.path.join(script_dir, '..', '..', '..', 'shared', 'branding', 'AppIcon.png'))
+    res = os.path.normpath(os.path.join(script_dir, '..', 'android', 'app', 'src', 'main', 'res'))
     generate_icons(src, res)

@@ -12,21 +12,34 @@ on:
       - 'apps/mobile/**'
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.50.0'
           channel: 'stable'
           cache: true
-      - name: Install dependencies & run tests
+      - name: Install dependencies, analyze & test
         run: |
           cd apps/mobile
           flutter pub get
+          flutter analyze
           flutter test
-      - name: Build Android APK
+      - name: Configure Android build
         run: |
           cd apps/mobile
-          flutter build apk --debug
+          flutter build apk --config-only --release --flavor direct
+      - name: Run Android JVM unit tests & verify release builds
+        run: |
+          cd apps/mobile/android
+          ./gradlew :app:testDirectDebugUnitTest :app:assembleDirectRelease :app:assemblePlayRelease -PallowDebugSigning=true

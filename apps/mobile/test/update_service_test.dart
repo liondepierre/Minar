@@ -27,7 +27,7 @@ void main() {
           client: MockClient(
               (_) async => http.Response.bytes([0x50, 0x4b, 3, 4, 5, 6], 200)));
       final file = await service.downloadApk(cache, release);
-      expect(file.path, endsWith('minar-update-1.3.1-16.apk'));
+      expect(file.path, endsWith('updates/minar-update-1.3.1-16.apk'));
       expect((await service.cachedApk(cache, release))?.path, file.path);
       const sameVersionOtherBuild = MinarRelease(
           version: '1.3.1', build: 17, releaseUrl: '', notes: '', apkSize: 6);
@@ -39,7 +39,8 @@ void main() {
     });
 
     test('replaces an existing cached APK when retrying', () async {
-      final existing = File('${cache.path}/minar-update-1.3.1-16.apk');
+      final existing = File('${cache.path}/updates/minar-update-1.3.1-16.apk');
+      await existing.parent.create(recursive: true);
       await existing.writeAsBytes([0, 0, 0, 0]);
       final service = UpdateService(
           client: MockClient(
@@ -64,7 +65,8 @@ void main() {
             throwsA(isA<UpdateCheckException>()));
         expect(await service.cachedApk(cache, release), isNull);
         expect(
-            await File('${cache.path}/minar-update-1.3.1-16.apk.part').exists(),
+            await File('${cache.path}/updates/minar-update-1.3.1-16.apk.part')
+                .exists(),
             isFalse);
         service.close();
       }

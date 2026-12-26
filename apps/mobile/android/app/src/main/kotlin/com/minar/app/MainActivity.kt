@@ -686,7 +686,8 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     private fun isValidUpdate(filePath: String, version: String): Boolean {
         return try {
             val file = java.io.File(filePath).canonicalFile
-            if (file.parentFile != cacheDir.canonicalFile || !file.isFile) return false
+            val updatesDir = java.io.File(cacheDir, "updates").canonicalFile
+            if (file.parentFile != updatesDir || !file.isFile) return false
             val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
             val archive = packageManager.getPackageArchiveInfo(file.path, flags) ?: return false
             val installed = packageManager.getPackageInfo(packageName, flags)

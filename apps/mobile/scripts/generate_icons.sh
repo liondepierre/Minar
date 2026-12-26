@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-SRC_ICON="$(dirname "$0")/../assets/icon/app_icon.png"
+SRC_ICON="$(dirname "$0")/../../../shared/branding/AppIcon.png"
 RES_DIR="$(dirname "$0")/../android/app/src/main/res"
 IOS_DIR="$(dirname "$0")/../ios/Runner/Assets.xcassets/AppIcon.appiconset"
 

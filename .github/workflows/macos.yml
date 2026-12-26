@@ -12,12 +12,16 @@ on:
       - 'apps/macos-menubar/**'
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - name: Build macOS App
+      - name: Test & build macOS App
         run: |
           cd apps/macos-menubar
+          swift test
           swift build -c release

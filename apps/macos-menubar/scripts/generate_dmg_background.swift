@@ -4,11 +4,27 @@ let width: CGFloat = 540
 let height: CGFloat = 340
 let scale: CGFloat = 2.0 // Retina 2x
 
-let size = NSSize(width: width * scale, height: height * scale)
-let image = NSImage(size: size)
+let pixelWidth = Int(width * scale)
+let pixelHeight = Int(height * scale)
 
-image.lockFocus()
-guard let ctx = NSGraphicsContext.current?.cgContext else { exit(1) }
+guard let rep = NSBitmapImageRep(
+    bitmapDataPlanes: nil,
+    pixelsWide: pixelWidth,
+    pixelsHigh: pixelHeight,
+    bitsPerSample: 8,
+    samplesPerPixel: 4,
+    hasAlpha: true,
+    isPlanar: false,
+    colorSpaceName: .deviceRGB,
+    bytesPerRow: 0,
+    bitsPerPixel: 0
+), let graphicsContext = NSGraphicsContext(bitmapImageRep: rep) else {
+    exit(1)
+}
+
+NSGraphicsContext.saveGraphicsState()
+NSGraphicsContext.current = graphicsContext
+let ctx = graphicsContext.cgContext
 
 ctx.scaleBy(x: scale, y: scale)
 ctx.setAllowsAntialiasing(true)
@@ -63,11 +79,10 @@ borderPath.lineWidth = 1
 NSColor(calibratedWhite: 1.0, alpha: 0.10).setStroke()
 borderPath.stroke()
 
-image.unlockFocus()
+ctx.flush()
+NSGraphicsContext.restoreGraphicsState()
 
-guard let tiff = image.tiffRepresentation,
-      let rep = NSBitmapImageRep(data: tiff),
-      let png = rep.representation(using: .png, properties: [:]) else {
+guard let png = rep.representation(using: .png, properties: [:]) else {
     exit(1)
 }
 

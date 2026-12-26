@@ -197,8 +197,8 @@ class UpdateService {
     );
   }
 
-  File _apkFile(Directory cache, MinarRelease release) =>
-      File('${cache.path}/minar-update-${release.version}-${release.build}.apk');
+  File _apkFile(Directory cache, MinarRelease release) => File(
+      '${cache.path}/updates/minar-update-${release.version}-${release.build}.apk');
 
   Future<File?> cachedApk(Directory cache, MinarRelease release) async {
     final file = _apkFile(cache, release);
@@ -234,6 +234,7 @@ class UpdateService {
     }
     final file = _apkFile(cache, release);
     final partial = File('${file.path}.part');
+    await partial.parent.create(recursive: true);
     try {
       final response = await _client
           .send(http.Request('GET', Uri.parse(url)))

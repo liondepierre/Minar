@@ -17,6 +17,8 @@ DerivedData/
 **/android/key.properties
 *.jks
 *.keystore
+*.apk
+*.aab
 
 # Flutter / Dart
 .dart_tool/

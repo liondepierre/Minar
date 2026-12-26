@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#0C1424</color>
-    <color name="horizon_surface">#F5F7F3</color>
-    <color name="horizon_ink">#F3F5F8</color>
-    <color name="horizon_muted">#B2C0D0</color>
-    <color name="horizon_accent">#E8C582</color>
-    <color name="horizon_line">#354258</color>
-    <color name="horizon_on_accent_muted">#21332E</color>
     <color name="notif_text">#111827</color>
     <color name="notif_time">#334155</color>
     <color name="notif_muted">#5B677B</color>

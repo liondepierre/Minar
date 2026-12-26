@@ -1,10 +1,25 @@
 import AppKit
 
-let size = NSSize(width: 1024, height: 1024)
-let image = NSImage(size: size)
+let pixelSize = 1024
 
-image.lockFocus()
-guard let ctx = NSGraphicsContext.current?.cgContext else { exit(1) }
+guard let rep = NSBitmapImageRep(
+    bitmapDataPlanes: nil,
+    pixelsWide: pixelSize,
+    pixelsHigh: pixelSize,
+    bitsPerSample: 8,
+    samplesPerPixel: 4,
+    hasAlpha: true,
+    isPlanar: false,
+    colorSpaceName: .deviceRGB,
+    bytesPerRow: 0,
+    bitsPerPixel: 0
+), let graphicsContext = NSGraphicsContext(bitmapImageRep: rep) else {
+    exit(1)
+}
+
+NSGraphicsContext.saveGraphicsState()
+NSGraphicsContext.current = graphicsContext
+let ctx = graphicsContext.cgContext
 
 // Enable high quality antialiasing
 ctx.setAllowsAntialiasing(true)
@@ -130,12 +145,11 @@ squirclePath.stroke()
 
 ctx.restoreGState() // End squircle clip
 
-image.unlockFocus()
+ctx.flush()
+NSGraphicsContext.restoreGraphicsState()
 
 // Save to 1024x1024 PNG
-guard let tiff = image.tiffRepresentation,
-      let rep = NSBitmapImageRep(data: tiff),
-      let png = rep.representation(using: .png, properties: [:]) else {
+guard let png = rep.representation(using: .png, properties: [:]) else {
     exit(1)
 }
 try png.write(to: URL(fileURLWithPath: "/tmp/icon_1024.png"))

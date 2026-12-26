@@ -56,13 +56,13 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
         coreLibraryDesugaringEnabled true
     }
 
     kotlinOptions {
-        jvmTarget = '1.8'
+        jvmTarget = '17'
     }
 
     defaultConfig {
@@ -86,11 +86,34 @@ android {
 
     buildTypes {
         release {
-            signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+            def allowDebugSigning = project.findProperty('allowDebugSigning')?.toString()?.toBoolean() ?: false
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            } else if (allowDebugSigning) {
+                signingConfig signingConfigs.debug
+            }
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def allowDebugSigning = project.findProperty('allowDebugSigning')?.toString()?.toBoolean() ?: false
+    def runningReleaseBuild = taskGraph.allTasks.any { task ->
+        task.project == project &&
+        task.name.toLowerCase().contains('release') &&
+        (task.name.startsWith('assemble') ||
+         task.name.startsWith('bundle') ||
+         task.name.startsWith('package') ||
+         task.name.startsWith('sign'))
+    }
+    if (runningReleaseBuild && !keystorePropertiesFile.exists() && !allowDebugSigning) {
+        throw new GradleException(
+            "Missing android/key.properties for release build. " +
+            "Provide key.properties or pass -PallowDebugSigning=true explicitly."
+        )
     }
 }
 
