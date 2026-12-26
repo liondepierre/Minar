@@ -1,6 +1,6 @@
 import Foundation
 
-public enum CalculationMethod: Int, CaseIterable, Identifiable, Codable {
+public enum CalculationMethod: Int, CaseIterable, Identifiable, Codable, Sendable {
     case diyanet = 13 // Diyanet İşleri Başkanlığı (Turkey) - Default
     case mwl = 3      // Muslim World League
     case isna = 2     // Islamic Society of North America
@@ -20,7 +20,7 @@ public enum CalculationMethod: Int, CaseIterable, Identifiable, Codable {
     }
 }
 
-public enum PrayerNamingStyle: String, CaseIterable, Identifiable, Codable {
+public enum PrayerNamingStyle: String, CaseIterable, Identifiable, Codable, Sendable {
     case turkish = "turkish"
     case arabic = "arabic"
 
@@ -34,7 +34,7 @@ public enum PrayerNamingStyle: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-public enum Prayer: String, CaseIterable, Identifiable, Codable {
+public enum Prayer: String, CaseIterable, Identifiable, Codable, Sendable {
     case fajr = "Fajr"
     case sunrise = "Sunrise"
     case dhuhr = "Dhuhr"
@@ -74,14 +74,14 @@ public enum Prayer: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-public struct PrayerItem: Identifiable, Codable {
+public struct PrayerItem: Identifiable, Codable, Sendable {
     public var id: String { prayer.rawValue }
     public let prayer: Prayer
     public let time: String // "04:57"
     public let date: Date
 }
 
-public struct PrayerSchedule: Codable {
+public struct PrayerSchedule: Codable, Sendable {
     public let city: String
     public let country: String
     public let method: CalculationMethod

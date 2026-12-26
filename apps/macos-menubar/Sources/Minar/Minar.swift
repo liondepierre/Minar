@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import MinarCore
 import ServiceManagement
 
 @main
@@ -42,10 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private var launchAtLogin: Bool {
-        get { SMAppService.mainApp.status == .enabled }
-        set {
-            try? newValue ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-        }
+        SMAppService.mainApp.status == .enabled
     }
 
     private var currentSchedule: PrayerSchedule?
@@ -55,6 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var nextRetryDate: Date?
     /// Which prayer is currently shown as "next" — used to avoid rebuilding the menu when only the countdown changes.
     private var lastHighlightedPrayer: Prayer?
+    private var lastStatusTitle: String?
+    private var workspaceObservers: [NSObjectProtocol] = []
+    private var notificationObservers: [NSObjectProtocol] = []
 
     static func main() {
         let app = NSApplication.shared
@@ -66,69 +67,132 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "🕌 Minar..."
+        setStatusTitle("🕌 Minar...")
 
+        let now = Date()
         if let cached = PrayerService.shared.cachedSchedule() {
             self.currentSchedule = cached
-            if cachedMatchesCurrentSelectionForToday(cached) {
-                self.lastFetchDate = Date()
+            if cachedMatchesCurrentSelectionForToday(cached, at: now) {
+                self.lastFetchDate = now
             }
-            self.updateStatusBarText()
-            self.rebuildMenu()
+            self.updateStatusBarText(at: now, forceMenuRebuild: true)
         }
 
-        fetchIfNewDay()
-        scheduleNextTick()
+        fetchIfNewDay(at: now)
+        scheduleNextTick(from: now)
+        registerObservers()
+    }
 
-        // Wake from sleep: immediately re-evaluate status bar & prayer transition
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.tick()
+    func applicationWillTerminate(_ notification: Notification) {
+        displayTimer?.invalidate()
+        displayTimer = nil
+        fetchTask?.cancel()
+        fetchTask = nil
+        removeObservers()
+    }
+
+    private func registerObservers() {
+        removeObservers()
+
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        workspaceObservers.append(
+            wsCenter.addObserver(
+                forName: NSWorkspace.didWakeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.tick()
+                }
             }
+        )
+
+        let center = NotificationCenter.default
+        let systemNotifications: [Notification.Name] = [
+            .NSSystemClockDidChange,
+            .NSSystemTimeZoneDidChange,
+            .NSCalendarDayChanged,
+        ]
+        for name in systemNotifications {
+            notificationObservers.append(
+                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.handleEnvironmentChange()
+                    }
+                }
+            )
         }
+    }
+
+    private func removeObservers() {
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        for observer in workspaceObservers {
+            wsCenter.removeObserver(observer)
+        }
+        workspaceObservers.removeAll()
+
+        let center = NotificationCenter.default
+        for observer in notificationObservers {
+            center.removeObserver(observer)
+        }
+        notificationObservers.removeAll()
+    }
+
+    private func setStatusTitle(_ title: String) {
+        guard lastStatusTitle != title else { return }
+        lastStatusTitle = title
+        statusItem.button?.title = title
     }
 
     // MARK: - Smart Timer
 
     /// Schedule the next display update at the top of the next minute.
     /// The countdown shows whole minutes, so updating more often wastes cycles.
-    private func scheduleNextTick() {
+    private func scheduleNextTick(from now: Date = Date()) {
         displayTimer?.invalidate()
-        // Align to the next whole minute boundary so the countdown flips cleanly
-        let now = Date()
-        let secondsIntoMinute = Calendar.current.component(.second, from: now)
-        let delay = TimeInterval(60 - secondsIntoMinute)
-        displayTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            Task { @MainActor [weak self] in
+        // Align to the next whole minute boundary without sub-second drift.
+        let nextFire = Calendar.current.nextDate(
+            after: now,
+            matching: DateComponents(second: 0),
+            matchingPolicy: .nextTime
+        ) ?? now.addingTimeInterval(60)
+        let delay = max(0.1, nextFire.timeIntervalSince(now))
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
                 self?.tick()
             }
         }
+        timer.tolerance = 2.0
+        RunLoop.main.add(timer, forMode: .common)
+        displayTimer = timer
     }
 
-    private func tick() {
-        updateStatusBarText()
+    private func tick(at now: Date = Date()) {
+        updateStatusBarText(at: now)
         // Re-fetch once per calendar day (prayer times don't change intra-day)
-        fetchIfNewDay()
-        scheduleNextTick()
+        fetchIfNewDay(at: now)
+        scheduleNextTick(from: now)
     }
 
-    private func cachedMatchesCurrentSelectionForToday(_ schedule: PrayerSchedule) -> Bool {
+    private func handleEnvironmentChange() {
+        let now = Date()
+        updateStatusBarText(at: now, forceMenuRebuild: true)
+        fetchIfNewDay(at: now)
+        scheduleNextTick(from: now)
+    }
+
+    private func cachedMatchesCurrentSelectionForToday(_ schedule: PrayerSchedule, at now: Date) -> Bool {
         guard schedule.city.caseInsensitiveCompare(city) == .orderedSame,
               schedule.country.caseInsensitiveCompare(country) == .orderedSame,
               schedule.method == method,
               let firstDate = schedule.items.first?.date else {
             return false
         }
-        return Calendar.current.isDateInToday(firstDate)
+        return Calendar.current.isDate(firstDate, inSameDayAs: now)
     }
 
     /// Fetch from the network only when the calendar day has changed since the last fetch.
-    private func fetchIfNewDay() {
-        let now = Date()
+    private func fetchIfNewDay(at now: Date) {
         if let last = lastFetchDate, Calendar.current.isDate(last, inSameDayAs: now) {
             return
         }
@@ -160,13 +224,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     method: targetMethod
                 )
                 guard !Task.isCancelled else { return }
+                let now = Date()
                 self.currentSchedule = schedule
-                self.lastFetchDate = Date()
+                self.lastFetchDate = now
                 self.retryAttempts = 0
                 self.nextRetryDate = nil
-                self.lastHighlightedPrayer = nil // force menu rebuild
-                self.updateStatusBarText()
-                self.rebuildMenu()
+                self.updateStatusBarText(at: now, forceMenuRebuild: true)
             } catch is CancellationError {
                 return
             } catch {
@@ -176,7 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.retryAttempts += 1
                 self.nextRetryDate = Date().addingTimeInterval(delay)
                 if self.currentSchedule == nil {
-                    self.statusItem.button?.title = "🕌 [Offline]"
+                    self.setStatusTitle("🕌 [Offline]")
                 }
             }
         }
@@ -185,32 +248,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - UI Updates
 
     /// Update only the status bar title text (cheap string assignment).
-    private func updateStatusBarText() {
+    private func updateStatusBarText(at now: Date, forceMenuRebuild: Bool = false) {
         guard let schedule = currentSchedule else {
-            statusItem.button?.title = "🕌 Loading..."
+            setStatusTitle("🕌 Loading...")
             return
         }
 
-        let next = schedule.nextPrayer()
-        if let next = next {
+        if let next = schedule.nextPrayer(at: now) {
             let h = next.remainingMinutes / 60
             let m = next.remainingMinutes % 60
             let timeRemaining = h > 0 ? "\(h)h \(m)m" : "\(m)m"
-            statusItem.button?.title = "🕌 \(next.item.prayer.displayName(style: namingStyle)) \(next.item.time) (\(timeRemaining))"
+            setStatusTitle("🕌 \(next.item.prayer.displayName(style: namingStyle)) \(next.item.time) (\(timeRemaining))")
 
-            // Rebuild the menu only when the highlighted prayer changes (e.g. Dhuhr → Asr)
-            if next.item.prayer != lastHighlightedPrayer {
+            // Rebuild the menu only when forced or when the highlighted prayer changes (e.g. Dhuhr → Asr)
+            if forceMenuRebuild || next.item.prayer != lastHighlightedPrayer {
                 lastHighlightedPrayer = next.item.prayer
-                rebuildMenu()
+                rebuildMenu(at: now)
             }
         } else {
-            statusItem.button?.title = "🕌 Minar"
+            setStatusTitle("🕌 Minar")
+            if forceMenuRebuild || lastHighlightedPrayer != nil {
+                lastHighlightedPrayer = nil
+                rebuildMenu(at: now)
+            }
         }
     }
 
-    private func rebuildMenu() {
+    private func rebuildMenu(at now: Date) {
         guard let schedule = currentSchedule else { return }
-        let now = Date()
         let isPastIsha = schedule.isPastIsha(at: now)
         let nextItem = schedule.nextPrayer(at: now)?.item
         let menu = NSMenu()
@@ -234,7 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem.separator())
 
         // Prayer Times List
-        let displayItems = (isPastIsha && schedule.tomorrowItems != nil) ? schedule.tomorrowItems! : schedule.items
+        let displayItems = isPastIsha ? (schedule.tomorrowItems ?? schedule.items) : schedule.items
         for item in displayItems {
             let isNext = (nextItem?.prayer == item.prayer)
             let prefix = isNext ? "👉 " : "    "
@@ -247,7 +312,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let menuItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             if isNext {
                 let attrTitle = NSMutableAttributedString(string: title)
-                attrTitle.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: 13), range: NSRange(location: 0, length: title.count))
+                let fullRange = NSRange(title.startIndex..<title.endIndex, in: title)
+                attrTitle.addAttribute(.font, value: NSFont.boldSystemFont(ofSize: 13), range: fullRange)
                 menuItem.attributedTitle = attrTitle
             }
             menu.addItem(menuItem)
@@ -319,6 +385,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Actions
 
     @objc private func didSelectAbout() {
+        NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "Minar (مَنَارَة) — v\(appVersion)"
         alert.informativeText = "Lightweight, battery-friendly macOS menu bar app for Islamic prayer times.\n\nPure native Swift, zero tracking, authentic calculation sources.\n\nCreated by YMA."
@@ -370,6 +437,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showUpdateAlert(title: String, message: String, downloadURL: URL?) {
+        NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
@@ -396,22 +464,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func didSelectNamingStyle(_ sender: NSMenuItem) {
         guard let selected = sender.representedObject as? PrayerNamingStyle else { return }
         self.namingStyle = selected
-        updateStatusBarText()
-        rebuildMenu()
+        updateStatusBarText(at: Date(), forceMenuRebuild: true)
     }
 
     @objc private func didToggleLaunchAtLogin() {
-        launchAtLogin = !launchAtLogin
-        rebuildMenu() // refresh checkmark
+        let target = !launchAtLogin
+        do {
+            if target {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+        } catch {
+            NSLog("Minar: Failed to %@ launch at login: %@", target ? "enable" : "disable", error.localizedDescription)
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "Launch at Login"
+            alert.informativeText = "Could not \(target ? "enable" : "disable") Launch at Login: \(error.localizedDescription)"
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+        }
+        rebuildMenu(at: Date()) // refresh checkmark
     }
 
     @objc private func didSelectRefresh() {
-        statusItem.button?.title = "🕌 Updating..."
+        setStatusTitle("🕌 Updating...")
         resetFetchBackoff()
         fetchTimings()
     }
 
     @objc private func didSelectChangeLocation() {
+        NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "Set Prayer Location"
         alert.informativeText = "Enter City and Country (e.g. Tokyo, Japan or Istanbul, Turkey):"
