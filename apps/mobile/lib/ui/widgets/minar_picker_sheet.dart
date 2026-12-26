@@ -24,6 +24,7 @@ Future<T?> showMinarPickerSheet<T>({
   required String title,
   required List<MinarPickerOption<T>> options,
   required T selectedValue,
+  double? zoomScale,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -31,8 +32,8 @@ Future<T?> showMinarPickerSheet<T>({
     enableDrag: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) {
-      final maxHeight = MediaQuery.of(ctx).size.height * 0.65;
-      return Container(
+      final maxHeight = MediaQuery.sizeOf(ctx).height * 0.65;
+      final content = Container(
         constraints: BoxConstraints(maxHeight: maxHeight),
         decoration: BoxDecoration(
           color: MinarTheme.surfaceSolid,
@@ -155,6 +156,13 @@ Future<T?> showMinarPickerSheet<T>({
             ],
           ),
         ),
+      );
+      if (zoomScale == null) return content;
+      return MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(
+          textScaler: TextScaler.linear(zoomScale),
+        ),
+        child: content,
       );
     },
   );

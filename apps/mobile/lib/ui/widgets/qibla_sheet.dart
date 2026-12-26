@@ -9,6 +9,7 @@ import '../../services/qibla_compass_service.dart';
 import '../../state/prayer_controller.dart';
 import '../../utils/qibla.dart';
 import '../theme.dart';
+import 'minar_sheet_scaffold.dart';
 
 /// Minimalist offline Qibla compass modal sheet matching Minar's calm aesthetic.
 class QiblaSheet extends StatefulWidget {
@@ -198,81 +199,19 @@ class _QiblaSheetState extends State<QiblaSheet> with WidgetsBindingObserver {
             heading != null &&
             (_accuracy == 0 || _accuracy == 1);
 
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(c.zoomScale),
+        return MinarSheetScaffold(
+          title: strings.qiblaTitle,
+          zoomScale: c.zoomScale,
+          zoomEnhanced: zoom,
+          closeTooltip: strings.dismiss,
+          headerPadding: const EdgeInsets.fromLTRB(20, 16, 12, 6),
+          scrollPadding: EdgeInsets.fromLTRB(
+            22,
+            4,
+            22,
+            MediaQuery.paddingOf(context).bottom + 24,
           ),
-          child: SafeArea(
-            top: false,
-            bottom: false,
-            child: Padding(
-              padding: EdgeInsets.only(
-                top: (MediaQuery.of(context).size.height *
-                        (zoom ? 0.08 : 0.12))
-                    .clamp(64.0, 130.0),
-              ),
-              child: Material(
-                color: MinarTheme.surfaceSolid,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(24)),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Drag handle + header (matches SettingsSheet)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 12, 6),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Center(
-                            child: Container(
-                              width: 52,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                color:
-                                    MinarTheme.textSecondary.withValues(alpha: 0.4),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  strings.qiblaTitle,
-                                  style: const TextStyle(
-                                    color: MinarTheme.textPrimary,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: strings.dismiss,
-                                onPressed: () => Navigator.of(context).pop(),
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  color: MinarTheme.textSecondary,
-                                  size: 22,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(
-                          22,
-                          4,
-                          22,
-                          MediaQuery.of(context).padding.bottom + 24,
-                        ),
-                        child: Column(
+          child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             // City subtitle
@@ -338,13 +277,6 @@ class _QiblaSheetState extends State<QiblaSheet> with WidgetsBindingObserver {
                             ),
                           ],
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         );
       },
     );
@@ -362,7 +294,7 @@ class _QiblaSheetState extends State<QiblaSheet> with WidgetsBindingObserver {
   }) {
     final rounded = Qibla.roundedDegrees(bearing);
     final cardinal = strings.cardinalLabel(Qibla.cardinalKey(bearing));
-    final screenWidth = MediaQuery.of(context).size.width;
+    final screenWidth = MediaQuery.sizeOf(context).width;
     final dialSize = (screenWidth - 104).clamp(190.0, 260.0);
 
     return Column(

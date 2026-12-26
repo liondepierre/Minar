@@ -1,3 +1,5 @@
+import '../utils/turkish_text.dart';
+
 enum PrayerType {
   fajr('Fajr', 'İmsak', 'الفجر'),
   sunrise('Sunrise', 'Güneş', 'الشروق'),
@@ -18,7 +20,7 @@ enum PrayerType {
   }
 
   static PrayerType fromKey(String key) {
-    switch (key.toLowerCase()) {
+    switch (lowerTurkishSafe(key)) {
       case 'fajr':
       case 'imsak':
         return PrayerType.fajr;

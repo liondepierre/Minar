@@ -180,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                       ),
                                       onPressed: () {
                                         _isQiblaOpen = true;
-                                        showModalBottomSheet(
+                                        showModalBottomSheet<void>(
                                           context: context,
                                           isScrollControlled: true,
                                           enableDrag: true,
@@ -230,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                       ),
                                       onPressed: () {
                                         _isSettingsOpen = true;
-                                        showModalBottomSheet(
+                                        showModalBottomSheet<void>(
                                           context: context,
                                           isScrollControlled: true,
                                           enableDrag: true,
@@ -300,7 +300,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     borderRadius: BorderRadius.circular(8),
                                     onTap: () {
                                       _isHijriOpen = true;
-                                      showModalBottomSheet(
+                                      showModalBottomSheet<void>(
                                         context: context,
                                         isScrollControlled: true,
                                         enableDrag: true,
@@ -368,7 +368,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   color: MinarTheme.surfaceSubtle,
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: MinarTheme.goldWarm.withOpacity(0.3),
+                                    color: MinarTheme.goldWarm
+                                        .withValues(alpha: 0.3),
                                   ),
                                 ),
                                 child: Row(
@@ -420,7 +421,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               onKerahatTap: activeKerahatRemaining != null
                                   ? () {
                                       _isKerahatOpen = true;
-                                      showModalBottomSheet(
+                                      showModalBottomSheet<void>(
                                         context: context,
                                         isScrollControlled: true,
                                         enableDrag: true,
@@ -476,7 +477,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                         c.strings.swipeDays,
                                         style: TextStyle(
                                           color: MinarTheme.goldWarm
-                                              .withOpacity(0.7),
+                                              .withValues(alpha: 0.7),
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -486,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                         Icons.swipe_rounded,
                                         size: 13,
                                         color: MinarTheme.goldWarm
-                                            .withOpacity(0.7),
+                                            .withValues(alpha: 0.7),
                                       ),
                                     ],
                                   ),
@@ -620,7 +621,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     child: Container(
                                       decoration: BoxDecoration(
                                         color: MinarTheme.surfaceSubtle
-                                            .withOpacity(0.35),
+                                            .withValues(alpha: 0.35),
                                         borderRadius: BorderRadius.circular(16),
                                         border: Border.all(
                                             color: MinarTheme.borderFaint),
@@ -648,7 +649,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                                 if (index <
                                                     daySchedule.items.length -
                                                         1)
-                                                  Divider(
+                                                  const Divider(
                                                     height: 1,
                                                     thickness: 0.6,
                                                     indent: 14,
@@ -686,7 +687,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 c.strings.timeAdjustmentsActive,
                             ].join(' · '),
                             style: TextStyle(
-                              color: MinarTheme.textSecondary.withOpacity(0.5),
+                              color: MinarTheme.textSecondary
+                                  .withValues(alpha: 0.5),
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
                               letterSpacing: 0.4,

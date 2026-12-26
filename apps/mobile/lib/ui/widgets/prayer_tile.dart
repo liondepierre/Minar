@@ -7,7 +7,6 @@ class PrayerTile extends StatelessWidget {
   final bool isNext;
   final bool useTurkish;
   final String? language;
-  final String? timeRemaining;
   final bool zoomEnhanced;
 
   const PrayerTile({
@@ -16,7 +15,6 @@ class PrayerTile extends StatelessWidget {
     required this.isNext,
     required this.useTurkish,
     this.language,
-    this.timeRemaining,
     this.zoomEnhanced = false,
   });
 
@@ -35,7 +33,7 @@ class PrayerTile extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: isNext
-            ? MinarTheme.surfaceSubtle.withOpacity(0.4)
+            ? MinarTheme.surfaceSubtle.withValues(alpha: 0.4)
             : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
       ),
@@ -69,7 +67,7 @@ class PrayerTile extends StatelessWidget {
                   Text(
                     secondary,
                     style: TextStyle(
-                      color: MinarTheme.textSecondary.withOpacity(0.6),
+                      color: MinarTheme.textSecondary.withValues(alpha: 0.6),
                       fontSize: zoomEnhanced ? 15 : 12,
                     ),
                   ),

@@ -11,7 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   group('HijriEvents JDN conversion and parsing', () {
     test('round-trips Gregorian <-> Hijri cleanly across decades', () {
-      var date = DateTime.utc(2000, 1, 1);
+      final date = DateTime.utc(2000, 1, 1);
       for (var i = 0; i < 15000; i += 37) {
         final target = date.add(Duration(days: i));
         final hijri = HijriEvents.gregorianToHijri(target);

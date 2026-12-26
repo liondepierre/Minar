@@ -96,10 +96,10 @@ void main() {
 
   group('UpdateResult', () {
     test('reports newer release version', () {
-      final result = UpdateResult(
+      const result = UpdateResult(
         installedVersion: '1.2.3',
         installedBuild: 14,
-        release: const MinarRelease(
+        release: MinarRelease(
           version: '1.3.0',
           build: 15,
           releaseUrl: 'https://example.com/release',
@@ -111,10 +111,10 @@ void main() {
     });
 
     test('reports equal version and build as up to date', () {
-      final result = UpdateResult(
+      const result = UpdateResult(
         installedVersion: '1.2.3',
         installedBuild: 14,
-        release: const MinarRelease(
+        release: MinarRelease(
           version: '1.2.3',
           build: 14,
           releaseUrl: 'https://example.com/release',
@@ -126,10 +126,10 @@ void main() {
     });
 
     test('uses build number when normalized version tuples match', () {
-      final result = UpdateResult(
+      const result = UpdateResult(
         installedVersion: '1.2',
         installedBuild: 14,
-        release: const MinarRelease(
+        release: MinarRelease(
           version: '1.2.0',
           build: 15,
           releaseUrl: 'https://example.com/release',

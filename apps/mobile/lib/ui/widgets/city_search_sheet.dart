@@ -463,9 +463,8 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final s = c.strings;
-    final media = MediaQuery.of(context);
-    final bottomInset = media.viewInsets.bottom;
-    final maxHeight = media.size.height * 0.85;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
     final isRtl = c.appLanguage == 'ar';
     final query = _query;
     final recent = c.recentCities;
@@ -473,7 +472,7 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
     return Directionality(
       textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
       child: MediaQuery(
-        data: media.copyWith(
+        data: MediaQuery.of(context).copyWith(
           textScaler: TextScaler.linear(c.zoomScale),
         ),
         child: Padding(

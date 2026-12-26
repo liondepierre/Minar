@@ -124,22 +124,6 @@ class AppStrings {
         _ => 'Change',
       };
 
-  String get searchOrChangeCity => switch (code) {
-        'tr' => 'Şehir Ara / Değiştir',
-        'da' => 'Søg / Skift by',
-        'de' => 'Stadt suchen / ändern',
-        'ar' => 'بحث / تغيير المدينة',
-        _ => 'Search / Change City',
-      };
-
-  String get verifiedLocation => switch (code) {
-        'tr' => 'Doğrulanmış konum',
-        'da' => 'Bekræftet placering',
-        'de' => 'Bestätigter Ort',
-        'ar' => 'موقع موثق',
-        _ => 'Verified location',
-      };
-
   String get typeMoreHint => switch (code) {
         'tr' => 'Aramak için en az 2 harf yazın',
         'da' => 'Skriv mindst 2 bogstaver for at søge',
@@ -199,46 +183,6 @@ class AppStrings {
         'de' => 'Bitte suche und wähle eine Stadt aus den Ergebnissen.',
         'ar' => 'ابحث واختر مدينة من النتائج للمتابعة.',
         _ => 'Search and pick a city from the results to continue.',
-      };
-
-  String get selectCountry => switch (code) {
-        'tr' => 'Ülke Seçin',
-        'da' => 'Vælg land',
-        'de' => 'Land wählen',
-        'ar' => 'اختر الدولة',
-        _ => 'Select Country',
-      };
-
-  String get selectCity => switch (code) {
-        'tr' => 'Şehir Seçin',
-        'da' => 'Vælg by',
-        'de' => 'Stadt wählen',
-        'ar' => 'اختر المدينة',
-        _ => 'Select City',
-      };
-
-  String get customCityName => switch (code) {
-        'tr' => 'Özel Şehir Adı',
-        'da' => 'Brugerdefineret bynavn',
-        'de' => 'Eigener Stadtname',
-        'ar' => 'اسم المدينة',
-        _ => 'Custom City Name',
-      };
-
-  String get customCountryName => switch (code) {
-        'tr' => 'Özel Ülke Adı',
-        'da' => 'Brugerdefineret landenavn',
-        'de' => 'Eigener Ländername',
-        'ar' => 'اسم الدولة',
-        _ => 'Custom Country Name',
-      };
-
-  String get applyLocation => switch (code) {
-        'tr' => 'Konumu Uygula',
-        'da' => 'Anvend lokation',
-        'de' => 'Standort anwenden',
-        'ar' => 'تطبيق الموقع',
-        _ => 'Apply Location',
       };
 
   String get calculationMethod => switch (code) {
@@ -707,28 +651,12 @@ class AppStrings {
         _ => 'Synced!',
       };
 
-  String get downloadCompleteReady => switch (code) {
-        'tr' => 'İndirme tamamlandı! Güncellemeye hazır.',
-        'da' => 'Download fuldført! Klar til opdatering.',
-        'de' => 'Download abgeschlossen! Bereit zum Aktualisieren.',
-        'ar' => 'اكتمل التنزيل! جاهز للتحديث.',
-        _ => 'Download complete! Ready to update.',
-      };
-
   String get apply => switch (code) {
         'tr' => 'Uygula',
         'da' => 'Anvend',
         'de' => 'Anwenden',
         'ar' => 'تطبيق',
         _ => 'Apply',
-      };
-
-  String get applyCustomLocation => switch (code) {
-        'tr' => 'Özel Konumu Uygula',
-        'da' => 'Anvend brugerdefineret placering',
-        'de' => 'Benutzerdefinierten Standort anwenden',
-        'ar' => 'تطبيق الموقع المخصص',
-        _ => 'Apply Custom Location',
       };
 
   String get updateCheckFailed => switch (code) {
@@ -849,27 +777,6 @@ class AppStrings {
         'de' => 'Widget-Stil',
         'ar' => 'نمط الأدوات',
         _ => 'Widget style',
-      };
-  String get followAppTheme => switch (code) {
-        'tr' => 'Uygulama temasını kullan',
-        'da' => 'Følg appens tema',
-        'de' => 'App-Design verwenden',
-        'ar' => 'اتباع سمة التطبيق',
-        _ => 'Follow app theme',
-      };
-  String get lightStyle => switch (code) {
-        'tr' => 'Açık',
-        'da' => 'Lys',
-        'de' => 'Hell',
-        'ar' => 'فاتح',
-        _ => 'Light',
-      };
-  String get transparentStyle => switch (code) {
-        'tr' => 'Şeffaf',
-        'da' => 'Gennemsigtig',
-        'de' => 'Transparent',
-        'ar' => 'شفاف',
-        _ => 'Transparent',
       };
   String get widgetHeader => switch (code) {
         'tr' => 'Konum ve tarih başlığını göster',
@@ -1460,6 +1367,36 @@ class AppStrings {
           12 => 'ذو الحجة',
           _ => '',
         },
+      'da' => switch (month) {
+          1 => 'Muharram',
+          2 => 'Safar',
+          3 => 'Rabi\' al-Awwal',
+          4 => 'Rabi\' al-Thani',
+          5 => 'Jumada al-Ula',
+          6 => 'Jumada al-Akhirah',
+          7 => 'Rajab',
+          8 => 'Sha\'ban',
+          9 => 'Ramadan',
+          10 => 'Shawwal',
+          11 => 'Dhu al-Qa\'dah',
+          12 => 'Dhu al-Hijjah',
+          _ => '',
+        },
+      'de' => switch (month) {
+          1 => 'Muharram',
+          2 => 'Safar',
+          3 => 'Rabi\' al-Awwal',
+          4 => 'Rabi\' ath-Thani',
+          5 => 'Dschumada al-Ula',
+          6 => 'Dschumada al-Achira',
+          7 => 'Radschab',
+          8 => 'Scha\'ban',
+          9 => 'Ramadan',
+          10 => 'Schawwal',
+          11 => 'Dhu l-Qa\'da',
+          12 => 'Dhu l-Hiddscha',
+          _ => '',
+        },
       _ => switch (month) {
           1 => 'Muharram',
           2 => 'Safar',
@@ -1770,14 +1707,6 @@ class AppStrings {
         'de' => 'Benachrichtigungen je Gebet',
         'ar' => 'تنبيهات لكل صلاة',
         _ => 'Alerts per prayer',
-      };
-
-  String get prayerAlertsCaption => switch (code) {
-        'tr' => 'Hangi vakitler için bildirim alacağınızı seçin',
-        'da' => 'Vælg hvilke bønnetider der skal give en påmindelse',
-        'de' => 'Wähle, für welche Gebetszeiten du erinnert wirst',
-        'ar' => 'اختر أوقات الصلاة التي تريد التنبيه بها',
-        _ => 'Choose which prayer times trigger an alert',
       };
 
   String get prePrayerReminder => switch (code) {

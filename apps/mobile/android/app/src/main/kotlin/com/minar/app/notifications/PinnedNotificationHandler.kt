@@ -21,6 +21,7 @@ import com.minar.app.MainActivity
 import com.minar.app.R
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.TimeZone
 
 object PinnedNotificationHandler {
     private const val TAG = "MinarPinned"
@@ -36,14 +37,43 @@ object PinnedNotificationHandler {
     const val UNPIN = "com.minar.app.PINNED_UNPIN"
     const val SWIPED = "com.minar.app.PINNED_DISMISS"
 
-    private data class Prayer(
+    internal data class Prayer(
         val timestamp: Long, val tr: String, val en: String, val ar: String,
         val time: String, val alertId: Int
     )
-    private data class Day(val date: Long, val hijri: String, val prayers: List<Prayer>)
-    private data class Snapshot(
+    internal data class Day(val date: Long, val hijri: String, val prayers: List<Prayer>)
+    internal data class Snapshot(
         val today: Day?, val scheduleDay: Day?, val next: Prayer?, val progress: Int, val nextUpdate: Long?
     )
+
+    internal fun selectPinnedSnapshot(
+        days: List<Day>,
+        now: Long,
+        timeZone: TimeZone = TimeZone.getDefault(),
+    ): Snapshot {
+        val calendar = Calendar.getInstance(timeZone).apply { timeInMillis = now }
+        val todayYear = calendar.get(Calendar.YEAR)
+        val todayMonth = calendar.get(Calendar.MONTH)
+        val todayDay = calendar.get(Calendar.DAY_OF_MONTH)
+        val today = days.firstOrNull { day ->
+            calendar.timeInMillis = day.date
+            calendar.get(Calendar.YEAR) == todayYear &&
+                calendar.get(Calendar.MONTH) == todayMonth &&
+                calendar.get(Calendar.DAY_OF_MONTH) == todayDay
+        }
+        val prayers = days.flatMap { it.prayers }.sortedBy { it.timestamp }
+        val nextIndex = prayers.indexOfFirst { it.timestamp > now }
+        val next = prayers.getOrNull(nextIndex)
+        val scheduleDay = days.firstOrNull { day -> day.prayers.any { it.timestamp == next?.timestamp } } ?: today
+        val previous = if (nextIndex > 0) prayers[nextIndex - 1] else null
+        val progress = if (previous != null && next != null && next.timestamp > previous.timestamp) {
+            (((now - previous.timestamp).toDouble() / (next.timestamp - previous.timestamp)) * 100)
+                .toInt().coerceIn(0, 100)
+        } else 0
+        val nextUpdate = (days.map { it.date } + prayers.map { it.timestamp })
+            .filter { it > now }.minOrNull()
+        return Snapshot(today, scheduleDay, next, progress, nextUpdate)
+    }
 
     private fun prefs(context: Context): android.content.SharedPreferences {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -112,28 +142,7 @@ object PinnedNotificationHandler {
                         prayer.getString("time"), prayer.getInt("alertId"))
                 })
         }
-        val calendar = Calendar.getInstance().apply { timeInMillis = now }
-        val todayYear = calendar.get(Calendar.YEAR)
-        val todayMonth = calendar.get(Calendar.MONTH)
-        val todayDay = calendar.get(Calendar.DAY_OF_MONTH)
-        val today = days.firstOrNull { day ->
-            calendar.timeInMillis = day.date
-            calendar.get(Calendar.YEAR) == todayYear &&
-                calendar.get(Calendar.MONTH) == todayMonth &&
-                calendar.get(Calendar.DAY_OF_MONTH) == todayDay
-        }
-        val prayers = days.flatMap { it.prayers }.sortedBy { it.timestamp }
-        val nextIndex = prayers.indexOfFirst { it.timestamp > now }
-        val next = prayers.getOrNull(nextIndex)
-        val scheduleDay = days.firstOrNull { day -> day.prayers.any { it.timestamp == next?.timestamp } } ?: today
-        val previous = if (nextIndex > 0) prayers[nextIndex - 1] else null
-        val progress = if (previous != null && next != null && next.timestamp > previous.timestamp) {
-            (((now - previous.timestamp).toDouble() / (next.timestamp - previous.timestamp)) * 100)
-                .toInt().coerceIn(0, 100)
-        } else 0
-        val nextUpdate = (days.map { it.date } + prayers.map { it.timestamp })
-            .filter { it > now }.minOrNull()
-        return Snapshot(today, scheduleDay, next, progress, nextUpdate)
+        return selectPinnedSnapshot(days, now)
     }
 
     private fun broadcast(context: Context, action: String, prayerEpoch: Long = 0): PendingIntent =

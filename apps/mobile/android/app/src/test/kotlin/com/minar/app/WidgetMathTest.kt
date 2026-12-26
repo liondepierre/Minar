@@ -137,5 +137,32 @@ class WidgetMathTest {
                 nextInterference = true,
             )
         )
+
+        // Negative wrap-around and exact deadband boundaries.
+        assertEquals(2f, angularDiffDeg(-1f, 1f), 0.0001f)
+        assertFalse(
+            shouldEmitCompassReading(
+                lastHeading = 90f,
+                nextHeading = 90.24f,
+                lastTiltDeg = 10.0,
+                nextTiltDeg = 10.99,
+                lastAccuracy = 3,
+                nextAccuracy = 3,
+                lastInterference = false,
+                nextInterference = false,
+            )
+        )
+        assertTrue(
+            shouldEmitCompassReading(
+                lastHeading = 90f,
+                nextHeading = 90.25f,
+                lastTiltDeg = 10.0,
+                nextTiltDeg = 10.0,
+                lastAccuracy = 3,
+                nextAccuracy = 3,
+                lastInterference = false,
+                nextInterference = false,
+            )
+        )
     }
 }

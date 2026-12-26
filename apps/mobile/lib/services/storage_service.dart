@@ -208,8 +208,6 @@ class StorageService {
     _cachedHasOffsets = null;
   }
 
-  bool get hasExplicitTurkishNamesPreference => _prefs.containsKey(_kUseTurkish);
-
   bool get useTurkishNames {
     final explicit = _prefs.getBool(_kUseTurkish);
     if (explicit != null) return explicit;

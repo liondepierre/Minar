@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -325,7 +326,8 @@ void main() {
         return {'version': '1.4.7', 'build': 25, 'isPlayStore': true};
       }
       if (call.method == 'openUrl') {
-        openedUrls.add(call.arguments['url'] as String);
+        final args = call.arguments as Map<Object?, Object?>;
+        openedUrls.add(args['url'] as String);
         return true;
       }
       return null;
@@ -427,5 +429,56 @@ void main() {
 
     expect(permissionsOpened, 1);
     expect(installs, 0);
+  });
+
+  testWidgets('disposing SettingsSheet during pending update check does not throw',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'minar_auto_location': false});
+    final controller = PrayerController(await StorageService.init());
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const system = MethodChannel('com.minar.app/system');
+    messenger.setMockMethodCallHandler(system, (call) async {
+      if (call.method == 'getAppMetadata') {
+        return {
+          'version': '1.4.3',
+          'build': 20,
+          'isPlayStore': false,
+          'allowSelfUpdate': true,
+        };
+      }
+      return null;
+    });
+    final completer = Completer<http.Response>();
+    final service = UpdateService(
+      isAndroid: true,
+      client: MockClient((_) => completer.future),
+    );
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(system, null);
+      service.close();
+      controller.dispose();
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SettingsSheet(controller: controller, updateService: service),
+      ),
+    ));
+    await tester.pump();
+    await tester.tap(find.text('About & updates'));
+    await tester.pump();
+    await tester.tap(find.text('Check for updates'));
+    await tester.pump();
+
+    // Dispose the sheet before the network request finishes.
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    completer.complete(http.Response(
+      '{"tag_name":"v1.4.4","assets":[]}',
+      200,
+    ));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
   });
 }

@@ -45,6 +45,21 @@ void main() {
       expect(Qibla.tryBearingFrom(-91.0, 0.0), isNull);
       expect(Qibla.tryBearingFrom(0.0, 181.0), isNull);
       expect(Qibla.tryBearingFrom(0.0, -181.0), isNull);
+
+      expect(
+        Qibla.distanceToKaabaKm(Qibla.kaabaLatitude, Qibla.kaabaLongitude),
+        closeTo(0.0, 1e-6),
+      );
+      expect(Qibla.distanceToKaabaKm(41.0082, 28.9784), closeTo(2390.0, 30.0));
+      expect(
+        () => Qibla.distanceToKaabaKm(double.nan, 0.0),
+        throwsArgumentError,
+      );
+      expect(
+        () => Qibla.distanceToKaabaKm(0.0, double.infinity),
+        throwsArgumentError,
+      );
+      expect(() => Qibla.distanceToKaabaKm(91.0, 0.0), throwsArgumentError);
     });
 
     test('normalizes degrees, rounds wrap-around, and computes shortest deltas', () {

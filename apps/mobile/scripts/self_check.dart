@@ -1,4 +1,5 @@
 // Standalone self-check verifying Diyanet API parsing and Prayer logic
+// ignore_for_file: avoid_print
 import 'dart:convert';
 import 'dart:io';
 

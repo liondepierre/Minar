@@ -55,7 +55,7 @@ class CountdownCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
       decoration: BoxDecoration(
-        color: MinarTheme.surfaceSubtle.withOpacity(0.55),
+        color: MinarTheme.surfaceSubtle.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: MinarTheme.borderFaint),
       ),
@@ -93,7 +93,7 @@ class CountdownCard extends StatelessWidget {
               Text(
                 item.type.arabicName,
                 style: TextStyle(
-                  color: MinarTheme.goldLight.withOpacity(0.7),
+                  color: MinarTheme.goldLight.withValues(alpha: 0.7),
                   fontSize: zoomEnhanced ? 20 : 16,
                   fontWeight: FontWeight.w400,
                 ),

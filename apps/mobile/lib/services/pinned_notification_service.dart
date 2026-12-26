@@ -43,7 +43,7 @@ class PinnedNotificationService {
       'labelFormat': 'turkish',
       'days': [
         if (targetDay != today)
-          {'date': today.millisecondsSinceEpoch, 'prayers': []},
+          {'date': today.millisecondsSinceEpoch, 'prayers': <Object>[]},
         {
           'date': targetDay.millisecondsSinceEpoch,
           'prayers': [

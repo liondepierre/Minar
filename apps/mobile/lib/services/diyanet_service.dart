@@ -352,32 +352,6 @@ class DiyanetService {
     }
   }
 
-  Future<PrayerSchedule?> fetchTimings({
-    required String city,
-    required String country,
-    String? districtId,
-  }) async {
-    final weekly = await fetchWeeklyTimings(
-      city: city,
-      country: country,
-      districtId: districtId,
-    );
-    return weekly?.effectiveSchedule();
-  }
-
-  Future<PrayerSchedule?> fetchTimingsForTomorrow({
-    required String city,
-    required String country,
-    String? districtId,
-  }) async {
-    final weekly = await fetchWeeklyTimings(
-      city: city,
-      country: country,
-      districtId: districtId,
-    );
-    return weekly?.tomorrow;
-  }
-
   PrayerSchedule? _parseDay(
     Map<String, dynamic> day, {
     required String city,

@@ -143,12 +143,14 @@ void main() {
     expect(prefs['showDualLabels'], isTrue);
     expect(prefs['showArabic'], isFalse);
     expect(prefs['showHijri'], isFalse);
-    final days = payload['days'] as List;
-    final prayers = (days[1] as Map)['prayers'] as List;
-    expect(prayers.first['time'], '06:12');
-    expect(prayers.first['remaining'], 'in 8h 12m');
-    expect(prayers.first['progressPct'], inInclusiveRange(1, 99));
-    expect(prayers[1]['progressPct'], 0);
+    final days = payload['days'] as List<dynamic>;
+    final prayers = (days[1] as Map<String, dynamic>)['prayers'] as List<dynamic>;
+    final first = prayers.first as Map<String, dynamic>;
+    final second = prayers[1] as Map<String, dynamic>;
+    expect(first['time'], '06:12');
+    expect(first['remaining'], 'in 8h 12m');
+    expect(first['progressPct'], inInclusiveRange(1, 99));
+    expect(second['progressPct'], 0);
   });
 
   test('Pinned timetable includes all six localized prayers', () {

@@ -911,64 +911,64 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> setWidgetDualLabels(bool value) async {
     _storage.widgetDualLabels = value;
-    await syncWidgets();
     notifyListeners();
+    await syncWidgets();
   }
 
   Future<void> setWidgetArabic(bool value) async {
     _storage.widgetArabic = value;
-    await syncWidgets();
     notifyListeners();
+    await syncWidgets();
   }
 
   Future<void> setWidgetHijri(bool value) async {
     _storage.widgetHijri = value;
-    await syncWidgets();
     notifyListeners();
+    await syncWidgets();
   }
 
   Future<void> setWidgetStyle(String value) async {
     _storage.widgetStyle = value;
-    await syncWidgets();
     notifyListeners();
+    await syncWidgets();
   }
 
   Future<void> setWidgetAccent(String value) async {
     _storage.widgetAccent = value;
-    await syncWidgets();
     notifyListeners();
+    await syncWidgets();
   }
 
   Future<void> setWidgetShowHeader(bool value) async {
     _storage.widgetShowHeader = value;
-    await syncWidgets();
     notifyListeners();
+    await syncWidgets();
   }
 
   Future<void> setWidgetTextSize(String value) async {
     _storage.widgetTextSize = value;
-    await syncWidgets();
     notifyListeners();
+    await syncWidgets();
   }
 
   Future<void> setWidgetFont(String value) async {
     _storage.widgetFont = value;
-    await syncWidgets();
     notifyListeners();
+    await syncWidgets();
   }
 
   Future<void> setAppTheme(String theme) async {
     _storage.appTheme = theme;
     MinarTheme.applyTheme(theme: theme, accent: appAccent);
-    await syncWidgets();
     notifyListeners();
+    await syncWidgets();
   }
 
   Future<void> setAppAccent(String accent) async {
     _storage.appAccent = accent;
     MinarTheme.applyTheme(theme: appTheme, accent: accent);
-    await syncWidgets();
     notifyListeners();
+    await syncWidgets();
   }
 
   String get appLanguage => _storage.appLanguage;

@@ -1,3 +1,5 @@
+import 'turkish_text.dart';
+
 /// Pure offline tabular Islamic calendar & upcoming Hijri events helper.
 ///
 /// Uses integer Julian Day Number (JDN) arithmetic (civil/Kuwaiti epoch
@@ -386,7 +388,7 @@ class HijriEvents {
   }
 
   static int? _parseMonthNumber(String raw) {
-    final lower = raw.toLowerCase();
+    final lower = lowerTurkishSafe(raw);
 
     // Direct Arabic month check before ASCII transliteration folding.
     final arabicNorm = raw.replaceAll(_arabicTashkeelRegex, '').trim();
@@ -412,7 +414,7 @@ class HijriEvents {
 
     if (folded.startsWith('muhar')) return 1;
     if (folded.startsWith('saf') || folded.startsWith('sefer')) return 2;
-    if (folded.startsWith('shaw') || folded.startsWith('sev')) return 10;
+    if (folded.startsWith('shaw') || folded.startsWith('schaww') || folded.startsWith('sev')) return 10;
     if ((folded.startsWith('rabi') || folded.startsWith('rebi')) &&
         (folded.contains('evvel') ||
             folded.contains('awwal') ||
@@ -423,21 +425,21 @@ class HijriEvents {
         (folded.contains('thani') || folded.contains('sani') || folded.contains('ahir') || folded.contains('akhir'))) {
       return 4;
     }
-    if ((folded.startsWith('jum') || folded.startsWith('cem')) &&
+    if ((folded.startsWith('jum') || folded.startsWith('cem') || folded.startsWith('dschum')) &&
         (folded.contains('ula') || folded.contains('evvel') || folded.contains('awal') || folded.contains('awwal') || folded.contains('first'))) {
       return 5;
     }
-    if ((folded.startsWith('jum') || folded.startsWith('cem')) &&
-        (folded.contains('akhir') || folded.contains('ahir') || folded.contains('thani') || folded.contains('sani') || folded.contains('second'))) {
+    if ((folded.startsWith('jum') || folded.startsWith('cem') || folded.startsWith('dschum')) &&
+        (folded.contains('akhir') || folded.contains('achir') || folded.contains('ahir') || folded.contains('thani') || folded.contains('sani') || folded.contains('second'))) {
       return 6;
     }
-    if (folded.startsWith('raj') || folded.startsWith('rec')) return 7;
-    if (folded.startsWith('sha b') || folded.startsWith('shab') || folded.startsWith('saban')) {
+    if (folded.startsWith('raj') || folded.startsWith('radsch') || folded.startsWith('rec')) return 7;
+    if (folded.startsWith('sha b') || folded.startsWith('shab') || folded.startsWith('schab') || folded.startsWith('saban')) {
       return 8;
     }
     if (folded.startsWith('ram')) return 9;
     if (folded.contains('qad') || folded.contains('kad')) return 11;
-    if (folded.contains('hij') || folded.contains('hic')) return 12;
+    if (folded.contains('hij') || folded.contains('hiddsch') || folded.contains('hic')) return 12;
     return null;
   }
 }

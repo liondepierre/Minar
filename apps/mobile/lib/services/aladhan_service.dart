@@ -108,101 +108,20 @@ class AlAdhanService {
     AsrMadhhab asrMadhhab = AsrMadhhab.standard,
     HighLatitudeRule highLatitudeRule = HighLatitudeRule.auto,
     http.Client? client,
-  }) async {
-    try {
-      final now = DateTime.now();
-      final queryParams = buildQueryParams(
-        method: method,
-        asrMadhhab: asrMadhhab,
-        highLatitudeRule: highLatitudeRule,
-        extra: {
+  }) =>
+      _fetchWeeklyCalendar(
+        endpoint: 'calendar',
+        extraParams: {
           'latitude': latitude.toStringAsFixed(3),
           'longitude': longitude.toStringAsFixed(3),
         },
-      );
-      final uri = Uri.parse('$_baseUrl/calendar/${now.year}/${now.month}')
-          .replace(queryParameters: queryParams);
-
-      final getFn = client != null ? client.get : http.get;
-      final res = await getFn(uri).timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return null;
-
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
-      final data = json['data'] as List<dynamic>?;
-      if (data == null || data.isEmpty) return null;
-
-      final todayDay = now.day;
-      final days = <PrayerSchedule>[];
-
-      for (int i = 0; i < data.length; i++) {
-        final dayData = data[i] as Map<String, dynamic>;
-        final dateObj = dayData['date'] as Map<String, dynamic>?;
-        final gregorianObj = dateObj?['gregorian'] as Map<String, dynamic>?;
-        final dNum = int.tryParse(gregorianObj?['day']?.toString() ?? '');
-
-        if (dNum != null && dNum >= todayDay && days.length < 31) {
-          final target = DateTime(now.year, now.month, dNum);
-          final parsed = _parseAlAdhanResponse(
-            dayData,
-            city: city,
-            country: country,
-            method: method,
-            targetDate: target,
-          );
-          if (parsed != null) days.add(parsed);
-        }
-      }
-
-      // If near end of month, fetch next month's start so we always have a full week
-      if (days.length < 8) {
-        try {
-          final nextMonthDate = DateTime(now.year, now.month + 1, 1);
-          final nextUri = Uri.parse(
-                  '$_baseUrl/calendar/${nextMonthDate.year}/${nextMonthDate.month}')
-              .replace(queryParameters: queryParams);
-          final nextRes =
-              await getFn(nextUri).timeout(const Duration(seconds: 5));
-          if (nextRes.statusCode == 200) {
-            final nextJson = jsonDecode(nextRes.body) as Map<String, dynamic>;
-            final nextData = nextJson['data'] as List<dynamic>?;
-            if (nextData != null) {
-              for (int i = 0; i < nextData.length && days.length < 8; i++) {
-                final dayData = nextData[i] as Map<String, dynamic>;
-                final dateObj = dayData['date'] as Map<String, dynamic>?;
-                final gregorianObj =
-                    dateObj?['gregorian'] as Map<String, dynamic>?;
-                final dNum =
-                    int.tryParse(gregorianObj?['day']?.toString() ?? '');
-                if (dNum != null) {
-                  final target =
-                      DateTime(nextMonthDate.year, nextMonthDate.month, dNum);
-                  final parsed = _parseAlAdhanResponse(
-                    dayData,
-                    city: city,
-                    country: country,
-                    method: method,
-                    targetDate: target,
-                  );
-                  if (parsed != null) days.add(parsed);
-                }
-              }
-            }
-          }
-        } catch (_) {}
-      }
-
-      if (days.isEmpty) return null;
-
-      return WeeklySchedule(
         city: city,
         country: country,
         method: method,
-        days: days,
+        asrMadhhab: asrMadhhab,
+        highLatitudeRule: highLatitudeRule,
+        client: client,
       );
-    } catch (_) {
-      return null;
-    }
-  }
 
   Future<WeeklySchedule?> fetchWeeklyTimings({
     required String city,
@@ -211,6 +130,30 @@ class AlAdhanService {
     AsrMadhhab asrMadhhab = AsrMadhhab.standard,
     HighLatitudeRule highLatitudeRule = HighLatitudeRule.auto,
     http.Client? client,
+  }) =>
+      _fetchWeeklyCalendar(
+        endpoint: 'calendarByCity',
+        extraParams: {
+          'city': city.trim(),
+          'country': country.trim(),
+        },
+        city: city,
+        country: country,
+        method: method,
+        asrMadhhab: asrMadhhab,
+        highLatitudeRule: highLatitudeRule,
+        client: client,
+      );
+
+  Future<WeeklySchedule?> _fetchWeeklyCalendar({
+    required String endpoint,
+    required Map<String, String> extraParams,
+    required String city,
+    required String country,
+    required CalculationMethod method,
+    required AsrMadhhab asrMadhhab,
+    required HighLatitudeRule highLatitudeRule,
+    http.Client? client,
   }) async {
     try {
       final now = DateTime.now();
@@ -218,12 +161,9 @@ class AlAdhanService {
         method: method,
         asrMadhhab: asrMadhhab,
         highLatitudeRule: highLatitudeRule,
-        extra: {
-          'city': city.trim(),
-          'country': country.trim(),
-        },
+        extra: extraParams,
       );
-      final uri = Uri.parse('$_baseUrl/calendarByCity/${now.year}/${now.month}')
+      final uri = Uri.parse('$_baseUrl/$endpoint/${now.year}/${now.month}')
           .replace(queryParameters: queryParams);
 
       final getFn = client != null ? client.get : http.get;
@@ -261,7 +201,7 @@ class AlAdhanService {
         try {
           final nextMonthDate = DateTime(now.year, now.month + 1, 1);
           final nextUri = Uri.parse(
-                  '$_baseUrl/calendarByCity/${nextMonthDate.year}/${nextMonthDate.month}')
+                  '$_baseUrl/$endpoint/${nextMonthDate.year}/${nextMonthDate.month}')
               .replace(queryParameters: queryParams);
           final nextRes =
               await getFn(nextUri).timeout(const Duration(seconds: 5));
@@ -301,113 +241,6 @@ class AlAdhanService {
         country: country,
         method: method,
         days: days,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<PrayerSchedule?> fetchTimingsByCoordinates({
-    required double latitude,
-    required double longitude,
-    required String city,
-    required String country,
-    required CalculationMethod method,
-    AsrMadhhab asrMadhhab = AsrMadhhab.standard,
-    HighLatitudeRule highLatitudeRule = HighLatitudeRule.auto,
-    DateTime? forDate,
-  }) async {
-    final weekly = await fetchWeeklyTimingsByCoordinates(
-      latitude: latitude,
-      longitude: longitude,
-      city: city,
-      country: country,
-      method: method,
-      asrMadhhab: asrMadhhab,
-      highLatitudeRule: highLatitudeRule,
-    );
-    if (weekly != null) return weekly.effectiveSchedule();
-
-    // Fallback single-day call
-    try {
-      final date = forDate ?? DateTime.now();
-      final dd = date.day.toString().padLeft(2, '0');
-      final mm = date.month.toString().padLeft(2, '0');
-      final dateSeg = '$dd-$mm-${date.year}';
-
-      final uri = Uri.parse('$_baseUrl/timings/$dateSeg').replace(
-        queryParameters: buildQueryParams(
-          method: method,
-          asrMadhhab: asrMadhhab,
-          highLatitudeRule: highLatitudeRule,
-          extra: {
-            'latitude': latitude.toStringAsFixed(3),
-            'longitude': longitude.toStringAsFixed(3),
-          },
-        ),
-      );
-
-      final res = await http.get(uri).timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return null;
-
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
-      final data = json['data'] as Map<String, dynamic>?;
-      if (data == null) return null;
-
-      return _parseAlAdhanResponse(
-        data,
-        city: city,
-        country: country,
-        method: method,
-        targetDate: date,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<PrayerSchedule?> fetchTimings({
-    required String city,
-    required String country,
-    required CalculationMethod method,
-    AsrMadhhab asrMadhhab = AsrMadhhab.standard,
-    HighLatitudeRule highLatitudeRule = HighLatitudeRule.auto,
-  }) async {
-    final weekly = await fetchWeeklyTimings(
-      city: city,
-      country: country,
-      method: method,
-      asrMadhhab: asrMadhhab,
-      highLatitudeRule: highLatitudeRule,
-    );
-    if (weekly != null) return weekly.effectiveSchedule();
-
-    try {
-      final uri = Uri.parse('$_baseUrl/timingsByCity').replace(
-        queryParameters: buildQueryParams(
-          method: method,
-          asrMadhhab: asrMadhhab,
-          highLatitudeRule: highLatitudeRule,
-          extra: {
-            'city': city.trim(),
-            'country': country.trim(),
-          },
-        ),
-      );
-
-      final res = await http.get(uri).timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return null;
-
-      final json = jsonDecode(res.body) as Map<String, dynamic>;
-      final data = json['data'] as Map<String, dynamic>?;
-      if (data == null) return null;
-
-      return _parseAlAdhanResponse(
-        data,
-        city: city,
-        country: country,
-        method: method,
-        targetDate: DateTime.now(),
       );
     } catch (_) {
       return null;

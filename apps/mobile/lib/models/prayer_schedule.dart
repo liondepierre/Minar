@@ -64,8 +64,6 @@ class NextPrayer {
       return '$secs$s';
     }
   }
-
-  String get formattedRemaining => formatRemaining();
 }
 
 class PrayerSchedule {

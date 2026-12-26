@@ -553,7 +553,7 @@ void main() {
       var fail = true;
       final client = MockClient((_) async {
         if (fail) return http.Response('err', 500);
-        return http.Response(jsonEncode({'results': []}), 200);
+        return http.Response(jsonEncode({'results': <Object>[]}), 200);
       });
 
       await tester.pumpWidget(MaterialApp(

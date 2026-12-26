@@ -9,7 +9,9 @@ import 'package:minar_mobile/models/prayer_type.dart';
 import 'package:minar_mobile/models/weekly_schedule.dart';
 import 'package:minar_mobile/services/aladhan_service.dart';
 import 'package:minar_mobile/services/geocoding_service.dart';
+import 'package:minar_mobile/services/location_service.dart';
 import 'package:minar_mobile/ui/theme.dart';
+import 'package:minar_mobile/utils/hijri_events.dart';
 
 void main() {
   group('Minar Core Prayer Logic Tests', () {
@@ -401,7 +403,7 @@ void main() {
       final service = AlAdhanService();
       final client = MockClient((req) async {
         if (!req.url.path.endsWith('/${now.year}/${now.month}')) {
-          return http.Response(jsonEncode({'data': []}), 200);
+          return http.Response(jsonEncode({'data': <Object>[]}), 200);
         }
         return http.Response(
           jsonEncode({
@@ -510,6 +512,121 @@ void main() {
           expect(style.fontFamilyFallback, isNotEmpty);
         }
       }
+    });
+
+    test('handles uppercase Turkish dotted I cleanly in PrayerType and HijriEvents',
+        () {
+      expect(PrayerType.fromKey('İmsak'), PrayerType.fajr);
+      expect(PrayerType.fromKey('İMSAK'), PrayerType.fajr);
+      expect(PrayerType.fromKey('İKİNDİ'), PrayerType.asr);
+      expect(PrayerType.fromKey('ISHA'), PrayerType.isha);
+      expect(PrayerType.fromKey('IMSAK'), PrayerType.fajr);
+
+      final parsed = HijriEvents.parseHijriDate('1 ZİLHİCCE 1447 AH');
+      expect(parsed, isNotNull);
+      expect(parsed!.month, 12);
+      expect(parsed.day, 1);
+      expect(parsed.year, 1447);
+    });
+
+    test('WeeklySchedule.withOffsets shifts all items across days', () {
+      final d1 = PrayerSchedule(
+        city: 'Copenhagen',
+        country: 'Denmark',
+        method: CalculationMethod.mwl,
+        hijriDate: '',
+        gregorianDate: '01.05.2026',
+        date: DateTime(2026, 5, 1),
+        items: [
+          PrayerItem(
+            type: PrayerType.fajr,
+            time: '04:00',
+            dateTime: DateTime(2026, 5, 1, 4, 0),
+          ),
+          PrayerItem(
+            type: PrayerType.maghrib,
+            time: '20:30',
+            dateTime: DateTime(2026, 5, 1, 20, 30),
+          ),
+        ],
+      );
+      final weekly = WeeklySchedule(
+        city: 'Copenhagen',
+        country: 'Denmark',
+        method: CalculationMethod.mwl,
+        days: [d1],
+      );
+      expect(weekly.withOffsets(const {}), same(weekly));
+
+      final shifted = weekly.withOffsets(const {
+        PrayerType.fajr: 10,
+        PrayerType.maghrib: -5,
+      });
+      expect(shifted.days.first.items[0].time, '04:10');
+      expect(shifted.days.first.items[1].time, '20:25');
+    });
+
+    test('AppStrings provides complete 5-locale Hijri month names incl. da/de',
+        () {
+      for (final code in ['en', 'tr', 'da', 'de', 'ar']) {
+        final s = AppStrings.get(code);
+        for (var month = 1; month <= 12; month++) {
+          expect(s.hijriMonthName(month), isNotEmpty,
+              reason: '$code month $month missing');
+        }
+        expect(s.settings, isNotEmpty);
+        expect(s.nextPrayer, isNotEmpty);
+        expect(s.qiblaTitle, isNotEmpty);
+      }
+      expect(AppStrings.de.hijriMonthName(12), 'Dhu l-Hiddscha');
+      expect(AppStrings.da.hijriMonthName(9), 'Ramadan');
+    });
+
+    test('LocationService resolves IP providers with fallback', () async {
+      final primary = MockClient((req) async {
+        expect(req.url.host, 'free.freeipapi.com');
+        return http.Response(
+          jsonEncode({
+            'cityName': 'Copenhagen',
+            'countryName': 'Denmark',
+            'latitude': 55.676,
+            'longitude': 12.568,
+          }),
+          200,
+        );
+      });
+      final r1 = await LocationService.detectLocation(client: primary);
+      expect(r1?.city, 'Copenhagen');
+      expect(r1?.country, 'Denmark');
+
+      final fallback = MockClient((req) async {
+        if (req.url.host == 'free.freeipapi.com') {
+          return http.Response('err', 500);
+        }
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'city': 'Istanbul',
+            'country': 'Türkiye',
+            'latitude': 41.008,
+            'longitude': 28.978,
+          }),
+          200,
+        );
+      });
+      final r2 = await LocationService.detectCoarseDeviceLocation(
+        client: fallback,
+        isAndroid: false,
+      );
+      expect(r2.result?.city, 'Istanbul');
+
+      final bothFail = MockClient((_) async => http.Response('err', 503));
+      final r3 = await LocationService.detectCoarseDeviceLocation(
+        client: bothFail,
+        isAndroid: false,
+      );
+      expect(r3.result, isNull);
+      expect(r3.errorMessage, isNotNull);
     });
   });
 }
