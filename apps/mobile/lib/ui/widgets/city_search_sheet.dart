@@ -463,8 +463,11 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final s = c.strings;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final topSafeOffset = MediaQuery.viewPaddingOf(context).top + 12;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
+    final maxHeight = (screenHeight - bottomInset - topSafeOffset)
+        .clamp(0.0, screenHeight * 0.85);
     final isRtl = c.appLanguage == 'ar';
     final query = _query;
     final recent = c.recentCities;
@@ -476,7 +479,7 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
           textScaler: TextScaler.linear(c.zoomScale),
         ),
         child: Padding(
-          padding: EdgeInsets.only(bottom: bottomInset),
+          padding: EdgeInsets.only(top: topSafeOffset, bottom: bottomInset),
           child: Container(
             constraints: BoxConstraints(maxHeight: maxHeight),
             decoration: BoxDecoration(

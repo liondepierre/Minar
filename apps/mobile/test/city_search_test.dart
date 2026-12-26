@@ -483,6 +483,37 @@ void main() {
       expect(picked?.admin1, 'Missouri');
     });
 
+    testWidgets('keeps header below status bar when keyboard is open',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({'minar_auto_location': false});
+      final storage = await StorageService.init();
+      final controller = PrayerController(storage);
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(412, 915),
+            viewPadding: EdgeInsets.only(top: 48),
+            viewInsets: EdgeInsets.only(bottom: 340),
+          ),
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomCenter,
+              child: CitySearchSheet(controller: controller),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+
+      final titleTop = tester.getTopLeft(find.text('Search City')).dy;
+      final closeTop = tester.getTopLeft(find.byIcon(Icons.close_rounded)).dy;
+      expect(titleTop, greaterThanOrEqualTo(60.0));
+      expect(closeTop, greaterThanOrEqualTo(60.0));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('ignores stale out-of-order responses', (tester) async {
       SharedPreferences.setMockInitialValues({'minar_auto_location': false});
       final storage = await StorageService.init();
