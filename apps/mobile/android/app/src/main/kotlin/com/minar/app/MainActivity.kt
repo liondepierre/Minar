@@ -49,6 +49,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         private const val MAG_CLEAR_MAX_UT = 68f
         private const val MAG_TRIGGER_HOLD_MS = 500L
         private const val MAG_CLEAR_HOLD_MS = 800L
+        private const val FALLBACK_MIN_EMIT_INTERVAL_MS = 40L
     }
 
     private var pendingLocationResult: MethodChannel.Result? = null
@@ -72,6 +73,11 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     private var magClearStartMs: Long? = null
     private var hasGravity = false
     private var hasMagnetic = false
+    private var lastEmittedHeading: Float? = null
+    private var lastEmittedTiltDeg = 0.0
+    private var lastEmittedAccuracy = -1
+    private var lastEmittedInterference = false
+    private var lastFallbackEmitMs = 0L
     private val gravityValues = FloatArray(3)
     private val magneticValues = FloatArray(3)
     private val rotationMatrix = FloatArray(9)
@@ -245,6 +251,13 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                         ScheduleRefreshScheduler.ensureScheduled(this)
                         result.success(true)
                     }
+                    "scheduleWidgetUpdates" -> {
+                        val updateTimes = call.argument<List<Number>>("updateTimes")
+                            ?.map { it.toLong() }
+                            ?: emptyList()
+                        WidgetUpdateScheduler.schedule(this, updateTimes)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -388,6 +401,11 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         lastTiltDeg = 0.0
         hasGravity = false
         hasMagnetic = false
+        lastEmittedHeading = null
+        lastEmittedTiltDeg = 0.0
+        lastEmittedAccuracy = -1
+        lastEmittedInterference = false
+        lastFallbackEmitMs = 0L
     }
 
     private fun effectiveCompassAccuracy(): Int {
@@ -442,7 +460,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
             val rvOk = manager.registerListener(this, rotationVector, SensorManager.SENSOR_DELAY_UI)
             // Always monitor TYPE_MAGNETIC_FIELD alongside TYPE_ROTATION_VECTOR for µT magnitude and accuracy.
             if (mag != null) {
-                manager.registerListener(this, mag, SensorManager.SENSOR_DELAY_UI)
+                manager.registerListener(this, mag, SensorManager.SENSOR_DELAY_NORMAL)
             }
             compassRegistered = rvOk
             if (!compassRegistered) {
@@ -491,11 +509,29 @@ class MainActivity : FlutterActivity(), SensorEventListener {
         heading: Float,
         tiltDeg: Double,
     ) {
+        val accuracy = effectiveCompassAccuracy()
+        if (!shouldEmitCompassReading(
+                lastHeading = lastEmittedHeading,
+                nextHeading = heading,
+                lastTiltDeg = lastEmittedTiltDeg,
+                nextTiltDeg = tiltDeg,
+                lastAccuracy = lastEmittedAccuracy,
+                nextAccuracy = accuracy,
+                lastInterference = lastEmittedInterference,
+                nextInterference = magneticInterference,
+            )
+        ) {
+            return
+        }
+        lastEmittedHeading = heading
+        lastEmittedTiltDeg = tiltDeg
+        lastEmittedAccuracy = accuracy
+        lastEmittedInterference = magneticInterference
         sink.success(
             mapOf(
                 "available" to true,
                 "heading" to heading.toDouble(),
-                "accuracy" to effectiveCompassAccuracy(),
+                "accuracy" to accuracy,
                 "tiltDeg" to tiltDeg,
                 "fieldUt" to latestFieldUt?.toDouble(),
                 "magneticInterference" to magneticInterference
@@ -528,12 +564,25 @@ class MainActivity : FlutterActivity(), SensorEventListener {
             !usingRotationVector && event.sensor.type == Sensor.TYPE_ACCELEROMETER -> {
                 smoothVector(gravityValues, event.values, hasGravity)
                 hasGravity = true
-                hasMagnetic && SensorManager.getRotationMatrix(rotationMatrix, null, gravityValues, magneticValues)
+                if (!hasMagnetic) {
+                    false
+                } else {
+                    val nowMs = SystemClock.elapsedRealtime()
+                    if (nowMs - lastFallbackEmitMs < FALLBACK_MIN_EMIT_INTERVAL_MS) {
+                        false
+                    } else {
+                        val ready = SensorManager.getRotationMatrix(rotationMatrix, null, gravityValues, magneticValues)
+                        if (ready) {
+                            lastFallbackEmitMs = nowMs
+                        }
+                        ready
+                    }
+                }
             }
             !usingRotationVector && event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD -> {
                 smoothVector(magneticValues, event.values, hasMagnetic)
                 hasMagnetic = true
-                hasGravity && SensorManager.getRotationMatrix(rotationMatrix, null, gravityValues, magneticValues)
+                false
             }
             else -> false
         }

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:minar_mobile/l10n/app_strings.dart';
 import 'package:minar_mobile/models/calculation_method.dart';
@@ -200,5 +201,85 @@ void main() {
       widgetStyle: 'transparent',
     );
     expect((transparent['prefs'] as Map)['theme'], 'transparent');
+  });
+
+  test('clampFutureUpdates keeps only unique future times within 3 days', () {
+    final now = day.add(const Duration(hours: 10));
+    final schedules = List.generate(6, (offset) {
+      final d = day.add(Duration(days: offset));
+      return PrayerSchedule(
+        city: schedule.city,
+        country: schedule.country,
+        method: schedule.method,
+        hijriDate: schedule.hijriDate,
+        gregorianDate: schedule.gregorianDate,
+        date: d,
+        items: [
+          PrayerItem(
+            type: PrayerType.fajr,
+            time: '06:00',
+            dateTime: DateTime(d.year, d.month, d.day, 6),
+          ),
+          PrayerItem(
+            type: PrayerType.dhuhr,
+            time: '12:00',
+            dateTime: DateTime(d.year, d.month, d.day, 12),
+          ),
+        ],
+      );
+    });
+
+    final clamped = WidgetService.clampFutureUpdates(
+      [...schedules, schedules[1]],
+      now,
+    );
+    final cutoff = now.add(const Duration(days: 3));
+    expect(clamped, isNotEmpty);
+    expect(clamped.every((t) => t.isAfter(now) && !t.isAfter(cutoff)), isTrue);
+    expect(clamped.toSet().length, clamped.length);
+    for (var i = 1; i < clamped.length; i++) {
+      expect(clamped[i].isAfter(clamped[i - 1]), isTrue);
+    }
+    expect(clamped.first, DateTime(day.year, day.month, day.day, 12));
+    expect(clamped.last, DateTime(day.year, day.month, day.day + 3, 6));
+  });
+
+  test('syncPlacedWidgets filters to placed widgets and coalesces schedule',
+      () async {
+    final now = day.add(const Duration(hours: 10));
+    final updated = <String>[];
+    final scheduledCalls = <List<DateTime>>[];
+    final installed = [
+      HomeWidgetInfo(androidClassName: '.HeroWidgetReceiver'),
+      HomeWidgetInfo(androidClassName: 'com.minar.app.PillWidgetReceiver'),
+      HomeWidgetInfo(androidClassName: 'com.other.UnknownWidgetReceiver'),
+    ];
+
+    await WidgetService.syncPlacedWidgets(
+      installedWidgets: installed,
+      schedules: [schedule, schedule],
+      now: now,
+      updateWidget: (name) async => updated.add(name),
+      scheduleUpdates: (times) async => scheduledCalls.add(times),
+    );
+
+    expect(updated, ['HeroWidgetReceiver', 'PillWidgetReceiver']);
+    expect(scheduledCalls.length, 1);
+    expect(
+      scheduledCalls.first,
+      WidgetService.clampFutureUpdates([schedule], now),
+    );
+
+    updated.clear();
+    scheduledCalls.clear();
+    await WidgetService.syncPlacedWidgets(
+      installedWidgets: const [],
+      schedules: [schedule],
+      now: now,
+      updateWidget: (name) async => updated.add(name),
+      scheduleUpdates: (times) async => scheduledCalls.add(times),
+    );
+    expect(updated, isEmpty);
+    expect(scheduledCalls, [const <DateTime>[]]);
   });
 }

@@ -8,9 +8,12 @@ import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.minar.app.notifications.PinnedNotificationHandler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -25,29 +28,39 @@ object ScheduleRefreshScheduler {
     private const val PREFS_NAME = "minar_bg_refresh_prefs"
     private const val KEY_LAST_REFRESH_MS = "last_background_refresh_ms"
     private const val KEY_SCHEDULED = "is_scheduled"
+    private const val KEY_INTERVAL_VERSION = "refresh_interval_version"
+    private const val CURRENT_INTERVAL_VERSION = 2
 
     fun ensureScheduled(context: Context) {
         try {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val savedVersion = prefs.getInt(KEY_INTERVAL_VERSION, 0)
+            val policy = if (savedVersion < CURRENT_INTERVAL_VERSION) {
+                ExistingPeriodicWorkPolicy.UPDATE
+            } else {
+                ExistingPeriodicWorkPolicy.KEEP
+            }
+
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .setRequiresBatteryNotLow(true)
                 .build()
 
             val request = PeriodicWorkRequestBuilder<ScheduleRefreshWorker>(
-                24, TimeUnit.HOURS,
-                4, TimeUnit.HOURS
+                3, TimeUnit.DAYS,
+                6, TimeUnit.HOURS
             )
                 .setConstraints(constraints)
                 .build()
 
             WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                policy,
                 request
             )
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
+            prefs.edit()
                 .putBoolean(KEY_SCHEDULED, true)
+                .putInt(KEY_INTERVAL_VERSION, CURRENT_INTERVAL_VERSION)
                 .apply()
         } catch (error: Exception) {
             Log.e("MinarRefresh", "Failed to schedule periodic refresh", error)
@@ -55,8 +68,19 @@ object ScheduleRefreshScheduler {
     }
 
     fun isScheduled(context: Context): Boolean {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_SCHEDULED, false)
+        return try {
+            val infos = WorkManager.getInstance(context.applicationContext)
+                .getWorkInfosForUniqueWork(WORK_NAME)
+                .get(500, TimeUnit.MILLISECONDS)
+            infos.any { info ->
+                info.state == WorkInfo.State.ENQUEUED ||
+                    info.state == WorkInfo.State.RUNNING ||
+                    info.state == WorkInfo.State.BLOCKED
+            }
+        } catch (error: Exception) {
+            Log.w("MinarRefresh", "Failed to query WorkManager schedule state", error)
+            false
+        }
     }
 
     fun lastRefreshMs(context: Context): Long {
@@ -89,7 +113,6 @@ class ScheduleRefreshWorker(
         private const val HOME_WIDGET_PREFS = "HomeWidgetPreferences"
         private const val DOUBLE_PREFIX = "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBEb3VibGUu"
         private const val MIN_REMAINING_DAYS = 7
-        private const val REFRESH_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L
     }
 
     private data class ParsedPrayer(
@@ -120,11 +143,9 @@ class ScheduleRefreshWorker(
             prefs.getString("flutter.minar_cached_weekly_schedule", null),
             startOfToday
         )
-        val lastRefresh = ScheduleRefreshScheduler.lastRefreshMs(applicationContext)
-        val recentlyRefreshed = lastRefresh > 0 && (nowMs - lastRefresh) < REFRESH_INTERVAL_MS
 
-        // Battery-first: skip network entirely while > 7 days are still cached and refreshed recently.
-        if (remainingDays > MIN_REMAINING_DAYS && recentlyRefreshed) {
+        // Battery-first: skip network entirely while > 7 days are still cached.
+        if (remainingDays > MIN_REMAINING_DAYS) {
             return Result.success()
         }
 
@@ -135,20 +156,22 @@ class ScheduleRefreshWorker(
         val lat = readFlutterDouble(prefs, "flutter.minar_latitude")
         val lon = readFlutterDouble(prefs, "flutter.minar_longitude")
 
-        val fetchedDays: List<ParsedDay>? = try {
-            if (methodId == 13) {
-                fetchDiyanetDays(city, districtId)
-                    ?: fetchAlAdhanDays(city, country, lat, lon, methodId, asrSchool, highLatRule)
-            } else {
-                fetchAlAdhanDays(city, country, lat, lon, methodId, asrSchool, highLatRule)
+        val fetchedDays: List<ParsedDay>? = withContext(Dispatchers.IO) {
+            try {
+                if (methodId == 13) {
+                    fetchDiyanetDays(city, districtId)
+                        ?: fetchAlAdhanDays(city, country, lat, lon, methodId, asrSchool, highLatRule)
+                } else {
+                    fetchAlAdhanDays(city, country, lat, lon, methodId, asrSchool, highLatRule)
+                }
+            } catch (error: Exception) {
+                Log.w(TAG, "Background schedule fetch failed, attempt $runAttemptCount", error)
+                null
             }
-        } catch (error: Exception) {
-            Log.w(TAG, "Background schedule fetch failed, will retry", error)
-            null
         }
 
         if (fetchedDays.isNullOrEmpty()) {
-            return Result.retry()
+            return if (shouldRetryBackgroundRefresh(runAttemptCount)) Result.retry() else Result.failure()
         }
 
         try {
@@ -160,7 +183,7 @@ class ScheduleRefreshWorker(
             ScheduleRefreshScheduler.recordRefresh(applicationContext, nowMs)
         } catch (error: Exception) {
             Log.e(TAG, "Failed persisting background refresh", error)
-            return Result.retry()
+            return if (shouldRetryBackgroundRefresh(runAttemptCount)) Result.retry() else Result.failure()
         }
 
         return Result.success()
@@ -273,22 +296,6 @@ class ScheduleRefreshWorker(
             searchDiyanetDistrictId(city) ?: return null
         }
 
-        val monthly = httpGetJson("https://ezanvakti.imsakiyem.com/api/prayer-times/$districtId/monthly")
-        val weekly = httpGetJson("https://ezanvakti.imsakiyem.com/api/prayer-times/$districtId/weekly")
-
-        val byDate = linkedMapOf<String, JSONObject>()
-        for (response in listOfNotNull(monthly, weekly)) {
-            val data = response.optJSONArray("data") ?: continue
-            for (i in 0 until data.length()) {
-                val day = data.optJSONObject(i) ?: continue
-                val rawDate = day.optString("date").substringBefore('T')
-                if (rawDate.isNotEmpty() && !byDate.containsKey(rawDate)) {
-                    byDate[rawDate] = day
-                }
-            }
-        }
-        if (byDate.isEmpty()) return null
-
         val cal = Calendar.getInstance()
         val todayStr = String.format(
             Locale.US,
@@ -297,6 +304,34 @@ class ScheduleRefreshWorker(
             cal.get(Calendar.MONTH) + 1,
             cal.get(Calendar.DAY_OF_MONTH)
         )
+
+        val byDate = linkedMapOf<String, JSONObject>()
+        val monthly = httpGetJson("https://ezanvakti.imsakiyem.com/api/prayer-times/$districtId/monthly")
+        monthly?.optJSONArray("data")?.let { data ->
+            for (i in 0 until data.length()) {
+                val day = data.optJSONObject(i) ?: continue
+                val rawDate = day.optString("date").substringBefore('T')
+                if (rawDate.isNotEmpty() && !byDate.containsKey(rawDate)) {
+                    byDate[rawDate] = day
+                }
+            }
+        }
+
+        val upcomingMonthlyCount = byDate.keys.count { it >= todayStr }
+        if (monthly == null || upcomingMonthlyCount < MIN_REMAINING_DAYS) {
+            val weekly = httpGetJson("https://ezanvakti.imsakiyem.com/api/prayer-times/$districtId/weekly")
+            weekly?.optJSONArray("data")?.let { data ->
+                for (i in 0 until data.length()) {
+                    val day = data.optJSONObject(i) ?: continue
+                    val rawDate = day.optString("date").substringBefore('T')
+                    if (rawDate.isNotEmpty() && !byDate.containsKey(rawDate)) {
+                        byDate[rawDate] = day
+                    }
+                }
+            }
+        }
+        if (byDate.isEmpty()) return null
+
         val sorted = byDate.keys.sorted()
         val targetKeys = sorted.filter { it >= todayStr }.take(31).ifEmpty { sorted.take(31) }
 
@@ -562,11 +597,21 @@ class ScheduleRefreshWorker(
         }
         widgetPrefs.edit().putString("minar_widget_data", existing.toString()).apply()
 
-        HeroWidget().updateAll(applicationContext)
-        TimelineWidget().updateAll(applicationContext)
-        DashboardWidget().updateAll(applicationContext)
-        ArcWidget().updateAll(applicationContext)
-        PillWidget().updateAll(applicationContext)
+        if (WidgetUpdateScheduler.isProviderPlaced(applicationContext, HeroWidgetReceiver::class.java)) {
+            HeroWidget().updateAll(applicationContext)
+        }
+        if (WidgetUpdateScheduler.isProviderPlaced(applicationContext, TimelineWidgetReceiver::class.java)) {
+            TimelineWidget().updateAll(applicationContext)
+        }
+        if (WidgetUpdateScheduler.isProviderPlaced(applicationContext, DashboardWidgetReceiver::class.java)) {
+            DashboardWidget().updateAll(applicationContext)
+        }
+        if (WidgetUpdateScheduler.isProviderPlaced(applicationContext, ArcWidgetReceiver::class.java)) {
+            ArcWidget().updateAll(applicationContext)
+        }
+        if (WidgetUpdateScheduler.isProviderPlaced(applicationContext, PillWidgetReceiver::class.java)) {
+            PillWidget().updateAll(applicationContext)
+        }
     }
 
     private fun updatePinnedNotificationPayload(days: List<ParsedDay>) {

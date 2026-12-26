@@ -11,10 +11,12 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.SystemClock
 import android.util.Log
+import android.util.LruCache
 import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -187,83 +189,153 @@ private data class WidgetData(
     fun otherName(prayer: Prayer): String = if (turkish) prayer.en else prayer.tr
 }
 
-private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
+private data class ParsedDayEntry(
+    val dateMs: Long,
+    val year: Int,
+    val month: Int,
+    val dayOfMonth: Int,
+    val hijriDate: String,
+    val prayers: List<Prayer>,
+)
+
+private data class ParsedWidgetPayload(
+    val location: String,
+    val method: String,
+    val nextLabel: String,
+    val afterLabel: String,
+    val refreshLabel: String,
+    val days: List<ParsedDayEntry>,
+    val allPrayers: List<Prayer>,
+    val theme: String,
+    val accent: String,
+    val dual: Boolean,
+    val arabic: Boolean,
+    val showHijri: Boolean,
+    val showHeader: Boolean,
+    val turkish: Boolean,
+    val scale: Float,
+    val font: String,
+)
+
+private fun parseWidgetPayload(raw: String?): ParsedWidgetPayload? {
     if (raw == null) return null
-    try {
+    return try {
         val json = JSONObject(raw)
         val prefs = json.getJSONObject("prefs")
         val dayArray = json.getJSONArray("days")
-        val calendar = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val todayYear = calendar.get(Calendar.YEAR)
-        val todayMonth = calendar.get(Calendar.MONTH)
-        val todayDay = calendar.get(Calendar.DAY_OF_MONTH)
-        val startOfDay = calendar.timeInMillis
-        calendar.add(Calendar.DAY_OF_MONTH, 1)
-        val dayProgress = ((now - startOfDay).toFloat() /
-            (calendar.timeInMillis - startOfDay)).coerceIn(0f, 1f)
+        val calendar = Calendar.getInstance()
         val all = mutableListOf<Prayer>()
-        val dayLists = mutableListOf<Pair<Long, List<Prayer>>>()
-        var today = emptyList<Prayer>()
-        var currentDay: JSONObject? = null
+        val parsedDays = mutableListOf<ParsedDayEntry>()
         for (i in 0 until dayArray.length()) {
             val day = dayArray.getJSONObject(i)
             val array = day.getJSONArray("prayers")
             val prayers = (0 until array.length()).map { index ->
                 val item = array.getJSONObject(index)
-                Prayer(item.getString("id"), item.getString("tr"), item.getString("en"),
-                    item.getString("ar"), item.getString("time"), item.getLong("timestamp"))
+                Prayer(
+                    item.getString("id"), item.getString("tr"), item.getString("en"),
+                    item.getString("ar"), item.getString("time"), item.getLong("timestamp")
+                )
             }
             val dayDate = day.getLong("date")
             calendar.timeInMillis = dayDate
-            if (calendar.get(Calendar.YEAR) == todayYear &&
-                calendar.get(Calendar.MONTH) == todayMonth &&
-                calendar.get(Calendar.DAY_OF_MONTH) == todayDay) {
-                today = prayers
-                currentDay = day
-            }
-            dayLists.add(dayDate to prayers)
+            parsedDays.add(
+                ParsedDayEntry(
+                    dateMs = dayDate,
+                    year = calendar.get(Calendar.YEAR),
+                    month = calendar.get(Calendar.MONTH),
+                    dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH),
+                    hijriDate = day.optString("hijriDate"),
+                    prayers = prayers,
+                )
+            )
             all.addAll(prayers)
         }
         all.sortBy { it.timestamp }
-        val nextIndex = all.indexOfFirst { it.timestamp > now }
-        val next = all.getOrNull(nextIndex)
-        val previous = if (nextIndex > 0) all[nextIndex - 1] else null
-        val after = if (nextIndex >= 0) all.getOrNull(nextIndex + 1) else null
-        val displayDay = dayLists.firstOrNull { (_, prayers) ->
-            prayers.any { it.timestamp == next?.timestamp }
-        }?.second ?: today
-        val progress = if (next != null && previous != null && next.timestamp > previous.timestamp) {
-            ((now - previous.timestamp).toFloat() / (next.timestamp - previous.timestamp)).coerceIn(0f, 1f)
-        } else 0f
-        return WidgetData(
-            now,
-            json.optString("location"), currentDay?.optString("hijriDate") ?: "",
-            json.optString("method"), json.optString("nextLabel"),
-            json.optString("afterLabel"), json.optString("refreshLabel"),
-            displayDay, next, previous, after, progress, dayProgress,
-            prefs.optString("theme", "navy"), prefs.optString("accent", "gold"),
-            prefs.optBoolean("showDualLabels"),
-            prefs.optBoolean("showArabic", true), prefs.optBoolean("showHijri", true),
-            prefs.optBoolean("showHeader", true), prefs.optBoolean("useTurkish"),
-            when (prefs.optString("textSize")) {
+        ParsedWidgetPayload(
+            location = json.optString("location"),
+            method = json.optString("method"),
+            nextLabel = json.optString("nextLabel"),
+            afterLabel = json.optString("afterLabel"),
+            refreshLabel = json.optString("refreshLabel"),
+            days = parsedDays,
+            allPrayers = all,
+            theme = prefs.optString("theme", "navy"),
+            accent = prefs.optString("accent", "gold"),
+            dual = prefs.optBoolean("showDualLabels"),
+            arabic = prefs.optBoolean("showArabic", true),
+            showHijri = prefs.optBoolean("showHijri", true),
+            showHeader = prefs.optBoolean("showHeader", true),
+            turkish = prefs.optBoolean("useTurkish"),
+            scale = when (prefs.optString("textSize")) {
                 "large" -> 1.1f; "xlarge" -> 1.2f; "huge" -> 1.4f; "maximum" -> 1.6f; else -> 1f
             },
-            when (prefs.optString("font", "sans")) {
+            font = when (prefs.optString("font", "sans")) {
                 "serif" -> "serif"
                 "monospace" -> "monospace"
                 else -> "sans"
-            }
+            },
         )
     } catch (error: Exception) {
         Log.e("MinarWidgets", "Invalid widget data", error)
-        return null
+        null
     }
+}
+
+private fun resolveWidgetData(payload: ParsedWidgetPayload?, now: Long): WidgetData? {
+    if (payload == null) return null
+    val calendar = Calendar.getInstance().apply {
+        timeInMillis = now
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val todayYear = calendar.get(Calendar.YEAR)
+    val todayMonth = calendar.get(Calendar.MONTH)
+    val todayDay = calendar.get(Calendar.DAY_OF_MONTH)
+    val startOfDay = calendar.timeInMillis
+    calendar.add(Calendar.DAY_OF_MONTH, 1)
+    val dayProgress = ((now - startOfDay).toFloat() /
+        (calendar.timeInMillis - startOfDay)).coerceIn(0f, 1f)
+    val currentDay = payload.days.firstOrNull {
+        it.year == todayYear && it.month == todayMonth && it.dayOfMonth == todayDay
+    }
+    val today = currentDay?.prayers ?: emptyList()
+    val all = payload.allPrayers
+    val nextIndex = all.indexOfFirst { it.timestamp > now }
+    val next = all.getOrNull(nextIndex)
+    val previous = if (nextIndex > 0) all[nextIndex - 1] else null
+    val after = if (nextIndex >= 0) all.getOrNull(nextIndex + 1) else null
+    val displayDay = payload.days.firstOrNull { day ->
+        day.prayers.any { it.timestamp == next?.timestamp }
+    }?.prayers ?: today
+    val progress = if (next != null && previous != null && next.timestamp > previous.timestamp) {
+        ((now - previous.timestamp).toFloat() / (next.timestamp - previous.timestamp)).coerceIn(0f, 1f)
+    } else 0f
+    return WidgetData(
+        now = now,
+        location = payload.location,
+        hijri = currentDay?.hijriDate ?: "",
+        method = payload.method,
+        nextLabel = payload.nextLabel,
+        afterLabel = payload.afterLabel,
+        refreshLabel = payload.refreshLabel,
+        displayDay = displayDay,
+        next = next,
+        previous = previous,
+        after = after,
+        progress = progress,
+        dayProgress = dayProgress,
+        theme = payload.theme,
+        accent = payload.accent,
+        dual = payload.dual,
+        arabic = payload.arabic,
+        showHijri = payload.showHijri,
+        showHeader = payload.showHeader,
+        turkish = payload.turkish,
+        scale = payload.scale,
+        font = payload.font,
+    )
 }
 
 private fun background(theme: String) = when (theme) {
@@ -301,27 +373,36 @@ private fun progressBitmap(progress: Float, palette: Palette): Bitmap {
     return bitmap
 }
 
+private val arcBitmapCache = LruCache<String, Bitmap>(8)
+
+private val fitSizePaint: ThreadLocal<Paint> = ThreadLocal.withInitial { Paint() }
+
 private fun arcBitmap(progress: Float, palette: Palette): Bitmap {
-    val size = 512
+    val clamped = progress.coerceIn(0f, 1f)
+    val progressPct = (clamped * 100f).toInt()
+    val cacheKey = "$progressPct|${palette.accentArgb}|${palette.brightArgb}|${palette.trackArgb}"
+    arcBitmapCache.get(cacheKey)?.let { return it }
+
+    val size = 256
     val center = size / 2f
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val inset = 44f
+    val inset = 22f
     val oval = RectF(inset, inset, size - inset, size - inset)
     val radius = (size - inset * 2f) / 2f
 
     // Subtle outer astronomical orbital hairline
     val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 2.5f
+        strokeWidth = 1.25f
         color = (palette.accentArgb and 0x00FFFFFF) or 0x24000000
     }
-    canvas.drawArc(RectF(22f, 22f, size - 22f, size - 22f), 135f, 270f, false, haloPaint)
+    canvas.drawArc(RectF(11f, 11f, size - 11f, size - 11f), 135f, 270f, false, haloPaint)
 
     // Track arc
     val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 18f
+        strokeWidth = 9f
         strokeCap = Paint.Cap.ROUND
         color = palette.trackArgb
     }
@@ -335,18 +416,18 @@ private fun arcBitmap(progress: Float, palette: Palette): Bitmap {
     for (deg in listOf(135.0, 270.0, 405.0)) {
         val rad = Math.toRadians(deg)
         canvas.drawCircle(
-            center + (radius + 22f) * cos(rad).toFloat(),
-            center + (radius + 22f) * sin(rad).toFloat(),
-            4.5f,
+            center + (radius + 11f) * cos(rad).toFloat(),
+            center + (radius + 11f) * sin(rad).toFloat(),
+            2.25f,
             tickPaint
         )
     }
 
     // Smooth gradient progress arc
-    val sweep = 270f * progress.coerceIn(0f, 1f)
+    val sweep = 270f * (progressPct / 100f)
     val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 18f
+        strokeWidth = 9f
         strokeCap = Paint.Cap.ROUND
         shader = LinearGradient(
             inset, size - inset, size - inset, inset,
@@ -363,11 +444,13 @@ private fun arcBitmap(progress: Float, palette: Palette): Bitmap {
     val y = center + radius * sin(angle).toFloat()
     val orbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     orbPaint.color = (palette.accentArgb and 0x00FFFFFF) or 0x33000000
-    canvas.drawCircle(x, y, 26f, orbPaint)
+    canvas.drawCircle(x, y, 13f, orbPaint)
     orbPaint.color = (palette.brightArgb and 0x00FFFFFF) or 0x66000000
-    canvas.drawCircle(x, y, 16f, orbPaint)
+    canvas.drawCircle(x, y, 8f, orbPaint)
     orbPaint.color = palette.brightArgb
-    canvas.drawCircle(x, y, 9f, orbPaint)
+    canvas.drawCircle(x, y, 4.5f, orbPaint)
+
+    arcBitmapCache.put(cacheKey, bitmap)
     return bitmap
 }
 
@@ -375,18 +458,15 @@ private fun fitSize(context: Context, text: String, preferred: Float, width: Flo
                     bold: Boolean = false, currentFontScale: Boolean = false,
                     font: String = "sans"): Float {
     val metrics = context.resources.displayMetrics
-    val paint = Paint().apply {
-        typeface = resolveTypeface(font, bold)
-    }
+    val paint = fitSizePaint.get() ?: Paint()
+    paint.typeface = resolveTypeface(font, bold)
     val allowance = if (currentFontScale) 1f
         else (1.8f / context.resources.configuration.fontScale).coerceAtLeast(1f)
-    var size = preferred
-    while (size > 6f) {
+    val maxWidthPx = width.coerceAtLeast(0f) * metrics.density
+    return binarySearchFitSize(preferred, maxWidthPx) { size ->
         paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, metrics) * allowance
-        if (paint.measureText(text) <= width.coerceAtLeast(0f) * metrics.density) break
-        size -= 0.5f
+        paint.measureText(text)
     }
-    return size
 }
 
 @Composable
@@ -925,7 +1005,9 @@ abstract class MinarWidget(private val kind: Int) : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             val state = currentState<HomeWidgetGlanceState>()
-            val data = loadWidgetData(state.preferences.getString("minar_widget_data", null), System.currentTimeMillis())
+            val raw = state.preferences.getString("minar_widget_data", null)
+            val parsed = remember(raw) { parseWidgetPayload(raw) }
+            val data = resolveWidgetData(parsed, System.currentTimeMillis())
             val size = LocalSize.current
             val width = size.width.value
             val height = size.height.value
@@ -969,8 +1051,22 @@ class DashboardWidget : MinarWidget(2)
 class ArcWidget : MinarWidget(3)
 class PillWidget : MinarWidget(4)
 
-class HeroWidgetReceiver : HomeWidgetGlanceWidgetReceiver<HeroWidget>() { override val glanceAppWidget = HeroWidget() }
-class TimelineWidgetReceiver : HomeWidgetGlanceWidgetReceiver<TimelineWidget>() { override val glanceAppWidget = TimelineWidget() }
-class DashboardWidgetReceiver : HomeWidgetGlanceWidgetReceiver<DashboardWidget>() { override val glanceAppWidget = DashboardWidget() }
-class ArcWidgetReceiver : HomeWidgetGlanceWidgetReceiver<ArcWidget>() { override val glanceAppWidget = ArcWidget() }
-class PillWidgetReceiver : HomeWidgetGlanceWidgetReceiver<PillWidget>() { override val glanceAppWidget = PillWidget() }
+abstract class MinarWidgetReceiver<T : GlanceAppWidget> : HomeWidgetGlanceWidgetReceiver<T>() {
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        WidgetUpdateScheduler.pruneAndArmNext(context, catchUp = false)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        if (!WidgetUpdateScheduler.hasPlacedWidgets(context)) {
+            WidgetUpdateScheduler.cancel(context)
+        }
+    }
+}
+
+class HeroWidgetReceiver : MinarWidgetReceiver<HeroWidget>() { override val glanceAppWidget = HeroWidget() }
+class TimelineWidgetReceiver : MinarWidgetReceiver<TimelineWidget>() { override val glanceAppWidget = TimelineWidget() }
+class DashboardWidgetReceiver : MinarWidgetReceiver<DashboardWidget>() { override val glanceAppWidget = DashboardWidget() }
+class ArcWidgetReceiver : MinarWidgetReceiver<ArcWidget>() { override val glanceAppWidget = ArcWidget() }
+class PillWidgetReceiver : MinarWidgetReceiver<PillWidget>() { override val glanceAppWidget = PillWidget() }

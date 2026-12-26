@@ -7,11 +7,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
@@ -174,13 +169,21 @@ object PinnedNotificationHandler {
         else -> if (useTurkish) prayer.tr else prayer.en
     }
 
-    private fun accent(name: String): Pair<Int, Int> = when (name) {
-        "emerald" -> Pair(R.color.notif_accent_emerald, R.drawable.notif_pill_emerald)
-        "white" -> Pair(R.color.notif_accent_white, R.drawable.notif_pill_white)
-        "blue" -> Pair(R.color.notif_accent_blue, R.drawable.notif_pill_blue)
-        "rose" -> Pair(R.color.notif_accent_rose, R.drawable.notif_pill_rose)
-        else -> Pair(R.color.notif_accent_gold, R.drawable.notif_pill_gold)
+    private fun accent(name: String): Triple<Int, Int, Int> = when (name) {
+        "emerald" -> Triple(R.color.notif_accent_emerald, R.drawable.notif_pill_emerald, R.id.notif_progress_emerald)
+        "white" -> Triple(R.color.notif_accent_white, R.drawable.notif_pill_white, R.id.notif_progress_white)
+        "blue" -> Triple(R.color.notif_accent_blue, R.drawable.notif_pill_blue, R.id.notif_progress_blue)
+        "rose" -> Triple(R.color.notif_accent_rose, R.drawable.notif_pill_rose, R.id.notif_progress_rose)
+        else -> Triple(R.color.notif_accent_gold, R.drawable.notif_pill_gold, R.id.notif_progress_gold)
     }
+
+    private val progressBarIds = intArrayOf(
+        R.id.notif_progress_gold,
+        R.id.notif_progress_emerald,
+        R.id.notif_progress_blue,
+        R.id.notif_progress_rose,
+        R.id.notif_progress_white,
+    )
 
     private fun setTextColorRes(context: Context, view: RemoteViews, viewId: Int, colorRes: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -190,27 +193,9 @@ object PinnedNotificationHandler {
         }
     }
 
-    private fun progressBitmap(progress: Int, accentColor: Int): Bitmap {
-        val width = 900
-        val height = 9
-        val radius = height / 2f
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(42, 128, 144, 168)
-        }
-        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, trackPaint)
-        val pct = progress.coerceIn(0, 100)
-        if (pct > 0) {
-            val fillWidth = ((pct / 100f) * width).coerceAtLeast(height.toFloat())
-            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentColor }
-            canvas.drawRoundRect(RectF(0f, 0f, fillWidth, height.toFloat()), radius, radius, fillPaint)
-        }
-        return bitmap
-    }
-
     private fun fillView(context: Context, view: RemoteViews, data: JSONObject,
-                         snapshot: Snapshot, accentColorRes: Int, accentColor: Int, expanded: Boolean) {
+                         snapshot: Snapshot, accentColorRes: Int, activeProgressId: Int,
+                         expanded: Boolean) {
         val next = snapshot.next
         val valid = next != null
         val location = data.optString("location")
@@ -250,8 +235,13 @@ object PinnedNotificationHandler {
             view.setChronometerCountDown(R.id.notif_countdown, true)
         }
         view.setViewVisibility(R.id.notif_progress, if (valid) View.VISIBLE else View.GONE)
-        if (valid) {
-            view.setImageViewBitmap(R.id.notif_progress, progressBitmap(snapshot.progress, accentColor))
+        for (barId in progressBarIds) {
+            if (valid && barId == activeProgressId) {
+                view.setViewVisibility(barId, View.VISIBLE)
+                view.setProgressBar(barId, 100, snapshot.progress.coerceIn(0, 100), false)
+            } else {
+                view.setViewVisibility(barId, View.GONE)
+            }
         }
     }
 
@@ -274,7 +264,7 @@ object PinnedNotificationHandler {
         val open = PendingIntent.getActivity(context, ID,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val (accentColorRes, accentPillRes) = accent(data.optString("accent", "gold"))
+        val (accentColorRes, accentPillRes, activeProgressId) = accent(data.optString("accent", "gold"))
         val accentColor = ContextCompat.getColor(context, accentColorRes)
         val next = state.next
         val valid = next != null
@@ -312,7 +302,7 @@ object PinnedNotificationHandler {
             builder.setStyle(inbox)
         } else {
             val collapsed = RemoteViews(context.packageName, R.layout.notif_minar_collapsed)
-            fillView(context, collapsed, data, state, accentColorRes, accentColor, false)
+            fillView(context, collapsed, data, state, accentColorRes, activeProgressId, false)
             builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomContentView(collapsed)
             val expandedDay = state.scheduleDay ?: state.today
@@ -321,7 +311,7 @@ object PinnedNotificationHandler {
                 val grid = config.smallestScreenWidthDp <= 360 || config.fontScale >= 1.25f
                 val expanded = RemoteViews(context.packageName,
                     if (grid) R.layout.notif_minar_expanded_grid else R.layout.notif_minar_expanded)
-                fillView(context, expanded, data, state, accentColorRes, accentColor, true)
+                fillView(context, expanded, data, state, accentColorRes, activeProgressId, true)
                 val ids = intArrayOf(R.id.notif_slot_0, R.id.notif_slot_1, R.id.notif_slot_2,
                     R.id.notif_slot_3, R.id.notif_slot_4, R.id.notif_slot_5)
                 ids.forEachIndexed { index, id ->

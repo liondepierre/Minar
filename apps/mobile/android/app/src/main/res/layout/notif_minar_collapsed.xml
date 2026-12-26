@@ -43,8 +43,23 @@
             android:fontFeatureSettings="tnum" android:textSize="12sp"
             android:textColor="@color/notif_time" />
     </LinearLayout>
-    <ImageView android:id="@+id/notif_progress"
+    <FrameLayout android:id="@+id/notif_progress"
         android:layout_width="match_parent" android:layout_height="3dp"
-        android:layout_marginTop="7dp"
-        android:scaleType="fitXY" android:contentDescription="@null" />
+        android:layout_marginTop="7dp">
+        <ProgressBar android:id="@+id/notif_progress_gold"
+            style="@style/MinarNotificationProgress"
+            android:progressDrawable="@drawable/notif_progress_gold" />
+        <ProgressBar android:id="@+id/notif_progress_emerald"
+            style="@style/MinarNotificationProgress"
+            android:progressDrawable="@drawable/notif_progress_emerald" />
+        <ProgressBar android:id="@+id/notif_progress_blue"
+            style="@style/MinarNotificationProgress"
+            android:progressDrawable="@drawable/notif_progress_blue" />
+        <ProgressBar android:id="@+id/notif_progress_rose"
+            style="@style/MinarNotificationProgress"
+            android:progressDrawable="@drawable/notif_progress_rose" />
+        <ProgressBar android:id="@+id/notif_progress_white"
+            style="@style/MinarNotificationProgress"
+            android:progressDrawable="@drawable/notif_progress_white" />
+    </FrameLayout>
 </LinearLayout>

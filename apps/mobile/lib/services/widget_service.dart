@@ -11,6 +11,11 @@ import '../models/prayer_schedule.dart';
 
 class WidgetService {
   static Future<void> _pendingUpdate = Future.value();
+  static const _systemChannel = MethodChannel('com.minar.app/system');
+
+  /// Maximum horizon for scheduled widget transition alarms (keeps alarm
+  /// volume far below Android's 500-alarm per-UID limit).
+  static const int maxScheduleDays = 3;
 
   static const _widgets = [
     'HeroWidgetReceiver',
@@ -19,6 +24,72 @@ class WidgetService {
     'ArcWidgetReceiver',
     'PillWidgetReceiver',
   ];
+
+  static Set<String> extractPlacedWidgetNames(
+    List<HomeWidgetInfo> installedWidgets,
+  ) {
+    final placed = <String>{};
+    for (final info in installedWidgets) {
+      final raw = info.androidClassName;
+      if (raw == null || raw.isEmpty) continue;
+      final shortName = raw.split('.').last;
+      if (_widgets.contains(shortName)) {
+        placed.add(shortName);
+      }
+    }
+    return placed;
+  }
+
+  static List<DateTime> clampFutureUpdates(
+    List<PrayerSchedule> schedules,
+    DateTime now, {
+    int maxDays = maxScheduleDays,
+  }) {
+    final cutoff = now.add(Duration(days: maxDays));
+    final seen = <int>{};
+    final result = <DateTime>[];
+    void addIfInWindow(DateTime time) {
+      if (!time.isAfter(now) || time.isAfter(cutoff)) return;
+      if (seen.add(time.millisecondsSinceEpoch)) {
+        result.add(time);
+      }
+    }
+
+    for (final day in schedules) {
+      addIfInWindow(DateTime(
+        day.effectiveDate.year,
+        day.effectiveDate.month,
+        day.effectiveDate.day,
+      ));
+      for (final item in day.items) {
+        addIfInWindow(item.dateTime);
+      }
+    }
+    result.sort();
+    return result;
+  }
+
+  @visibleForTesting
+  static Future<void> syncPlacedWidgets({
+    required List<HomeWidgetInfo> installedWidgets,
+    required List<PrayerSchedule> schedules,
+    required DateTime now,
+    required Future<void> Function(String androidName) updateWidget,
+    required Future<void> Function(List<DateTime> updateTimes) scheduleUpdates,
+  }) async {
+    final placed = extractPlacedWidgetNames(installedWidgets);
+    if (placed.isEmpty) {
+      await scheduleUpdates(const <DateTime>[]);
+      return;
+    }
+    for (final widget in _widgets) {
+      if (placed.contains(widget)) {
+        await updateWidget(widget);
+      }
+    }
+    final futureUpdates = clampFutureUpdates(schedules, now);
+    await scheduleUpdates(futureUpdates);
+  }
 
   static Future<void> updateWidgets({
     required PrayerSchedule schedule,
@@ -69,19 +140,19 @@ class WidgetService {
         throw PlatformException(
             code: 'widget_save_failed', message: 'Failed to save widget data');
       }
-      final now = DateTime.now();
-      final updates = <DateTime>[];
-      for (final day in schedules) {
-        updates.add(DateTime(day.effectiveDate.year, day.effectiveDate.month,
-            day.effectiveDate.day));
-        updates.addAll(day.items.map((item) => item.dateTime));
-      }
-      final futureUpdates = updates.where((time) => time.isAfter(now)).toList();
-      for (final widget in _widgets) {
-        await HomeWidget.updateWidget(androidName: widget);
-        await HomeWidget.scheduleWidgetUpdates(futureUpdates,
-            androidName: widget);
-      }
+      final installed = await HomeWidget.getInstalledWidgets();
+      await syncPlacedWidgets(
+        installedWidgets: installed,
+        schedules: schedules,
+        now: DateTime.now(),
+        updateWidget: (widget) => HomeWidget.updateWidget(androidName: widget),
+        scheduleUpdates: (times) => _systemChannel.invokeMethod<bool>(
+          'scheduleWidgetUpdates',
+          {
+            'updateTimes': times.map((t) => t.millisecondsSinceEpoch).toList(),
+          },
+        ),
+      );
     } on PlatformException catch (error, stack) {
       debugPrint('Failed to update home screen widgets: $error\n$stack');
     } finally {
