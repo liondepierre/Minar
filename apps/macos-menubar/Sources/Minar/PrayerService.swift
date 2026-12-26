@@ -4,9 +4,10 @@ public final class PrayerService: @unchecked Sendable {
     public static let shared = PrayerService()
     private let cacheKey = "cached_prayer_schedule_json"
 
-    // shortcut: parses 24h "HH:mm" against today's calendar
+    // Parses 24h "HH:mm" (optionally with trailing timezone suffix like "05:12 (+03)") against today's calendar.
     private func parseTime(_ timeStr: String, today: Date, calendar: Calendar = .current) -> Date {
-        let parts = timeStr.split(separator: ":")
+        let cleanTime = timeStr.split(separator: " ", maxSplits: 1).first.map(String.init) ?? timeStr
+        let parts = cleanTime.split(separator: ":")
         guard parts.count >= 2, let h = Int(parts[0]), let m = Int(parts[1]) else { return today }
         var comp = calendar.dateComponents([.year, .month, .day], from: today)
         comp.hour = h
@@ -18,9 +19,15 @@ public final class PrayerService: @unchecked Sendable {
     public func fetchTimings(city: String, country: String, method: CalculationMethod) async throws -> PrayerSchedule {
         // Diyanet: fetch official published calendar directly (e.g. Istanbul Yatsı: 18:51)
         if method == .diyanet {
-            if let official = try? await fetchOfficialDiyanet(city: city, country: country) {
-                cache(official)
-                return official
+            do {
+                if let official = try await fetchOfficialDiyanet(city: city, country: country) {
+                    cache(official)
+                    return official
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // Fall back to AlAdhan when Diyanet lookup fails.
             }
         }
 
@@ -74,11 +81,14 @@ public final class PrayerService: @unchecked Sendable {
         let res = try JSONDecoder().decode(DiyanetTimesResponse.self, from: timesData)
 
         let now = Date()
+        let calendar = Calendar(identifier: .gregorian)
         let dfToday = DateFormatter()
+        dfToday.locale = Locale(identifier: "en_US_POSIX")
+        dfToday.calendar = calendar
         dfToday.dateFormat = "yyyy-MM-dd"
         let todayStr = dfToday.string(from: now)
 
-        guard let day = res.data.first(where: { $0.date.hasPrefix(todayStr) }) ?? res.data.first else { return nil }
+        guard let day = res.data.first(where: { $0.date.hasPrefix(todayStr) }) else { return nil }
         let t = day.times
         let mapping: [(Prayer, String)] = [
             (.fajr, t.imsak),
@@ -99,7 +109,6 @@ public final class PrayerService: @unchecked Sendable {
         var tomorrowHijri: String? = nil
         var tomorrowFajrItem: PrayerItem? = nil
 
-        let calendar = Calendar.current
         if let tomorrowDate = calendar.date(byAdding: .day, value: 1, to: now) {
             let tomorrowStr = dfToday.string(from: tomorrowDate)
             if let tomorrowDay = res.data.first(where: { $0.date.hasPrefix(tomorrowStr) }) {
@@ -156,20 +165,28 @@ public final class PrayerService: @unchecked Sendable {
         let root = try JSONDecoder().decode(AlAdhanResponse.self, from: data)
         let now = Date()
         let timings = root.data.timings
+        var calendar = Calendar(identifier: .gregorian)
+        if let tzId = root.data.meta?.timezone, let tz = TimeZone(identifier: tzId) {
+            calendar.timeZone = tz
+        } else {
+            calendar.timeZone = .current
+        }
 
         var items: [PrayerItem] = []
         for prayer in Prayer.allCases {
             if let timeString = timings[prayer.rawValue] {
-                let prayerDate = parseTime(timeString, today: now)
-                items.append(PrayerItem(prayer: prayer, time: timeString, date: prayerDate))
+                let cleanTime = timeString.split(separator: " ", maxSplits: 1).first.map(String.init) ?? timeString
+                let prayerDate = parseTime(cleanTime, today: now, calendar: calendar)
+                items.append(PrayerItem(prayer: prayer, time: cleanTime, date: prayerDate))
             }
         }
 
-        let calendar = Calendar.current
         var tomorrowItems: [PrayerItem]? = nil
         var tomorrowGregorian: String? = nil
         if let tomorrowDate = calendar.date(byAdding: .day, value: 1, to: now) {
             let df = DateFormatter()
+            df.calendar = calendar
+            df.timeZone = calendar.timeZone
             df.dateStyle = .medium
             tomorrowGregorian = df.string(from: tomorrowDate)
             tomorrowItems = items.compactMap { item in
@@ -249,6 +266,11 @@ private struct AlAdhanResponse: Codable {
 private struct AlAdhanData: Codable {
     let timings: [String: String]
     let date: AlAdhanDate
+    let meta: AlAdhanMeta?
+}
+
+private struct AlAdhanMeta: Codable {
+    let timezone: String?
 }
 
 private struct AlAdhanDate: Codable {

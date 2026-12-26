@@ -34,7 +34,8 @@ class WeeklySchedule {
   }
 
   PrayerSchedule? get tomorrow {
-    final tom = DateTime.now().add(const Duration(days: 1));
+    final now = DateTime.now();
+    final tom = DateTime(now.year, now.month, now.day + 1);
     for (final day in days) {
       if (day.isSameDay(tom)) return day;
     }

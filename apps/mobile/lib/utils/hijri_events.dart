@@ -196,14 +196,27 @@ class HijriEvents {
 
   /// Computes the clamped `[-1, +1]` day offset between an anchored Hijri date
   /// and tabular `gregorianToHijri(today)` so estimates stay aligned with home.
+  ///
+  /// Handles tabular overflow when a sighted calendar assigns day 30 to a
+  /// 29-day tabular month (e.g. 30 Sha'ban or non-leap 30 Dhu al-Hijjah).
   static int computeAnchorOffsetDays({
     required DateTime todayUtc,
     HijriDate? anchor,
   }) {
     if (anchor == null) return 0;
-    final tabularForAnchor = hijriToGregorianUtc(anchor.year, anchor.month, anchor.day);
-    final rawDiff = todayUtc.difference(tabularForAnchor).inDays;
+    final rawDiff = _rawAnchorDiffDays(todayUtc: todayUtc, anchor: anchor);
     return rawDiff.clamp(-1, 1);
+  }
+
+  static int _rawAnchorDiffDays({
+    required DateTime todayUtc,
+    required HijriDate anchor,
+  }) {
+    final anchorJdn = hijriToJdn(anchor.year, anchor.month, anchor.day);
+    final tabular = jdnToHijri(anchorJdn);
+    final overflows = tabular.month != anchor.month || tabular.year != anchor.year;
+    final tabularForAnchor = jdnToGregorianUtc(anchorJdn);
+    return todayUtc.difference(tabularForAnchor).inDays + (overflows ? 1 : 0);
   }
 
   /// Returns upcoming Hijri events sorted chronologically from [today].
@@ -219,7 +232,11 @@ class HijriEvents {
     bool includeRegional = true,
   }) {
     final todayUtc = DateTime.utc(today.year, today.month, today.day);
-    final parsedAnchor = parseHijriDate(anchoredHijriString);
+    final parsedAnchorRaw = parseHijriDate(anchoredHijriString);
+    final parsedAnchor = parsedAnchorRaw != null &&
+            _rawAnchorDiffDays(todayUtc: todayUtc, anchor: parsedAnchorRaw).abs() <= 2
+        ? parsedAnchorRaw
+        : null;
     final currentHijri = parsedAnchor ?? gregorianToHijri(todayUtc);
     final offsetDays = computeAnchorOffsetDays(
       todayUtc: todayUtc,
@@ -251,6 +268,9 @@ class HijriEvents {
       final estimated = hijriToGregorianUtc(targetYear, eventMonth, eventDay)
           .add(Duration(days: offsetDays));
       final daysAway = estimated.difference(todayUtc).inDays;
+      final safeDaysAway = daysAway < 1 ? 1 : daysAway;
+      final safeEstimated =
+          daysAway < 1 ? todayUtc.add(const Duration(days: 1)) : estimated;
 
       events.add(HijriEvent(
         key: key,
@@ -259,9 +279,9 @@ class HijriEvents {
           month: eventMonth,
           day: eventDay,
         ),
-        estimatedDateUtc: estimated,
-        daysAway: daysAway < 0 ? 0 : daysAway,
-        isToday: daysAway == 0,
+        estimatedDateUtc: safeEstimated,
+        daysAway: safeDaysAway,
+        isToday: false,
       ));
     }
 

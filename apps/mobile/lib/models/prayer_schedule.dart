@@ -132,7 +132,14 @@ class PrayerSchedule {
       orElse: () => items.first,
     );
 
-    final tomorrowFajrDate = fajr.dateTime.add(const Duration(days: 1));
+    final tomorrowFajrDate = DateTime(
+      fajr.dateTime.year,
+      fajr.dateTime.month,
+      fajr.dateTime.day + 1,
+      fajr.dateTime.hour,
+      fajr.dateTime.minute,
+      fajr.dateTime.second,
+    );
     final tomorrowFajrItem = PrayerItem(
       type: PrayerType.fajr,
       time: fajr.time,

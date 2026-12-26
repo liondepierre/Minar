@@ -353,5 +353,41 @@ void main() {
       expect(PrayerType.fajr.displayName(useTurkish: true), 'İmsak');
       expect(PrayerType.fajr.displayName(useTurkish: false), 'Fajr');
     });
+
+    test('PrayerSchedule.nextPrayer preserves wall-clock Fajr across DST dates',
+        () {
+      // Spring-forward boundary (EU: 2026-03-29) and fall-back (EU: 2026-10-25).
+      for (final date in [DateTime(2026, 3, 28), DateTime(2026, 10, 24)]) {
+        final schedule = PrayerSchedule(
+          city: 'Copenhagen',
+          country: 'Denmark',
+          method: CalculationMethod.diyanet,
+          hijriDate: '1 Ramadan 1447 AH',
+          gregorianDate: '${date.day}.${date.month}.${date.year}',
+          items: [
+            PrayerItem(
+              type: PrayerType.fajr,
+              time: '05:10',
+              dateTime: DateTime(date.year, date.month, date.day, 5, 10),
+            ),
+            PrayerItem(
+              type: PrayerType.isha,
+              time: '21:00',
+              dateTime: DateTime(date.year, date.month, date.day, 21, 0),
+            ),
+          ],
+        );
+
+        final afterIsha = DateTime(date.year, date.month, date.day, 22, 30);
+        final next = schedule.nextPrayer(afterIsha)!;
+        final expectedTomorrow =
+            DateTime(date.year, date.month, date.day + 1, 5, 10);
+        expect(next.isTomorrowFajr, isTrue);
+        expect(next.item.dateTime, expectedTomorrow);
+        expect(next.item.dateTime.hour, 5);
+        expect(next.item.dateTime.minute, 10);
+        expect(next.remaining, expectedTomorrow.difference(afterIsha));
+      }
+    });
   });
 }

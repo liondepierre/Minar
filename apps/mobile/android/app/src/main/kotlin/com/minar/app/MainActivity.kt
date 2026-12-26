@@ -52,6 +52,12 @@ class MainActivity : FlutterActivity(), SensorEventListener {
     }
 
     private var pendingLocationResult: MethodChannel.Result? = null
+    private var locationHandler: Handler? = null
+    private var locationTimeoutRunnable: Runnable? = null
+    private var locationCancellationSignal: CancellationSignal? = null
+    private var locationListener: LocationListener? = null
+    private var locationManagerRef: LocationManager? = null
+    private var qiblaEventChannel: EventChannel? = null
     private var sensorManager: SensorManager? = null
     private var compassSink: EventChannel.EventSink? = null
     private var compassRegistered = false
@@ -147,9 +153,15 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                     }
                     "getAppMetadata" -> {
                         val packageInfo = packageManager.getPackageInfo(packageName, 0)
+                        val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            packageInfo.longVersionCode.toInt()
+                        } else {
+                            @Suppress("DEPRECATION")
+                            packageInfo.versionCode
+                        }
                         result.success(mapOf(
                             "version" to packageInfo.versionName,
-                            "build" to packageInfo.longVersionCode.toInt(),
+                            "build" to versionCode,
                             "isPlayStore" to isInstalledFromPlayStore()
                         ))
                     }
@@ -283,8 +295,8 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                 }
             }
 
-        EventChannel(flutterEngine.dartExecutor.binaryMessenger, QIBLA_CHANNEL)
-            .setStreamHandler(object : EventChannel.StreamHandler {
+        qiblaEventChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, QIBLA_CHANNEL).also {
+            it.setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                     compassSink = events
                     val args = arguments as? Map<*, *>
@@ -310,15 +322,29 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                     resetCompassState()
                 }
             })
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        unregisterCompassListeners()
+        qiblaEventChannel?.setStreamHandler(null)
+        qiblaEventChannel = null
+        compassSink = null
+        cancelPendingLocationRequest()
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onPause() {
+        magTriggerStartMs = null
+        magClearStartMs = null
         unregisterCompassListeners()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        magTriggerStartMs = null
+        magClearStartMs = null
         if (compassSink != null) {
             registerCompassListeners()
         }
@@ -326,8 +352,29 @@ class MainActivity : FlutterActivity(), SensorEventListener {
 
     override fun onDestroy() {
         unregisterCompassListeners()
+        qiblaEventChannel?.setStreamHandler(null)
+        qiblaEventChannel = null
         compassSink = null
+        cancelPendingLocationRequest()
         super.onDestroy()
+    }
+
+    private fun cancelPendingLocationRequest() {
+        locationTimeoutRunnable?.let { runnable ->
+            locationHandler?.removeCallbacks(runnable)
+        }
+        locationTimeoutRunnable = null
+        locationHandler = null
+        locationCancellationSignal?.cancel()
+        locationCancellationSignal = null
+        locationListener?.let { listener ->
+            try {
+                locationManagerRef?.removeUpdates(listener)
+            } catch (_: Exception) {}
+        }
+        locationListener = null
+        locationManagerRef = null
+        pendingLocationResult = null
     }
 
     private fun resetCompassState() {
@@ -717,6 +764,10 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                     )
                 }
             }
+            locationCancellationSignal = cancelSignal
+            locationHandler = handler
+            locationTimeoutRunnable = timeoutRunnable
+            locationManagerRef = lm
             handler.postDelayed(timeoutRunnable, 8000L)
 
             try {
@@ -773,6 +824,10 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                 override fun onProviderDisabled(p: String) {}
             }
             listenerRef = listener
+            locationListener = listener
+            locationHandler = handler
+            locationTimeoutRunnable = timeoutRunnable
+            locationManagerRef = lm
             handler.postDelayed(timeoutRunnable, 8000L)
             try {
                 @Suppress("DEPRECATION")
@@ -790,7 +845,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
 
     private fun finishLocationSuccess(loc: Location) {
         val res = pendingLocationResult
-        pendingLocationResult = null
+        cancelPendingLocationRequest()
         res?.success(
             mapOf(
                 "latitude" to loc.latitude,
@@ -801,7 +856,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
 
     private fun finishLocationError(code: String, message: String) {
         val res = pendingLocationResult
-        pendingLocationResult = null
+        cancelPendingLocationRequest()
         res?.error(code, message, null)
     }
 }

@@ -118,26 +118,27 @@ public struct PrayerSchedule: Codable {
     }
 
     public func isPastIsha(at now: Date = Date()) -> Bool {
-        items.allSatisfy { $0.date <= now }
+        !items.isEmpty && items.allSatisfy { $0.date <= now }
     }
 
     public func nextPrayer(at now: Date = Date()) -> (item: PrayerItem, remainingMinutes: Int)? {
         for item in items {
             if item.date > now {
-                let diff = max(0, Int(item.date.timeIntervalSince(now) / 60))
+                let diff = max(0, Int(ceil(item.date.timeIntervalSince(now) / 60.0)))
                 return (item, diff)
             }
         }
         // Past Isha: next is tomorrow's Fajr
         let tFajr = tomorrowFajr ?? tomorrowItems?.first(where: { $0.prayer == .fajr })
-        if let tomorrow = tFajr {
-            let diff = max(0, Int(tomorrow.date.timeIntervalSince(now) / 60))
+        if let tomorrow = tFajr, tomorrow.date > now {
+            let diff = max(0, Int(ceil(tomorrow.date.timeIntervalSince(now) / 60.0)))
             return (tomorrow, diff)
         }
-        // Fallback if tomorrow not available
-        if let first = items.first(where: { $0.prayer == .fajr }) {
-            let tomorrowFajrDate = Calendar.current.date(byAdding: .day, value: 1, to: first.date) ?? first.date
-            let diff = max(0, Int(tomorrowFajrDate.timeIntervalSince(now) / 60))
+        // Fallback if tomorrow not available (only if schedule is not stale)
+        if let first = items.first(where: { $0.prayer == .fajr }),
+           let tomorrowFajrDate = Calendar.current.date(byAdding: .day, value: 1, to: first.date),
+           tomorrowFajrDate > now {
+            let diff = max(0, Int(ceil(tomorrowFajrDate.timeIntervalSince(now) / 60.0)))
             return (PrayerItem(prayer: .fajr, time: first.time, date: tomorrowFajrDate), diff)
         }
         return nil

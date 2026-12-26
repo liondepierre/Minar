@@ -115,14 +115,16 @@ object PinnedNotificationHandler {
                         prayer.getString("time"), prayer.getInt("alertId"))
                 })
         }
-        val start = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        val today = days.firstOrNull { it.date == start }
+        val calendar = Calendar.getInstance().apply { timeInMillis = now }
+        val todayYear = calendar.get(Calendar.YEAR)
+        val todayMonth = calendar.get(Calendar.MONTH)
+        val todayDay = calendar.get(Calendar.DAY_OF_MONTH)
+        val today = days.firstOrNull { day ->
+            calendar.timeInMillis = day.date
+            calendar.get(Calendar.YEAR) == todayYear &&
+                calendar.get(Calendar.MONTH) == todayMonth &&
+                calendar.get(Calendar.DAY_OF_MONTH) == todayDay
+        }
         val prayers = days.flatMap { it.prayers }.sortedBy { it.timestamp }
         val nextIndex = prayers.indexOfFirst { it.timestamp > now }
         val next = prayers.getOrNull(nextIndex)
@@ -210,13 +212,13 @@ object PinnedNotificationHandler {
     private fun fillView(context: Context, view: RemoteViews, data: JSONObject,
                          snapshot: Snapshot, accentColorRes: Int, accentColor: Int, expanded: Boolean) {
         val next = snapshot.next
-        val valid = snapshot.today != null && next != null
+        val valid = next != null
         val location = data.optString("location")
         val style = data.optString("style", "next")
         val showInlineTimes = !expanded && (style == "schedule" || style == "compact")
         val title = if (valid && style == "compact" && !expanded)
-                        "${label(next!!, data.optString("labelFormat", "dual"))} · ${next.time}"
-                    else if (valid) label(next!!, data.optString("labelFormat", "dual"))
+                        "${label(next, data.optString("labelFormat", "dual"))} · ${next.time}"
+                    else if (valid) label(next, data.optString("labelFormat", "dual"))
                     else data.optString("refreshLabel", "Open Minar to update prayer times")
         val fontScale = context.resources.configuration.fontScale
         view.setTextViewTextSize(R.id.notif_title, TypedValue.COMPLEX_UNIT_DIP,
@@ -230,13 +232,13 @@ object PinnedNotificationHandler {
             (12f * fontScale).coerceAtMost(14f))
         view.setTextViewText(R.id.notif_title, title)
         val showTime = valid && !showInlineTimes
-        view.setTextViewText(R.id.notif_time, if (showTime) next!!.time else "")
+        view.setTextViewText(R.id.notif_time, if (showTime) next.time else "")
         view.setViewVisibility(R.id.notif_time, if (showTime) View.VISIBLE else View.GONE)
         val subtitle = when {
             !valid -> ""
             showInlineTimes ->
-                (snapshot.scheduleDay ?: snapshot.today)!!.prayers.joinToString("  ") { it.time }
-            style == "minimal" -> snapshot.today!!.hijri
+                (snapshot.scheduleDay ?: snapshot.today)?.prayers?.joinToString("  ") { it.time } ?: ""
+            style == "minimal" -> snapshot.today?.hijri ?: snapshot.scheduleDay?.hijri ?: ""
             else -> data.optString("subtitle", location)
         }
         view.setTextViewText(R.id.notif_subtitle, subtitle)
@@ -244,7 +246,7 @@ object PinnedNotificationHandler {
         if (valid) {
             setTextColorRes(context, view, R.id.notif_countdown, accentColorRes)
             view.setChronometer(R.id.notif_countdown,
-                SystemClock.elapsedRealtime() + next!!.timestamp - System.currentTimeMillis(), null, true)
+                SystemClock.elapsedRealtime() + next.timestamp - System.currentTimeMillis(), null, true)
             view.setChronometerCountDown(R.id.notif_countdown, true)
         }
         view.setViewVisibility(R.id.notif_progress, if (valid) View.VISIBLE else View.GONE)
@@ -275,15 +277,15 @@ object PinnedNotificationHandler {
         val (accentColorRes, accentPillRes) = accent(data.optString("accent", "gold"))
         val accentColor = ContextCompat.getColor(context, accentColorRes)
         val next = state.next
-        val valid = state.today != null && next != null
+        val valid = next != null
         val style = data.optString("style", "next")
         val labelFormat = data.optString("labelFormat", "dual")
         val useTurkish = data.optBoolean("useTurkish", false)
-        val title = if (valid) label(next!!, labelFormat)
+        val title = if (valid) label(next, labelFormat)
                     else data.optString("refreshLabel", "Open Minar to update prayer times")
         val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notif_minar)
-            .setContentTitle(if (valid) "$title · ${next!!.time}" else title)
+            .setContentTitle(if (valid) "$title · ${next.time}" else title)
             .setContentText(data.optString("location"))
             .setContentIntent(open)
             .setDeleteIntent(broadcast(context, DISMISS))
@@ -300,7 +302,7 @@ object PinnedNotificationHandler {
 
         if (style == "native") {
             if (valid) {
-                builder.setWhen(next!!.timestamp).setShowWhen(true)
+                builder.setWhen(next.timestamp).setShowWhen(true)
                     .setUsesChronometer(true).setChronometerCountDown(true)
             }
             val inbox = NotificationCompat.InboxStyle()
@@ -345,7 +347,7 @@ object PinnedNotificationHandler {
                 builder.setCustomBigContentView(expanded)
             }
         }
-        if (valid && data.optBoolean("alertsEnabled") && mutedEpoch(context) != next!!.timestamp) {
+        if (valid && data.optBoolean("alertsEnabled") && mutedEpoch(context) != next.timestamp) {
             builder.addAction(0, data.optString("muteLabel", "Mute next"),
                 broadcast(context, MUTE, next.timestamp))
         }

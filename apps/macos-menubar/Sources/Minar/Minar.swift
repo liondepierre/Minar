@@ -49,7 +49,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private var currentSchedule: PrayerSchedule?
-    private var lastFetchDay: Int = -1 // calendar day of last successful fetch
+    private var lastFetchDate: Date?
+    private var fetchTask: Task<Void, Never>?
+    private var retryAttempts: Int = 0
+    private var nextRetryDate: Date?
     /// Which prayer is currently shown as "next" — used to avoid rebuilding the menu when only the countdown changes.
     private var lastHighlightedPrayer: Prayer?
 
@@ -67,11 +70,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if let cached = PrayerService.shared.cachedSchedule() {
             self.currentSchedule = cached
+            if cachedMatchesCurrentSelectionForToday(cached) {
+                self.lastFetchDate = Date()
+            }
             self.updateStatusBarText()
             self.rebuildMenu()
         }
 
-        fetchTimings()
+        fetchIfNewDay()
         scheduleNextTick()
 
         // Wake from sleep: immediately re-evaluate status bar & prayer transition
@@ -110,17 +116,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         scheduleNextTick()
     }
 
+    private func cachedMatchesCurrentSelectionForToday(_ schedule: PrayerSchedule) -> Bool {
+        guard schedule.city.caseInsensitiveCompare(city) == .orderedSame,
+              schedule.country.caseInsensitiveCompare(country) == .orderedSame,
+              schedule.method == method,
+              let firstDate = schedule.items.first?.date else {
+            return false
+        }
+        return Calendar.current.isDateInToday(firstDate)
+    }
+
     /// Fetch from the network only when the calendar day has changed since the last fetch.
     private func fetchIfNewDay() {
-        let today = Calendar.current.component(.day, from: Date())
-        guard today != lastFetchDay else { return }
+        let now = Date()
+        if let last = lastFetchDate, Calendar.current.isDate(last, inSameDayAs: now) {
+            return
+        }
+        if let nextRetry = nextRetryDate, now < nextRetry {
+            return
+        }
         fetchTimings()
     }
 
     // MARK: - Network
 
+    private func resetFetchBackoff() {
+        lastFetchDate = nil
+        retryAttempts = 0
+        nextRetryDate = nil
+    }
+
     private func fetchTimings() {
-        Task { [weak self] in
+        fetchTask?.cancel()
+        fetchTask = Task { [weak self] in
             guard let self = self else { return }
             let targetCity = self.city
             let targetCountry = self.country
@@ -131,13 +159,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     country: targetCountry,
                     method: targetMethod
                 )
+                guard !Task.isCancelled else { return }
                 self.currentSchedule = schedule
-                self.lastFetchDay = Calendar.current.component(.day, from: Date())
+                self.lastFetchDate = Date()
+                self.retryAttempts = 0
+                self.nextRetryDate = nil
                 self.lastHighlightedPrayer = nil // force menu rebuild
                 self.updateStatusBarText()
                 self.rebuildMenu()
+            } catch is CancellationError {
+                return
             } catch {
-                self.statusItem.button?.title = "🕌 [Offline]"
+                guard !Task.isCancelled else { return }
+                let backoffs: [TimeInterval] = [60, 300, 900, 3600]
+                let delay = backoffs[min(self.retryAttempts, backoffs.count - 1)]
+                self.retryAttempts += 1
+                self.nextRetryDate = Date().addingTimeInterval(delay)
+                if self.currentSchedule == nil {
+                    self.statusItem.button?.title = "🕌 [Offline]"
+                }
             }
         }
     }
@@ -349,6 +389,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func didSelectMethod(_ sender: NSMenuItem) {
         guard let selected = sender.representedObject as? CalculationMethod else { return }
         self.method = selected
+        resetFetchBackoff()
         fetchTimings()
     }
 
@@ -366,7 +407,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func didSelectRefresh() {
         statusItem.button?.title = "🕌 Updating..."
-        lastFetchDay = -1 // force re-fetch
+        resetFetchBackoff()
         fetchTimings()
     }
 
@@ -397,6 +438,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !newCity.isEmpty && !newCountry.isEmpty {
                 self.city = newCity
                 self.country = newCountry
+                resetFetchBackoff()
                 fetchTimings()
             }
         }

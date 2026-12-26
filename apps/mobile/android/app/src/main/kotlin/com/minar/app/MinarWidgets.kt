@@ -200,6 +200,9 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
+        val todayYear = calendar.get(Calendar.YEAR)
+        val todayMonth = calendar.get(Calendar.MONTH)
+        val todayDay = calendar.get(Calendar.DAY_OF_MONTH)
         val startOfDay = calendar.timeInMillis
         calendar.add(Calendar.DAY_OF_MONTH, 1)
         val dayProgress = ((now - startOfDay).toFloat() /
@@ -207,6 +210,7 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
         val all = mutableListOf<Prayer>()
         val dayLists = mutableListOf<Pair<Long, List<Prayer>>>()
         var today = emptyList<Prayer>()
+        var currentDay: JSONObject? = null
         for (i in 0 until dayArray.length()) {
             val day = dayArray.getJSONObject(i)
             val array = day.getJSONArray("prayers")
@@ -216,7 +220,13 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
                     item.getString("ar"), item.getString("time"), item.getLong("timestamp"))
             }
             val dayDate = day.getLong("date")
-            if (dayDate == startOfDay) today = prayers
+            calendar.timeInMillis = dayDate
+            if (calendar.get(Calendar.YEAR) == todayYear &&
+                calendar.get(Calendar.MONTH) == todayMonth &&
+                calendar.get(Calendar.DAY_OF_MONTH) == todayDay) {
+                today = prayers
+                currentDay = day
+            }
             dayLists.add(dayDate to prayers)
             all.addAll(prayers)
         }
@@ -231,9 +241,6 @@ private fun loadWidgetData(raw: String?, now: Long): WidgetData? {
         val progress = if (next != null && previous != null && next.timestamp > previous.timestamp) {
             ((now - previous.timestamp).toFloat() / (next.timestamp - previous.timestamp)).coerceIn(0f, 1f)
         } else 0f
-        val currentDay = (0 until dayArray.length())
-            .map { dayArray.getJSONObject(it) }
-            .firstOrNull { it.getLong("date") == startOfDay }
         return WidgetData(
             now,
             json.optString("location"), currentDay?.optString("hijriDate") ?: "",

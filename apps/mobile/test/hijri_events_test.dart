@@ -210,6 +210,75 @@ void main() {
       expect(offsetLow, -1);
     });
 
+    test('30 Sha\'ban and non-leap 30 Dhu al-Hijjah do not alias to Today', () {
+      // Tabular month 8 (Sha'ban) has 29 days, so hijriToJdn(1448, 8, 30) == hijriToJdn(1448, 9, 1).
+      final shaban30Tabular = HijriEvents.hijriToGregorianUtc(1448, 9, 1);
+      expect(
+        HijriEvents.computeAnchorOffsetDays(
+          todayUtc: shaban30Tabular,
+          anchor: const HijriDate(year: 1448, month: 8, day: 30),
+        ),
+        1,
+      );
+      final eventsShaban = HijriEvents.upcomingEvents(
+        today: shaban30Tabular,
+        anchoredHijriString: '30 Şaban 1448 AH',
+      );
+      final ramadan =
+          eventsShaban.firstWhere((e) => e.key == HijriEventKey.ramadanStart);
+      expect(ramadan.isToday, isFalse);
+      expect(ramadan.daysAway, 1);
+      expect(
+        ramadan.estimatedDateUtc,
+        shaban30Tabular.add(const Duration(days: 1)),
+      );
+
+      // Even with an extra +1 day behind tabular (clamped), Ramadan cannot become Today.
+      final eventsShabanLate = HijriEvents.upcomingEvents(
+        today: shaban30Tabular.add(const Duration(days: 1)),
+        anchoredHijriString: '30 Şaban 1448 AH',
+      );
+      final ramadanLate = eventsShabanLate
+          .firstWhere((e) => e.key == HijriEventKey.ramadanStart);
+      expect(ramadanLate.isToday, isFalse);
+      expect(ramadanLate.daysAway, 1);
+
+      // Non-leap Hijri year 1449 has 29 days in Dhu al-Hijjah (verify via tabular wrap).
+      final nonLeapYear = [1448, 1449, 1450].firstWhere(
+        (y) =>
+            HijriEvents.jdnToHijri(HijriEvents.hijriToJdn(y, 12, 30)).month !=
+            12,
+      );
+      final dhulHijjah30 = HijriEvents.hijriToGregorianUtc(nonLeapYear + 1, 1, 1);
+      final eventsYearEnd = HijriEvents.upcomingEvents(
+        today: dhulHijjah30,
+        anchoredHijriString: '30 Zilhicce $nonLeapYear AH',
+      );
+      final newYear = eventsYearEnd
+          .firstWhere((e) => e.key == HijriEventKey.islamicNewYear);
+      expect(newYear.isToday, isFalse);
+      expect(newYear.daysAway, 1);
+      expect(newYear.hijriDate.year, nonLeapYear + 1);
+      expect(
+        newYear.estimatedDateUtc,
+        dhulHijjah30.add(const Duration(days: 1)),
+      );
+    });
+
+    test('ignores stale anchor more than 2 days from tabular date', () {
+      final ramadan1 = HijriEvents.hijriToGregorianUtc(1448, 9, 1);
+      final tenDaysLater = ramadan1.add(const Duration(days: 10));
+      final events = HijriEvents.upcomingEvents(
+        today: tenDaysLater,
+        anchoredHijriString: '1 Ramadan 1448 AH',
+      );
+      final ramadan =
+          events.firstWhere((e) => e.key == HijriEventKey.ramadanStart);
+      expect(ramadan.isToday, isFalse);
+      expect(ramadan.hijriDate.year, 1449);
+      expect(ramadan.daysAway, greaterThan(300));
+    });
+
     test('computes DST-safe day diffs across spring-forward and fall-back', () {
       // Day before European spring-forward (2026-03-29) and fall-back (2026-10-25).
       final springBefore = DateTime(2026, 3, 28, 23, 30);
