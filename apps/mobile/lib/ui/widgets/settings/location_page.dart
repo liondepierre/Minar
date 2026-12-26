@@ -24,6 +24,7 @@ extension _SettingsLocationPage on _SettingsSheetState {
           children: [
             _buildLocationSegment(
               label: c.strings.device,
+              icon: Icons.my_location_rounded,
               selected: isDevice,
               onTap: () async {
                 _updateState(() => _customCityError = null);
@@ -38,6 +39,7 @@ extension _SettingsLocationPage on _SettingsSheetState {
             const SizedBox(width: 3),
             _buildLocationSegment(
               label: c.strings.locationModeNetwork,
+              icon: Icons.wifi_rounded,
               selected: isNetwork,
               onTap: () async {
                 _updateState(() => _customCityError = null);
@@ -52,6 +54,7 @@ extension _SettingsLocationPage on _SettingsSheetState {
             const SizedBox(width: 3),
             _buildLocationSegment(
               label: c.strings.locationModeManual,
+              icon: Icons.search_rounded,
               selected: isManual,
               onTap: () async {
                 final wasAuto = c.autoLocation;
@@ -273,6 +276,7 @@ extension _SettingsLocationPage on _SettingsSheetState {
 
   Widget _buildLocationSegment({
     required String label,
+    required IconData icon,
     required bool selected,
     required VoidCallback onTap,
   }) {
@@ -298,16 +302,31 @@ extension _SettingsLocationPage on _SettingsSheetState {
             constraints: BoxConstraints(minHeight: zoom ? 40 : 36),
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: selected
-                    ? MinarTheme.textPrimary
-                    : MinarTheme.textSecondary,
-                fontSize: 12.5,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: selected
+                        ? MinarTheme.goldWarm
+                        : MinarTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: selected
+                          ? MinarTheme.textPrimary
+                          : MinarTheme.textSecondary,
+                      fontSize: 12.5,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
