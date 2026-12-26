@@ -1,7 +1,7 @@
 name: minar_mobile
 description: "Minar - Pure, distraction-free Islamic prayer times for mobile."
 publish_to: 'none'
-version: 1.5.7+40
+version: 1.5.8+41
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
