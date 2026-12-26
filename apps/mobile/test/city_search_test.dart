@@ -472,7 +472,9 @@ void main() {
       expect(requests, 1);
       expect(find.text('Illinois, United States'), findsOneWidget);
       expect(find.text('Missouri, United States'), findsOneWidget);
-      expect(find.textContaining('39.78°N, 89.65°W'), findsOneWidget);
+      expect(find.text('US'), findsNWidgets(2));
+      expect(find.textContaining('39.78°N, 89.65°W'), findsNothing);
+      expect(find.textContaining('🇺🇸'), findsNothing);
 
       await tester.tap(find.text('Missouri, United States'));
       await tester.pumpAndSettle();
@@ -603,7 +605,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Aarhus'), findsOneWidget);
-      expect(find.textContaining('Central Denmark, Denmark'), findsOneWidget);
+      expect(find.text('Central Denmark, Denmark'), findsOneWidget);
+      expect(find.textContaining('56.16°N'), findsNothing);
       expect(find.text('Change'), findsOneWidget);
 
       await tester.tap(find.text('Change'));

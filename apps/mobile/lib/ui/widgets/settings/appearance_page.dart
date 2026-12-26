@@ -10,20 +10,26 @@ extension _SettingsAppearancePage on _SettingsSheetState {
                                       fontSize: 13),
                                 ),
                                 const SizedBox(height: 6),
-                                SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    children: [
-                                      _buildLanguageChip('English', 'en', c),
-                                      const SizedBox(width: 8),
-                                      _buildLanguageChip('Türkçe', 'tr', c),
-                                      const SizedBox(width: 8),
-                                      _buildLanguageChip('Dansk', 'da', c),
-                                      const SizedBox(width: 8),
-                                      _buildLanguageChip('Deutsch', 'de', c),
-                                      const SizedBox(width: 8),
-                                      _buildLanguageChip('العربية', 'ar', c),
-                                    ],
+                                _horizontalEdgeFade(
+                                  context,
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 20,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        _buildLanguageChip('English', 'en', c),
+                                        const SizedBox(width: 8),
+                                        _buildLanguageChip('Türkçe', 'tr', c),
+                                        const SizedBox(width: 8),
+                                        _buildLanguageChip('Dansk', 'da', c),
+                                        const SizedBox(width: 8),
+                                        _buildLanguageChip('Deutsch', 'de', c),
+                                        const SizedBox(width: 8),
+                                        _buildLanguageChip('العربية', 'ar', c),
+                                      ],
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 8),
@@ -124,39 +130,46 @@ extension _SettingsAppearancePage on _SettingsSheetState {
                                       fontSize: 13),
                                 ),
                                 const SizedBox(height: 6),
-                                SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    children: [
-                                      _buildAppThemeChip(
-                                          'Midnight', 'midnight', c),
-                                      const SizedBox(width: 8),
-                                      _buildAppThemeChip(
-                                          'AMOLED Black', 'amoled', c),
-                                      const SizedBox(width: 8),
-                                      _buildAppThemeChip(
-                                          'Emerald Night', 'emerald', c),
-                                      const SizedBox(width: 8),
-                                      _buildAppThemeChip(
-                                          'Royal Navy', 'royal', c),
-                                      const SizedBox(width: 8),
-                                      _buildAppThemeChip(
-                                          c.strings.widgetNavy, 'navy', c),
-                                      const SizedBox(width: 8),
-                                      _buildAppThemeChip(
-                                          'Frosted Glass', 'glass', c),
-                                      const SizedBox(width: 8),
-                                      _buildAppThemeChip(
-                                          'Burgundy', 'burgundy', c),
-                                      const SizedBox(width: 8),
-                                      _buildAppThemeChip('Slate', 'slate', c),
-                                      const SizedBox(width: 8),
-                                      _buildAppThemeChip(
-                                          'Deep Teal', 'teal', c),
-                                      const SizedBox(width: 8),
-                                      _buildAppThemeChip(
-                                          'Pixel Dark', 'pixel', c),
-                                    ],
+                                _horizontalEdgeFade(
+                                  context,
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    padding: const EdgeInsetsDirectional.only(
+                                      end: 20,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        _buildAppThemeChip(
+                                            'Midnight', 'midnight', c),
+                                        const SizedBox(width: 8),
+                                        _buildAppThemeChip(
+                                            'AMOLED Black', 'amoled', c),
+                                        const SizedBox(width: 8),
+                                        _buildAppThemeChip(
+                                            'Emerald Night', 'emerald', c),
+                                        const SizedBox(width: 8),
+                                        _buildAppThemeChip(
+                                            'Royal Navy', 'royal', c),
+                                        const SizedBox(width: 8),
+                                        _buildAppThemeChip(
+                                            c.strings.widgetNavy, 'navy', c),
+                                        const SizedBox(width: 8),
+                                        _buildAppThemeChip(
+                                            'Frosted Glass', 'glass', c),
+                                        const SizedBox(width: 8),
+                                        _buildAppThemeChip(
+                                            'Burgundy', 'burgundy', c),
+                                        const SizedBox(width: 8),
+                                        _buildAppThemeChip(
+                                            'Slate', 'slate', c),
+                                        const SizedBox(width: 8),
+                                        _buildAppThemeChip(
+                                            'Deep Teal', 'teal', c),
+                                        const SizedBox(width: 8),
+                                        _buildAppThemeChip(
+                                            'Pixel Dark', 'pixel', c),
+                                      ],
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 12),
@@ -238,6 +251,20 @@ extension _SettingsAppearancePage on _SettingsSheetState {
     ];
   }
 
+  Widget _horizontalEdgeFade(BuildContext context, {required Widget child}) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: isRtl ? Alignment.centerRight : Alignment.centerLeft,
+        end: isRtl ? Alignment.centerLeft : Alignment.centerRight,
+        stops: const [0.0, 0.88, 1.0],
+        colors: const [Colors.white, Colors.white, Colors.transparent],
+      ).createShader(bounds),
+      child: child,
+    );
+  }
+
   Widget _buildLanguageChip(String label, String code, PrayerController c) {
     final isSelected = c.appLanguage == code;
     return GestureDetector(
@@ -245,20 +272,24 @@ extension _SettingsAppearancePage on _SettingsSheetState {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? MinarTheme.goldWarm : MinarTheme.surfaceSubtle,
+          color: isSelected
+              ? MinarTheme.goldWarm.withValues(alpha: 0.14)
+              : MinarTheme.surfaceSubtle,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? MinarTheme.goldLight : MinarTheme.borderFaint,
-            width: isSelected ? 1.5 : 1,
+            color: isSelected
+                ? MinarTheme.goldWarm.withValues(alpha: 0.72)
+                : MinarTheme.borderFaint,
+            width: 1.0,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
             color:
-                isSelected ? const Color(0xFF090E18) : MinarTheme.textPrimary,
+                isSelected ? MinarTheme.textPrimary : MinarTheme.textSecondary,
             fontSize: 12.5,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
       ),
@@ -277,20 +308,24 @@ extension _SettingsAppearancePage on _SettingsSheetState {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? MinarTheme.goldWarm : MinarTheme.surfaceSubtle,
+          color: isSelected
+              ? MinarTheme.goldWarm.withValues(alpha: 0.14)
+              : MinarTheme.surfaceSubtle,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? MinarTheme.goldLight : MinarTheme.borderFaint,
-            width: isSelected ? 1.5 : 1,
+            color: isSelected
+                ? MinarTheme.goldWarm.withValues(alpha: 0.72)
+                : MinarTheme.borderFaint,
+            width: 1.0,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
             color:
-                isSelected ? const Color(0xFF090E18) : MinarTheme.textPrimary,
+                isSelected ? MinarTheme.textPrimary : MinarTheme.textSecondary,
             fontSize: 12,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
       ),
@@ -305,16 +340,22 @@ extension _SettingsAppearancePage on _SettingsSheetState {
       'blue': ('Sky Blue', Color(0xFF60A5FA)),
       'rose': ('Rose', Color(0xFFF472B6)),
     };
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final entry in colors.entries) ...[
-            _buildAccentDot(entry.value.$1, entry.key, entry.value.$2,
-                selected == entry.key, onChanged),
-            const SizedBox(width: 8),
-          ],
-        ],
+    return Builder(
+      builder: (context) => _horizontalEdgeFade(
+        context,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsetsDirectional.only(end: 20),
+          child: Row(
+            children: [
+              for (final entry in colors.entries) ...[
+                _buildAccentDot(entry.value.$1, entry.key, entry.value.$2,
+                    selected == entry.key, onChanged),
+                const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -326,25 +367,26 @@ extension _SettingsAppearancePage on _SettingsSheetState {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: MinarTheme.surfaceSubtle,
+          color: isSelected
+              ? color.withValues(alpha: 0.14)
+              : MinarTheme.surfaceSubtle,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? color : MinarTheme.borderFaint,
-            width: isSelected ? 2 : 1,
+            color: isSelected
+                ? color.withValues(alpha: 0.72)
+                : MinarTheme.borderFaint,
+            width: 1.0,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 12,
-              height: 12,
+              width: 10,
+              height: 10,
               decoration: BoxDecoration(
                 color: color,
                 shape: BoxShape.circle,
-                boxShadow: isSelected
-                    ? [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 4)]
-                    : null,
               ),
             ),
             const SizedBox(width: 6),
@@ -354,8 +396,8 @@ extension _SettingsAppearancePage on _SettingsSheetState {
                 color: isSelected
                     ? MinarTheme.textPrimary
                     : MinarTheme.textSecondary,
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ],

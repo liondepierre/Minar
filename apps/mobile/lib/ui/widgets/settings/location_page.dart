@@ -2,106 +2,88 @@ part of '../settings_sheet.dart';
 
 extension _SettingsLocationPage on _SettingsSheetState {
   List<Widget> _buildLocationPage(BuildContext context, PrayerController c) {
+    final isDevice = c.autoLocation && c.locationMode == 'device';
+    final isNetwork = c.autoLocation && c.locationMode != 'device';
+    final isManual = !c.autoLocation;
+    final modeHint = isDevice
+        ? c.strings.locationModeDeviceHint
+        : isNetwork
+            ? c.strings.locationModeNetworkHint
+            : c.strings.locationModeManualHint;
+
     return [
-                                // Location Mode Selector (Device Coarse, Network IP, Manual City)
-                                Row(
-                                  children: [
-                                    _buildLocationModeOption(
-                                      label: c.strings.device,
-                                      caption: c.strings.deviceCaption,
-                                      icon: Icons.my_location_rounded,
-                                      selected: c.autoLocation &&
-                                          c.locationMode == 'device',
-                                      onTap: () async {
-                                        _updateState(() => _customCityError = null);
-                                        if (c.autoLocation) {
-                                          await c.setLocationMode('device');
-                                        } else {
-                                          await c.setLocationMode('device');
-                                          await c.setAutoLocation(true);
-                                        }
-                                      },
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _buildLocationModeOption(
-                                      label: c.strings.networkIp,
-                                      caption: c.strings.zeroPermissions,
-                                      icon: Icons.wifi_rounded,
-                                      selected: c.autoLocation &&
-                                          c.locationMode != 'device',
-                                      onTap: () async {
-                                        _updateState(() => _customCityError = null);
-                                        if (c.autoLocation) {
-                                          await c.setLocationMode('ip');
-                                        } else {
-                                          await c.setLocationMode('ip');
-                                          await c.setAutoLocation(true);
-                                        }
-                                      },
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _buildLocationModeOption(
-                                      label: c.strings.manualCity,
-                                      caption: c.strings.pickFromList,
-                                      icon: Icons.edit_location_alt_rounded,
-                                      selected: !c.autoLocation,
-                                      onTap: () async {
-                                        final wasAuto = c.autoLocation;
-                                        await c.setAutoLocation(false);
-                                        if (wasAuto && mounted) {
-                                          await _openCitySearch();
-                                        }
-                                      },
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
+      // Unified 3-segment Location Mode Control (Device | Network | Manual)
+      Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: MinarTheme.surfaceSubtle,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: MinarTheme.borderFaint),
+        ),
+        child: Row(
+          children: [
+            _buildLocationSegment(
+              label: c.strings.device,
+              selected: isDevice,
+              onTap: () async {
+                _updateState(() => _customCityError = null);
+                if (c.autoLocation) {
+                  await c.setLocationMode('device');
+                } else {
+                  await c.setLocationMode('device');
+                  await c.setAutoLocation(true);
+                }
+              },
+            ),
+            const SizedBox(width: 3),
+            _buildLocationSegment(
+              label: c.strings.locationModeNetwork,
+              selected: isNetwork,
+              onTap: () async {
+                _updateState(() => _customCityError = null);
+                if (c.autoLocation) {
+                  await c.setLocationMode('ip');
+                } else {
+                  await c.setLocationMode('ip');
+                  await c.setAutoLocation(true);
+                }
+              },
+            ),
+            const SizedBox(width: 3),
+            _buildLocationSegment(
+              label: c.strings.locationModeManual,
+              selected: isManual,
+              onTap: () async {
+                final wasAuto = c.autoLocation;
+                await c.setAutoLocation(false);
+                if (wasAuto && mounted) {
+                  await _openCitySearch();
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Text(
+          modeHint,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: MinarTheme.textSecondary,
+            fontSize: 11.5,
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
 
-                                // Location Status / Helper Note
-                                if (c.autoLocation)
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color: MinarTheme.surfaceSubtle,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                          color: MinarTheme.borderFaint),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          c.locationMode == 'device'
-                                              ? Icons.cell_tower_rounded
-                                              : Icons.public_rounded,
-                                          size: 15,
-                                          color: MinarTheme.goldWarm,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            c.locationMode == 'device'
-                                                ? 'Coarse cell/Wi-Fi • Zero GPS wakeups • ${c.city}, ${c.country}'
-                                                : 'Network IP connection • Zero permissions • ${c.city}, ${c.country}',
-                                            style: const TextStyle(
-                                              color: MinarTheme.textSecondary,
-                                              fontSize: 11,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+      // Calm Selected Location Row (neutral surface matching rows below)
+      _buildVerifiedCityCard(c, isManual: isManual),
+      if (isManual) _buildCustomErrorBanner(),
 
-                                // Manual Location Selection (Verified City Card)
-                                if (!c.autoLocation) ...[
-                                  const SizedBox(height: 8),
-                                  _buildVerifiedCityCard(c),
-                                  _buildCustomErrorBanner(),
-                                ],
-
-                                const SizedBox(height: 18),
+      const SizedBox(height: 18),
 
                                 // Calculation Method
                                 Text(
@@ -289,98 +271,76 @@ extension _SettingsLocationPage on _SettingsSheetState {
     ];
   }
 
-  Widget _buildLocationModeOption({
+  Widget _buildLocationSegment({
     required String label,
-    required String caption,
-    required IconData icon,
     required bool selected,
     required VoidCallback onTap,
   }) {
     final zoom = widget.controller.zoomEnhanced;
     return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding:
-              EdgeInsets.symmetric(horizontal: 8, vertical: zoom ? 12 : 10),
-          decoration: BoxDecoration(
+      child: Material(
+        color: selected
+            ? MinarTheme.goldWarm.withValues(alpha: 0.14)
+            : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(9),
+          side: BorderSide(
             color: selected
-                ? MinarTheme.goldWarm.withValues(alpha: 0.16)
-                : MinarTheme.surfaceSubtle,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected
-                  ? MinarTheme.goldWarm.withValues(alpha: 0.8)
-                  : MinarTheme.borderFaint,
-              width: selected ? 1.5 : 1.0,
-            ),
+                ? MinarTheme.goldWarm.withValues(alpha: 0.72)
+                : Colors.transparent,
+            width: 1.0,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                icon,
-                size: zoom ? 18 : 16,
-                color:
-                    selected ? MinarTheme.goldWarm : MinarTheme.textSecondary,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: BoxConstraints(minHeight: zoom ? 40 : 36),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selected
+                    ? MinarTheme.textPrimary
+                    : MinarTheme.textSecondary,
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  color:
-                      selected ? MinarTheme.goldLight : MinarTheme.textPrimary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                caption,
-                style: TextStyle(
-                  color: selected
-                      ? MinarTheme.goldLight.withValues(alpha: 0.8)
-                      : MinarTheme.textSecondary,
-                  fontSize: 9.5,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildVerifiedCityCard(PrayerController c) {
+  Widget _buildVerifiedCityCard(PrayerController c, {required bool isManual}) {
     final s = c.strings;
     final region = c.region;
-    final subtitle = (region != null && region.trim().isNotEmpty && region != c.city)
-        ? '$region, ${c.country}'
-        : c.country;
-    final coords = c.hasCoordinates
-        ? '${c.latitude!.abs().toStringAsFixed(2)}°${c.latitude! >= 0 ? 'N' : 'S'}, '
-            '${c.longitude!.abs().toStringAsFixed(2)}°${c.longitude! >= 0 ? 'E' : 'W'}'
-        : null;
+    final subtitle =
+        (region != null && region.trim().isNotEmpty && region != c.city)
+            ? '$region, ${c.country}'
+            : c.country;
 
     return Material(
       color: MinarTheme.surfaceSubtle,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: MinarTheme.goldWarm.withValues(alpha: 0.35),
-        ),
+        side: const BorderSide(color: MinarTheme.borderFaint),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: _openCitySearch,
+        onTap: isManual ? _openCitySearch : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Icon(
-                Icons.verified_rounded,
-                size: 20,
-                color: MinarTheme.goldWarm,
+              const Icon(
+                Icons.location_on_outlined,
+                size: 19,
+                color: MinarTheme.textSecondary,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -399,48 +359,39 @@ extension _SettingsLocationPage on _SettingsSheetState {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      coords != null ? '$subtitle • $coords' : subtitle,
+                      subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: MinarTheme.textSecondary,
-                        fontSize: 11.5,
+                        fontSize: 12,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: MinarTheme.goldPill,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: MinarTheme.goldWarm.withValues(alpha: 0.4),
-                  ),
-                ),
-                child: Row(
+              if (isManual) ...[
+                const SizedBox(width: 10),
+                Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.search_rounded,
-                      size: 14,
-                      color: MinarTheme.goldLight,
-                    ),
-                    const SizedBox(width: 4),
                     Text(
                       s.changeCity,
-                      style: TextStyle(
-                        color: MinarTheme.goldLight,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                      style: const TextStyle(
+                        color: MinarTheme.textSecondary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
                       ),
+                    ),
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: MinarTheme.textSecondary,
                     ),
                   ],
                 ),
-              ),
+              ],
             ],
           ),
         ),

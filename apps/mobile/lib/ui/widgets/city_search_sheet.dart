@@ -597,7 +597,8 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                           borderSide: BorderSide(
-                            color: MinarTheme.goldWarm.withValues(alpha: 0.65),
+                            color: MinarTheme.goldWarm.withValues(alpha: 0.45),
+                            width: 1.0,
                           ),
                         ),
                       ),
@@ -881,20 +882,18 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
 
   Widget _buildPlaceTile(GeocodedPlace place, {required bool isRtl}) {
     final isSelected = _isActivePlace(place);
-    final flag = place.flagEmoji;
-    final meta = place.timezone != null
-        ? '${place.coordinatesLabel}\n${place.timezone}'
-        : place.coordinatesLabel;
+    final rawCode = place.countryCode?.trim().toUpperCase();
+    final hasIsoCode = rawCode != null && rawCode.length == 2;
 
     return Material(
       color: isSelected
-          ? MinarTheme.goldWarm.withValues(alpha: 0.12)
+          ? MinarTheme.goldWarm.withValues(alpha: 0.14)
           : Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
           color: isSelected
-              ? MinarTheme.goldWarm.withValues(alpha: 0.4)
+              ? MinarTheme.goldWarm.withValues(alpha: 0.5)
               : Colors.transparent,
         ),
       ),
@@ -905,17 +904,40 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              if (flag.isNotEmpty) ...[
-                Text(flag, style: const TextStyle(fontSize: 20)),
-                const SizedBox(width: 10),
-              ] else ...[
-                const Icon(
-                  Icons.location_on_outlined,
-                  color: MinarTheme.textSecondary,
-                  size: 20,
+              Container(
+                width: 34,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? MinarTheme.goldWarm.withValues(alpha: 0.12)
+                      : MinarTheme.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: isSelected
+                        ? MinarTheme.goldWarm.withValues(alpha: 0.35)
+                        : MinarTheme.borderFaint,
+                  ),
                 ),
-                const SizedBox(width: 10),
-              ],
+                child: hasIsoCode
+                    ? Text(
+                        rawCode,
+                        style: TextStyle(
+                          color: isSelected
+                              ? MinarTheme.textPrimary
+                              : MinarTheme.textSecondary,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.location_on_outlined,
+                        color: MinarTheme.textSecondary,
+                        size: 14,
+                      ),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -924,10 +946,8 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
                       place.city,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: isSelected
-                            ? MinarTheme.goldLight
-                            : MinarTheme.textPrimary,
+                      style: const TextStyle(
+                        color: MinarTheme.textPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -943,16 +963,6 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
                       ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                meta,
-                textAlign: isRtl ? TextAlign.left : TextAlign.right,
-                style: const TextStyle(
-                  color: MinarTheme.textSecondary,
-                  fontSize: 10,
-                  height: 1.3,
                 ),
               ),
               if (isSelected) ...[

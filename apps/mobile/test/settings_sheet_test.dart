@@ -275,7 +275,7 @@ void main() {
     expect(controller.locationMode, 'device');
     expect(controller.detectCalls, 1);
 
-    await tester.tap(find.text('Network IP'));
+    await tester.tap(find.text('Network'));
     await tester.pump();
 
     expect(controller.locationMode, 'ip');

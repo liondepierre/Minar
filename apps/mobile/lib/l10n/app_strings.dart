@@ -84,6 +84,46 @@ class AppStrings {
         _ => 'Search any city',
       };
 
+  String get locationModeNetwork => switch (code) {
+        'tr' => 'Ağ',
+        'da' => 'Netværk',
+        'de' => 'Netzwerk',
+        'ar' => 'الشبكة',
+        _ => 'Network',
+      };
+
+  String get locationModeManual => switch (code) {
+        'tr' => 'Manuel',
+        'da' => 'Manuel',
+        'de' => 'Manuell',
+        'ar' => 'يدوي',
+        _ => 'Manual',
+      };
+
+  String get locationModeDeviceHint => switch (code) {
+        'tr' => 'Yaklaşık hücre/Wi-Fi, GPS kullanılmaz',
+        'da' => 'Omtrentlig mobil/Wi-Fi, ingen GPS',
+        'de' => 'Ungefähres Mobilfunk/WLAN, kein GPS',
+        'ar' => 'تحديد تقريبي عبر الشبكة بدون GPS',
+        _ => 'Coarse cell/Wi-Fi, no GPS wakeups',
+      };
+
+  String get locationModeNetworkHint => switch (code) {
+        'tr' => 'IP ile yaklaşık konum, izin gerekmez',
+        'da' => 'Omtrentlig by via IP, ingen tilladelser',
+        'de' => 'Ungefährer Ort per IP, keine Berechtigung',
+        'ar' => 'موقع تقريبي عبر IP بدون أذونات',
+        _ => 'Approximate city via IP, no permissions',
+      };
+
+  String get locationModeManualHint => switch (code) {
+        'tr' => 'İstediğiniz şehri elle seçin',
+        'da' => 'Vælg en by manuelt',
+        'de' => 'Beliebige Stadt manuell wählen',
+        'ar' => 'اختر أي مدينة يدوياً',
+        _ => 'Choose any city manually',
+      };
+
   String get searchCityTitle => switch (code) {
         'tr' => 'Şehir Ara',
         'da' => 'Søg efter by',
@@ -1545,11 +1585,11 @@ class AppStrings {
       };
 
   String get kerahatSettingCaption => switch (code) {
-        'tr' => 'Yalnızca aktif kerahat vakitlerinde sade bir gösterge gösterir',
-        'da' => 'Viser kun en diskret indikator under aktive kerahat-tider',
-        'de' => 'Zeigt nur während aktiver Kerahat-Zeiten einen dezenten Hinweis',
-        'ar' => 'يعرض مؤشراً هادئاً فقط أثناء أوقات الكراهة النشطة',
-        _ => 'Shows a quiet pill only during active Kerahat windows',
+        'tr' => 'Kerahat vakitlerinde göstergeyi göster',
+        'da' => 'Vis indikator under kerahat-tider',
+        'de' => 'Hinweis während Kerahat-Zeiten anzeigen',
+        'ar' => 'إظهار المؤشر أثناء أوقات الكراهة',
+        _ => 'Show indicator during Kerahat windows',
       };
 
   String get kerahatSheetTitle => switch (code) {

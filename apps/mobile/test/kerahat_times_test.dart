@@ -206,6 +206,7 @@ void main() {
         final s = AppStrings.get(code);
         expect(s.kerahatSettingTitle, isNotEmpty);
         expect(s.kerahatSettingCaption, isNotEmpty);
+        expect(s.kerahatSettingCaption.toLowerCase(), isNot(contains('quiet pill')));
         expect(s.kerahatSheetTitle, isNotEmpty);
         expect(s.kerahatViewTimes, isNotEmpty);
         expect(s.kerahatActiveNow, isNotEmpty);

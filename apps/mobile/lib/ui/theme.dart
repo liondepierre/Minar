@@ -196,6 +196,23 @@ class MinarTheme {
         surface: surfaceSolid,
         onSurface: textPrimary,
       ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return goldWarm;
+          return textSecondary.withValues(alpha: 0.72);
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return goldPill;
+          return surfaceSubtle;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return goldWarm.withValues(alpha: 0.65);
+          }
+          return textSecondary.withValues(alpha: 0.28);
+        }),
+        trackOutlineWidth: WidgetStateProperty.all(1.0),
+      ),
     );
     _themeCache[cacheKey] = themeData;
     return themeData;
