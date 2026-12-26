@@ -303,6 +303,7 @@ Future<GeocodedPlace?> showCitySearchSheet({
   return showModalBottomSheet<GeocodedPlace>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     enableDrag: true,
     backgroundColor: Colors.transparent,
     builder: (ctx) => CitySearchSheet(
@@ -464,10 +465,7 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
     final c = widget.controller;
     final s = c.strings;
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final topSafeOffset = MediaQuery.viewPaddingOf(context).top + 12;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final maxHeight = (screenHeight - bottomInset - topSafeOffset)
-        .clamp(0.0, screenHeight * 0.85);
     final isRtl = c.appLanguage == 'ar';
     final query = _query;
     final recent = c.recentCities;
@@ -479,20 +477,24 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
           textScaler: TextScaler.linear(c.zoomScale),
         ),
         child: Padding(
-          padding: EdgeInsets.only(top: topSafeOffset, bottom: bottomInset),
-          child: Container(
-            constraints: BoxConstraints(maxHeight: maxHeight),
-            decoration: BoxDecoration(
-              color: MinarTheme.surfaceSolid,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(24)),
-              border: const Border(
-                top: BorderSide(color: MinarTheme.borderFaint),
-              ),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Column(
+          padding: EdgeInsets.only(top: 16, bottom: bottomInset),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final maxHeight =
+                  constraints.maxHeight.clamp(0.0, screenHeight * 0.85);
+              return Container(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                decoration: BoxDecoration(
+                  color: MinarTheme.surfaceSolid,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(24)),
+                  border: const Border(
+                    top: BorderSide(color: MinarTheme.borderFaint),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const SizedBox(height: 10),
@@ -656,7 +658,9 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
                   ),
                 ],
               ),
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),

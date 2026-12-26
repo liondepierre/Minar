@@ -485,32 +485,42 @@ void main() {
 
     testWidgets('keeps header below status bar when keyboard is open',
         (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       SharedPreferences.setMockInitialValues({'minar_auto_location': false});
       final storage = await StorageService.init();
       final controller = PrayerController(storage);
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(MaterialApp(
-        home: MediaQuery(
+        builder: (ctx, child) => MediaQuery(
           data: const MediaQueryData(
             size: Size(412, 915),
+            padding: EdgeInsets.only(top: 48),
             viewPadding: EdgeInsets.only(top: 48),
             viewInsets: EdgeInsets.only(bottom: 340),
           ),
-          child: Scaffold(
-            body: Align(
-              alignment: Alignment.bottomCenter,
-              child: CitySearchSheet(controller: controller),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showCitySearchSheet(
+                context: context,
+                controller: controller,
+              ),
+              child: const Text('Open'),
             ),
           ),
         ),
       ));
-      await tester.pump();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
 
       final titleTop = tester.getTopLeft(find.text('Search City')).dy;
       final closeTop = tester.getTopLeft(find.byIcon(Icons.close_rounded)).dy;
-      expect(titleTop, greaterThanOrEqualTo(60.0));
-      expect(closeTop, greaterThanOrEqualTo(60.0));
+      expect(titleTop, greaterThanOrEqualTo(64.0));
+      expect(closeTop, greaterThanOrEqualTo(64.0));
       expect(tester.takeException(), isNull);
     });
 
