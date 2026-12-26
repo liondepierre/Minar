@@ -146,6 +146,7 @@ class _SettingsSheetState extends State<SettingsSheet>
   String _appVersion = '...';
   int _appBuild = 0;
   bool _isPlayStore = false;
+  bool _allowSelfUpdate = true;
   late final UpdateService _updateService;
 
   @override
@@ -181,6 +182,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                 : 'Unknown';
         _appBuild = (metadata['build'] as int?) ?? 0;
         _isPlayStore = (metadata['isPlayStore'] as bool?) ?? false;
+        _allowSelfUpdate = (metadata['allowSelfUpdate'] as bool?) ?? !_isPlayStore;
       });
     } catch (_) {
       if (!mounted) return;
@@ -2233,12 +2235,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                             'body': '\n\n$report',
                           },
                         );
-                        try {
-                          const system = MethodChannel('com.minar.app/system');
-                          await system.invokeMethod('openUrl', {
-                            'url': uri.toString(),
-                          });
-                        } catch (_) {}
+                        await _updateService.openUrl(uri.toString());
                       },
                       icon: const Icon(Icons.mail_outline_rounded, size: 15),
                       label: Text(
@@ -2426,15 +2423,7 @@ class _SettingsSheetState extends State<SettingsSheet>
     );
   }
 
-  Future<bool> _openUrl(String url) async {
-    try {
-      const channel = MethodChannel('com.minar.app/system');
-      final launched = await channel.invokeMethod<bool>('openUrl', {'url': url});
-      return launched == true;
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<bool> _openUrl(String url) => _updateService.openUrl(url);
 
   Future<void> _openPlayStoreListing() async {
     final opened = await _openUrl('market://details?id=com.minar.app');
@@ -2484,14 +2473,17 @@ class _SettingsSheetState extends State<SettingsSheet>
 
   Future<void> _checkForUpdates(BuildContext context) async {
     var isPlayStore = _isPlayStore;
+    var allowSelfUpdate = _allowSelfUpdate;
     if (_appVersion == '...') {
       try {
         final metadata = await _updateService.getInstalledMetadata();
         isPlayStore = (metadata['isPlayStore'] as bool?) ?? false;
+        allowSelfUpdate =
+            (metadata['allowSelfUpdate'] as bool?) ?? !isPlayStore;
       } catch (_) {}
     }
 
-    if (isPlayStore) {
+    if (isPlayStore || !allowSelfUpdate) {
       await _openPlayStoreListing();
       return;
     }
@@ -2541,19 +2533,17 @@ class _SettingsSheetState extends State<SettingsSheet>
 
       if (!context.mounted) return;
 
-      const updater = MethodChannel('com.minar.app/updater');
       String? cachedApkPath;
       try {
-        final cacheDir = await updater.invokeMethod<String>('getCacheDir');
+        final cacheDir = await _updateService.getCacheDir();
         if (isNewer && cacheDir != null) {
           final candidate = await _updateService.cachedApk(
               Directory(cacheDir), updateResult.release);
           if (candidate != null &&
-              await updater.invokeMethod<bool>('validateApk', {
-                    'filePath': candidate.path,
-                    'version': latestTag,
-                  }) ==
-                  true) {
+              await _updateService.validateApk(
+                filePath: candidate.path,
+                version: latestTag,
+              )) {
             cachedApkPath = candidate.path;
           }
         }
@@ -2575,23 +2565,21 @@ class _SettingsSheetState extends State<SettingsSheet>
                 if (downloadedPath == null) return;
                 _setUpdating(true);
                 try {
-                  final canInstall = await updater
-                          .invokeMethod<bool>('canRequestPackageInstalls') ??
-                      true;
+                  final canInstall =
+                      await _updateService.canRequestPackageInstalls();
                   if (!ctx.mounted) return;
                   if (!canInstall) {
                     setDialogState(() {
                       downloadError =
                           widget.controller.strings.installPermissionNeeded;
                     });
-                    await updater.invokeMethod('openInstallPermissionSettings');
+                    await _updateService.openInstallPermissionSettings();
                     return;
                   }
-                  final launched =
-                      await updater.invokeMethod<bool>('installApk', {
-                    'filePath': downloadedPath,
-                    'version': latestTag,
-                  });
+                  final launched = await _updateService.installApk(
+                    filePath: downloadedPath!,
+                    version: latestTag,
+                  );
                   if (launched != true && ctx.mounted) {
                     setDialogState(() {
                       downloadError =
@@ -2618,8 +2606,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                 });
 
                 try {
-                  final cacheDir =
-                      await updater.invokeMethod<String>('getCacheDir');
+                  final cacheDir = await _updateService.getCacheDir();
                   if (cacheDir == null) throw StateError('Cache unavailable');
                   final file = await _updateService.downloadApk(
                     Directory(cacheDir),
@@ -2629,11 +2616,10 @@ class _SettingsSheetState extends State<SettingsSheet>
                         setDialogState(() => downloadProgress = progress ?? 0);
                     },
                   );
-                  final valid =
-                      await updater.invokeMethod<bool>('validateApk', {
-                    'filePath': file.path,
-                    'version': latestTag,
-                  });
+                  final valid = await _updateService.validateApk(
+                    filePath: file.path,
+                    version: latestTag,
+                  );
                   if (valid != true) {
                     await file.delete();
                     throw StateError(

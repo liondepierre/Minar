@@ -109,21 +109,17 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                     "getLocalTimeZone" -> {
                         result.success(java.util.TimeZone.getDefault().id)
                     }
-                    else -> result.notImplemented()
-                }
-            }
-
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "minar/pinned_notification")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
                     "enableAndUpdate", "update" -> {
                         val arguments = call.arguments as? Map<*, *>
                         if (arguments == null) {
                             result.error("INVALID_ARGS", "Missing notification data", null)
                         } else {
                             try {
-                                PinnedNotificationHandler.saveAndPost(this, JSONObject(arguments),
-                                    call.method == "enableAndUpdate")
+                                PinnedNotificationHandler.saveAndPost(
+                                    this,
+                                    JSONObject(arguments),
+                                    call.method == "enableAndUpdate"
+                                )
                                 result.success(null)
                             } catch (error: Exception) {
                                 result.error("NOTIFICATION_ERROR", error.message, null)
@@ -165,10 +161,13 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                             @Suppress("DEPRECATION")
                             packageInfo.versionCode
                         }
+                        val isPlay = BuildConfig.IS_PLAY_FLAVOR || isInstalledFromPlayStore()
+                        val allowSelfUpdate = BuildConfig.ALLOW_SELF_UPDATE && !isPlay
                         result.success(mapOf(
                             "version" to packageInfo.versionName,
                             "build" to versionCode,
-                            "isPlayStore" to isInstalledFromPlayStore()
+                            "isPlayStore" to isPlay,
+                            "allowSelfUpdate" to allowSelfUpdate
                         ))
                     }
                     "getSystemHealth" -> {
@@ -195,7 +194,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                             "androidRelease" to Build.VERSION.RELEASE,
                             "manufacturer" to Build.MANUFACTURER,
                             "model" to Build.MODEL,
-                            "isPlayStore" to isInstalledFromPlayStore()
+                            "isPlayStore" to (BuildConfig.IS_PLAY_FLAVOR || isInstalledFromPlayStore())
                         ))
                     }
                     "openNotificationSettings" -> {
@@ -269,14 +268,18 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                         result.success(cacheDir.absolutePath)
                     }
                     "canRequestPackageInstalls" -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        if (!BuildConfig.ALLOW_SELF_UPDATE) {
+                            result.success(false)
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             result.success(packageManager.canRequestPackageInstalls())
                         } else {
                             result.success(true)
                         }
                     }
                     "openInstallPermissionSettings" -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        if (!BuildConfig.ALLOW_SELF_UPDATE) {
+                            result.success(false)
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             try {
                                 val intent = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
                                     data = Uri.parse("package:$packageName")
@@ -291,18 +294,26 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                         }
                     }
                     "installApk" -> {
-                        val filePath = call.argument<String>("filePath")
-                        val version = call.argument<String>("version")
-                        if (filePath != null && version != null) {
-                            installApk(filePath, version, result)
+                        if (!BuildConfig.ALLOW_SELF_UPDATE) {
+                            result.error("SELF_UPDATE_DISABLED", "Self-APK install is disabled in Play builds", null)
                         } else {
-                            result.error("INVALID_ARGS", "Missing filePath or version", null)
+                            val filePath = call.argument<String>("filePath")
+                            val version = call.argument<String>("version")
+                            if (filePath != null && version != null) {
+                                installApk(filePath, version, result)
+                            } else {
+                                result.error("INVALID_ARGS", "Missing filePath or version", null)
+                            }
                         }
                     }
                     "validateApk" -> {
-                        val filePath = call.argument<String>("filePath")
-                        val version = call.argument<String>("version")
-                        result.success(filePath != null && version != null && isValidUpdate(filePath, version))
+                        if (!BuildConfig.ALLOW_SELF_UPDATE) {
+                            result.success(false)
+                        } else {
+                            val filePath = call.argument<String>("filePath")
+                            val version = call.argument<String>("version")
+                            result.success(filePath != null && version != null && isValidUpdate(filePath, version))
+                        }
                     }
                     else -> result.notImplemented()
                 }
@@ -315,7 +326,11 @@ class MainActivity : FlutterActivity(), SensorEventListener {
                     val args = arguments as? Map<*, *>
                     val lat = (args?.get("latitude") as? Number)?.toDouble()
                     val lon = (args?.get("longitude") as? Number)?.toDouble()
-                    magneticDeclination = if (lat != null && lon != null && lat.isFinite() && lon.isFinite()) {
+                    magneticDeclination = if (
+                        lat != null && lon != null &&
+                        lat.isFinite() && lon.isFinite() &&
+                        lat in -90.0..90.0 && lon in -180.0..180.0
+                    ) {
                         GeomagneticField(
                             lat.toFloat(),
                             lon.toFloat(),
@@ -543,6 +558,7 @@ class MainActivity : FlutterActivity(), SensorEventListener {
 
     override fun onSensorChanged(event: SensorEvent) {
         val sink = compassSink ?: return
+        if (event.values.size < 3) return
         if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
             updateMagneticState(event.values[0], event.values[1], event.values[2])
             if (magAccuracy == -1 && event.accuracy >= 0) {

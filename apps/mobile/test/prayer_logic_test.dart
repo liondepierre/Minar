@@ -9,6 +9,7 @@ import 'package:minar_mobile/models/prayer_type.dart';
 import 'package:minar_mobile/models/weekly_schedule.dart';
 import 'package:minar_mobile/services/aladhan_service.dart';
 import 'package:minar_mobile/services/geocoding_service.dart';
+import 'package:minar_mobile/ui/theme.dart';
 
 void main() {
   group('Minar Core Prayer Logic Tests', () {
@@ -449,6 +450,66 @@ void main() {
         PrayerType.maghrib,
       ]);
       expect(items.first.time, '03:10');
+    });
+
+    test('AlAdhanService rounds request coordinates to 3 decimals', () async {
+      final now = DateTime.now();
+      Uri? capturedUri;
+      final client = MockClient((req) async {
+        capturedUri ??= req.url;
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'timings': {
+                  'Fajr': '05:00',
+                  'Sunrise': '06:30',
+                  'Dhuhr': '12:30',
+                  'Asr': '15:30',
+                  'Maghrib': '18:00',
+                  'Isha': '19:30',
+                },
+                'date': {
+                  'gregorian': {'day': '${now.day}'},
+                  'hijri': {
+                    'day': '1',
+                    'month': {'en': 'Rajab'},
+                    'year': '1448',
+                  },
+                },
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      final service = AlAdhanService();
+      await service.fetchWeeklyTimingsByCoordinates(
+        latitude: 55.676098,
+        longitude: 12.568337,
+        city: 'Copenhagen',
+        country: 'Denmark',
+        method: CalculationMethod.mwl,
+        client: client,
+      );
+
+      expect(capturedUri?.queryParameters['latitude'], '55.676');
+      expect(capturedUri?.queryParameters['longitude'], '12.568');
+    });
+
+    test('MinarTheme maps all font preferences to offline system stacks', () {
+      for (final font in MinarTheme.availableFonts) {
+        final style = MinarTheme.fontTextStyle(font);
+        final theme = MinarTheme.darkTheme(font);
+        expect(theme, same(MinarTheme.darkTheme(font)));
+        if (font == 'System Default') {
+          expect(style.fontFamily, isNull);
+        } else {
+          expect(style.fontFamily, isNotNull);
+          expect(style.fontFamilyFallback, isNotEmpty);
+        }
+      }
     });
   });
 }

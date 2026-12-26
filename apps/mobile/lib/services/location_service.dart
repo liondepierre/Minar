@@ -110,7 +110,8 @@ class LocationService {
         return LocationDetectOutcome(result: reversed);
       }
       return const LocationDetectOutcome(
-        errorMessage: 'Got location, but could not resolve city name offline.',
+        errorMessage:
+            'Got location, but could not resolve city name from network.',
       );
     } on PlatformException catch (e) {
       return LocationDetectOutcome(

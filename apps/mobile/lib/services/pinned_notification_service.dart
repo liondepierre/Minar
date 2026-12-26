@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class PinnedNotificationService {
-  static const _channel = MethodChannel('minar/pinned_notification');
+  static const _channel = MethodChannel('com.minar.app/pinned_notification');
   final _plugin = FlutterLocalNotificationsPlugin();
 
   Future<void> _ensurePermission() async {

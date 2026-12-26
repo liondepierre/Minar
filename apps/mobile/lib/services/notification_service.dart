@@ -237,6 +237,19 @@ class NotificationService {
   final PrayerReminderUpdateQueue _prayerUpdates = PrayerReminderUpdateQueue();
   bool _isInitialized = false;
 
+  Future<void> _refreshLocalTimeZone() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final tzName =
+          await _nativeChannel.invokeMethod<String>('getLocalTimeZone');
+      if (tzName != null && tzName.isNotEmpty) {
+        tz.setLocalLocation(tz.getLocation(tzName));
+      }
+    } catch (error, stack) {
+      debugPrint('Failed to load local time zone: $error\n$stack');
+    }
+  }
+
   Future<void> init() async {
     if (_isInitialized) return;
 
@@ -257,17 +270,7 @@ class NotificationService {
 
       await _plugin.initialize(initSettings);
       tz.initializeTimeZones();
-      if (Platform.isAndroid) {
-        try {
-          final tzName =
-              await _nativeChannel.invokeMethod<String>('getLocalTimeZone');
-          if (tzName != null && tzName.isNotEmpty) {
-            tz.setLocalLocation(tz.getLocation(tzName));
-          }
-        } catch (error, stack) {
-          debugPrint('Failed to load local time zone: $error\n$stack');
-        }
-      }
+      await _refreshLocalTimeZone();
       final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       await androidPlugin?.deleteNotificationChannel('minar_pinned_channel');
@@ -299,7 +302,10 @@ class NotificationService {
     final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.requestNotificationsPermission();
-    await androidPlugin?.requestExactAlarmsPermission();
+    final canExact = await androidPlugin?.canScheduleExactNotifications();
+    if (canExact == false) {
+      await androidPlugin?.requestExactAlarmsPermission();
+    }
   }
 
   Future<void> cancelScheduledPrayerReminders() async {
@@ -483,6 +489,7 @@ class NotificationService {
     try {
       if (!_isInitialized) await init();
       if (!_isInitialized) return;
+      await _refreshLocalTimeZone();
 
       final now = DateTime.now();
       final mutedEpoch = Platform.isAndroid

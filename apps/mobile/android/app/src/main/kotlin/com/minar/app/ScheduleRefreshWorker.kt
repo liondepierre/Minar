@@ -11,6 +11,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.dexterous.flutterlocalnotifications.MinarScheduledNotificationAccess
+import com.dexterous.flutterlocalnotifications.models.NotificationDetails
 import com.minar.app.notifications.PinnedNotificationHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,6 +21,10 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -113,9 +119,139 @@ class ScheduleRefreshWorker(
         private const val HOME_WIDGET_PREFS = "HomeWidgetPreferences"
         private const val DOUBLE_PREFIX = "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBEb3VibGUu"
         private const val MIN_REMAINING_DAYS = 7
+        private val VALID_PRE_PRAYER_OFFSETS = setOf(0, 5, 10, 15, 20, 30)
+
+        internal fun formatPrayerEnteredBody(language: String, prayerName: String): String =
+            when (language) {
+                "tr" -> "$prayerName vakti girdi."
+                "da" -> "Tid til $prayerName bøn."
+                "de" -> "Zeit für das $prayerName-Gebet."
+                "ar" -> "حان وقت صلاة $prayerName."
+                else -> "Time for $prayerName prayer."
+            }
+
+        internal fun formatPrePrayerTitle(
+            language: String,
+            prayerName: String,
+            minutes: Int,
+        ): String = when (language) {
+            "tr" -> "$prayerName vaktine $minutes dk kaldı"
+            "da" -> "$prayerName om $minutes min"
+            "de" -> "$prayerName in $minutes Min."
+            "ar" -> "$prayerName بعد $minutes دقيقة"
+            else -> "$prayerName in $minutes min"
+        }
+
+        internal fun formatPrePrayerBody(
+            language: String,
+            prayerName: String,
+            time: String,
+        ): String = when (language) {
+            "tr" -> "$prayerName vakti $time saatinde girecek."
+            "da" -> "$prayerName begynder kl. $time."
+            "de" -> "$prayerName beginnt um $time."
+            "ar" -> "يحين وقت $prayerName الساعة $time."
+            else -> "$prayerName begins at $time."
+        }
+
+        internal fun buildWidgetTransitionTimes(
+            days: List<ParsedDay>,
+            nowMs: Long,
+        ): List<Long> {
+            val times = mutableListOf<Long>()
+            for (day in days.take(4)) {
+                if (day.dateStartMs > nowMs) times.add(day.dateStartMs)
+                for (prayer in day.prayers) {
+                    if (prayer.timestamp > nowMs) times.add(prayer.timestamp)
+                }
+            }
+            return times.distinct().sorted()
+        }
+
+        internal fun buildNativePrayerAlerts(
+            days: List<ParsedDay>,
+            nowMs: Long,
+            zoneId: ZoneId,
+            canExact: Boolean,
+            language: String,
+            useTurkish: Boolean,
+            enabledPrayers: Map<String, Boolean>,
+            prePrayerMinutes: Int,
+            mutedEpochMs: Long?,
+            maxDays: Int = 8,
+        ): List<NotificationDetails> {
+            val alerts = mutableListOf<NotificationDetails>()
+            val limit = minOf(days.size, maxDays)
+            val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
+            for (dayIdx in 0 until limit) {
+                val day = days[dayIdx]
+                for (pIdx in day.prayers.indices) {
+                    val prayer = day.prayers[pIdx]
+                    val isEnabled = enabledPrayers[prayer.id] ?: (prayer.id != "sunrise")
+                    if (!isEnabled) continue
+                    if (mutedEpochMs != null && prayer.timestamp == mutedEpochMs) continue
+
+                    val prayerName = when {
+                        language == "ar" -> prayer.arabicName
+                        useTurkish -> prayer.turkishName
+                        else -> prayer.englishName
+                    }
+
+                    if (prePrayerMinutes > 0) {
+                        val preMs = prayer.timestamp - prePrayerMinutes * 60_000L
+                        val preZoned = Instant.ofEpochMilli(preMs).atZone(zoneId)
+                        val preLocal = LocalDateTime.of(
+                            preZoned.year,
+                            preZoned.monthValue,
+                            preZoned.dayOfMonth,
+                            preZoned.hour,
+                            preZoned.minute,
+                        )
+                        val preAlignedMs = preLocal.atZone(zoneId).toInstant().toEpochMilli()
+                        if (preAlignedMs > nowMs) {
+                            alerts.add(
+                                MinarScheduledNotificationAccess.buildPrayerAlertDetails(
+                                    200 + dayIdx * 10 + pIdx,
+                                    formatPrePrayerTitle(language, prayerName, prePrayerMinutes),
+                                    formatPrePrayerBody(language, prayerName, prayer.time),
+                                    preLocal.format(formatter),
+                                    zoneId.id,
+                                    canExact,
+                                    "minar-prayer-v1:$preAlignedMs:$canExact",
+                                )
+                            )
+                        }
+                    }
+
+                    val zoned = Instant.ofEpochMilli(prayer.timestamp).atZone(zoneId)
+                    val local = LocalDateTime.of(
+                        zoned.year,
+                        zoned.monthValue,
+                        zoned.dayOfMonth,
+                        zoned.hour,
+                        zoned.minute,
+                    )
+                    val alignedMs = local.atZone(zoneId).toInstant().toEpochMilli()
+                    if (alignedMs > nowMs) {
+                        alerts.add(
+                            MinarScheduledNotificationAccess.buildPrayerAlertDetails(
+                                dayIdx * 10 + pIdx,
+                                "$prayerName (${prayer.time})",
+                                formatPrayerEnteredBody(language, prayerName),
+                                local.format(formatter),
+                                zoneId.id,
+                                canExact,
+                                "minar-prayer-v1:$alignedMs:$canExact",
+                            )
+                        )
+                    }
+                }
+            }
+            return alerts
+        }
     }
 
-    private data class ParsedPrayer(
+    internal data class ParsedPrayer(
         val id: String,
         val englishName: String,
         val turkishName: String,
@@ -124,7 +260,7 @@ class ScheduleRefreshWorker(
         val timestamp: Long
     )
 
-    private data class ParsedDay(
+    internal data class ParsedDay(
         val dateStartMs: Long,
         val gregorianDate: String,
         val hijriDate: String,
@@ -139,17 +275,22 @@ class ScheduleRefreshWorker(
 
         val nowMs = System.currentTimeMillis()
         val startOfToday = startOfDayMs(nowMs)
-        val remainingDays = countRemainingCachedDays(
-            prefs.getString("flutter.minar_cached_weekly_schedule", null),
-            startOfToday
-        )
+        val methodId = readFlutterInt(prefs, "flutter.minar_method", 13)
+        val rawWeekly = prefs.getString("flutter.minar_cached_weekly_schedule", null)
+        val remainingDays = countRemainingCachedDays(rawWeekly, startOfToday)
 
-        // Battery-first: skip network entirely while > 7 days are still cached.
+        // Battery-first: skip network entirely while > 7 days are still cached,
+        // but still roll forward native prayer alerts and widget transition alarms.
         if (remainingDays > MIN_REMAINING_DAYS) {
+            val cachedDays = parseCachedWeeklyDays(rawWeekly, startOfToday)
+            if (cachedDays.isNotEmpty()) {
+                val offsets = readPrayerOffsets(prefs)
+                val adjustedDays = applyOffsets(cachedDays, offsets)
+                rescheduleNativeAlarms(prefs, adjustedDays, nowMs, methodId)
+            }
             return Result.success()
         }
 
-        val methodId = readFlutterInt(prefs, "flutter.minar_method", 13)
         val asrSchool = readFlutterInt(prefs, "flutter.minar_asr_school", 0)
         val highLatRule = readFlutterInt(prefs, "flutter.minar_high_latitude_rule", 0)
         val districtId = prefs.getString("flutter.minar_district_id", null)?.trim()
@@ -180,6 +321,7 @@ class ScheduleRefreshWorker(
             val adjustedDays = applyOffsets(fetchedDays, offsets)
             updateHomeWidgetPayload(adjustedDays)
             updatePinnedNotificationPayload(adjustedDays)
+            rescheduleNativeAlarms(prefs, adjustedDays, nowMs, methodId)
             ScheduleRefreshScheduler.recordRefresh(applicationContext, nowMs)
         } catch (error: Exception) {
             Log.e(TAG, "Failed persisting background refresh", error)
@@ -425,7 +567,7 @@ class ScheduleRefreshWorker(
         val url = if (lat != null && lon != null) {
             String.format(
                 Locale.US,
-                "https://api.aladhan.com/v1/calendar/%d/%d?latitude=%.5f&longitude=%.5f&method=%d%s",
+                "https://api.aladhan.com/v1/calendar/%d/%d?latitude=%.3f&longitude=%.3f&method=%d%s",
                 year, month, lat, lon, methodId, extra
             )
         } else {
@@ -642,5 +784,107 @@ class ScheduleRefreshWorker(
         }
         existing.put("days", daysJson)
         PinnedNotificationHandler.saveAndPost(applicationContext, existing, enable = false)
+    }
+
+    private fun parseCachedWeeklyDays(rawWeekly: String?, startOfToday: Long): List<ParsedDay> {
+        if (rawWeekly.isNullOrEmpty()) return emptyList()
+        return try {
+            val json = JSONObject(rawWeekly)
+            val daysArray = json.optJSONArray("days") ?: return emptyList()
+            val result = mutableListOf<ParsedDay>()
+            for (i in 0 until daysArray.length()) {
+                val dayObj = daysArray.optJSONObject(i) ?: continue
+                val dateMs = dayObj.optLong("date", 0L)
+                if (dateMs < startOfToday) continue
+                val itemsArray = dayObj.optJSONArray("items") ?: continue
+                val prayers = mutableListOf<ParsedPrayer>()
+                for (j in 0 until itemsArray.length()) {
+                    val item = itemsArray.optJSONObject(j) ?: continue
+                    val typeName = item.optString("type").lowercase(Locale.US)
+                    val meta = when (typeName) {
+                        "fajr", "imsak" -> Triple("fajr", "Fajr", "İmsak" to "الفجر")
+                        "sunrise", "gunes", "güneş" -> Triple("sunrise", "Sunrise", "Güneş" to "الشروق")
+                        "dhuhr", "ogle", "öğle" -> Triple("dhuhr", "Dhuhr", "Öğle" to "الظهر")
+                        "asr", "ikindi" -> Triple("asr", "Asr", "İkindi" to "العصر")
+                        "maghrib", "aksam", "akşam" -> Triple("maghrib", "Maghrib", "Akşam" to "المغرب")
+                        else -> Triple("isha", "Isha", "Yatsı" to "العشاء")
+                    }
+                    val time = item.optString("time")
+                    val timestamp = item.optLong("timestamp", 0L)
+                    if (time.isEmpty() || timestamp <= 0L) continue
+                    prayers.add(
+                        ParsedPrayer(
+                            id = meta.first,
+                            englishName = meta.second,
+                            turkishName = meta.third.first,
+                            arabicName = meta.third.second,
+                            time = time,
+                            timestamp = timestamp,
+                        )
+                    )
+                }
+                if (prayers.isNotEmpty()) {
+                    result.add(
+                        ParsedDay(
+                            dateStartMs = dateMs,
+                            gregorianDate = dayObj.optString("gregorianDate"),
+                            hijriDate = dayObj.optString("hijriDate"),
+                            prayers = prayers,
+                        )
+                    )
+                }
+            }
+            result
+        } catch (error: Exception) {
+            Log.w(TAG, "Failed parsing cached weekly schedule", error)
+            emptyList()
+        }
+    }
+
+    private fun rescheduleNativeAlarms(
+        prefs: android.content.SharedPreferences,
+        adjustedDays: List<ParsedDay>,
+        nowMs: Long,
+        methodId: Int,
+    ) {
+        val notificationsEnabled = prefs.getBoolean("flutter.minar_notifications", true)
+        if (!notificationsEnabled) {
+            MinarScheduledNotificationAccess.replaceAllPrayerAlerts(applicationContext, emptyList())
+        } else {
+            val language = prefs.getString("flutter.minar_app_language", "en") ?: "en"
+            val useTurkish = if (prefs.contains("flutter.minar_use_turkish")) {
+                prefs.getBoolean("flutter.minar_use_turkish", false)
+            } else {
+                language == "tr" || methodId == 13
+            }
+            val rawPreMinutes = readFlutterInt(prefs, "flutter.minar_pre_prayer_minutes", 0)
+            val prePrayerMinutes = if (rawPreMinutes in VALID_PRE_PRAYER_OFFSETS) rawPreMinutes else 0
+            val enabledPrayers = mapOf(
+                "fajr" to prefs.getBoolean("flutter.minar_alert_fajr", true),
+                "sunrise" to prefs.getBoolean("flutter.minar_alert_sunrise", false),
+                "dhuhr" to prefs.getBoolean("flutter.minar_alert_dhuhr", true),
+                "asr" to prefs.getBoolean("flutter.minar_alert_asr", true),
+                "maghrib" to prefs.getBoolean("flutter.minar_alert_maghrib", true),
+                "isha" to prefs.getBoolean("flutter.minar_alert_isha", true),
+            )
+            val mutedEpochMs = PinnedNotificationHandler.mutedEpoch(applicationContext)
+                .takeIf { it > 0L }
+            val canExact = MinarScheduledNotificationAccess.canScheduleExact(applicationContext)
+            val alerts = buildNativePrayerAlerts(
+                days = adjustedDays,
+                nowMs = nowMs,
+                zoneId = ZoneId.systemDefault(),
+                canExact = canExact,
+                language = language,
+                useTurkish = useTurkish,
+                enabledPrayers = enabledPrayers,
+                prePrayerMinutes = prePrayerMinutes,
+                mutedEpochMs = mutedEpochMs,
+            )
+            MinarScheduledNotificationAccess.replaceAllPrayerAlerts(applicationContext, alerts)
+        }
+
+        val widgetTimes = buildWidgetTransitionTimes(adjustedDays, nowMs)
+        WidgetUpdateScheduler.schedule(applicationContext, widgetTimes)
     }
 }

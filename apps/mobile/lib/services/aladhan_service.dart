@@ -116,8 +116,8 @@ class AlAdhanService {
         asrMadhhab: asrMadhhab,
         highLatitudeRule: highLatitudeRule,
         extra: {
-          'latitude': latitude.toStringAsFixed(5),
-          'longitude': longitude.toStringAsFixed(5),
+          'latitude': latitude.toStringAsFixed(3),
+          'longitude': longitude.toStringAsFixed(3),
         },
       );
       final uri = Uri.parse('$_baseUrl/calendar/${now.year}/${now.month}')
@@ -341,8 +341,8 @@ class AlAdhanService {
           asrMadhhab: asrMadhhab,
           highLatitudeRule: highLatitudeRule,
           extra: {
-            'latitude': latitude.toStringAsFixed(5),
-            'longitude': longitude.toStringAsFixed(5),
+            'latitude': latitude.toStringAsFixed(3),
+            'longitude': longitude.toStringAsFixed(3),
           },
         ),
       );

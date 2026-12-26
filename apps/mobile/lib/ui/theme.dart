@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class MinarTheme {
   // Dynamic App Theme Colors (Defaults to inky midnight)
@@ -134,28 +133,42 @@ class MinarTheme {
     'Space Mono',
   ];
 
+  static const Map<String, ({String family, List<String> fallback})>
+      _offlineFontStacks = {
+    'Inter': (
+      family: 'sans-serif',
+      fallback: ['Roboto', 'Helvetica Neue', 'Arial'],
+    ),
+    'Outfit': (
+      family: 'sans-serif-medium',
+      fallback: ['Roboto', 'Avenir Next', 'sans-serif'],
+    ),
+    'Playfair Display': (
+      family: 'serif',
+      fallback: ['Georgia', 'Times New Roman', 'Noto Serif'],
+    ),
+    'Cinzel': (
+      family: 'serif',
+      fallback: ['Palatino', 'Georgia', 'Noto Serif'],
+    ),
+    'Plus Jakarta Sans': (
+      family: 'sans-serif-light',
+      fallback: ['Roboto', 'SF Pro Text', 'sans-serif'],
+    ),
+    'Space Mono': (
+      family: 'monospace',
+      fallback: ['Roboto Mono', 'Courier New', 'Menlo'],
+    ),
+  };
+
   static TextStyle fontTextStyle(String font, {TextStyle? baseStyle}) {
     final base = baseStyle ?? const TextStyle();
-    try {
-      switch (font) {
-        case 'Inter':
-          return GoogleFonts.inter(textStyle: base);
-        case 'Outfit':
-          return GoogleFonts.outfit(textStyle: base);
-        case 'Playfair Display':
-          return GoogleFonts.playfairDisplay(textStyle: base);
-        case 'Cinzel':
-          return GoogleFonts.cinzel(textStyle: base);
-        case 'Plus Jakarta Sans':
-          return GoogleFonts.plusJakartaSans(textStyle: base);
-        case 'Space Mono':
-          return GoogleFonts.spaceMono(textStyle: base);
-        default:
-          return base;
-      }
-    } catch (_) {
-      return base;
-    }
+    final stack = _offlineFontStacks[font];
+    if (stack == null) return base;
+    return base.copyWith(
+      fontFamily: stack.family,
+      fontFamilyFallback: stack.fallback,
+    );
   }
 
   static ThemeData darkTheme([String font = 'System Default']) {
@@ -163,34 +176,13 @@ class MinarTheme {
     final cached = _themeCache[cacheKey];
     if (cached != null) return cached;
 
-    TextTheme? textTheme;
-    try {
-      final baseTheme = ThemeData.dark().textTheme;
-      switch (font) {
-        case 'Inter':
-          textTheme = GoogleFonts.interTextTheme(baseTheme);
-          break;
-        case 'Outfit':
-          textTheme = GoogleFonts.outfitTextTheme(baseTheme);
-          break;
-        case 'Playfair Display':
-          textTheme = GoogleFonts.playfairDisplayTextTheme(baseTheme);
-          break;
-        case 'Cinzel':
-          textTheme = GoogleFonts.cinzelTextTheme(baseTheme);
-          break;
-        case 'Plus Jakarta Sans':
-          textTheme = GoogleFonts.plusJakartaSansTextTheme(baseTheme);
-          break;
-        case 'Space Mono':
-          textTheme = GoogleFonts.spaceMonoTextTheme(baseTheme);
-          break;
-        default:
-          textTheme = null;
-      }
-    } catch (_) {
-      textTheme = null;
-    }
+    final stack = _offlineFontStacks[font];
+    final textTheme = stack == null
+        ? null
+        : ThemeData.dark().textTheme.apply(
+              fontFamily: stack.family,
+              fontFamilyFallback: stack.fallback,
+            );
 
     final themeData = ThemeData(
       useMaterial3: true,

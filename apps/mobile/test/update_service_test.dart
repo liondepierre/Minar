@@ -153,6 +153,7 @@ void main() {
       addTearDown(() => messenger.setMockMethodCallHandler(system, null));
 
       final service = UpdateService(
+        isAndroid: true,
         client: MockClient((_) async => http.Response(
               '{"tag_name":"v1.4.1","html_url":"http://insecure.example/r",'
               '"assets":[{"name":"app.apk","browser_download_url":"http://insecure.example/a.apk","size":10}]}',
@@ -169,6 +170,49 @@ void main() {
         result.release.releaseUrl,
         'https://github.com/liondepierre/Minar/releases',
       );
+    });
+
+    test('guards Android-only system and updater channels when not on Android',
+        () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const system = MethodChannel('com.minar.app/system');
+      const updater = MethodChannel('com.minar.app/updater');
+      var channelCalls = 0;
+      messenger.setMockMethodCallHandler(system, (_) async {
+        channelCalls++;
+        return true;
+      });
+      messenger.setMockMethodCallHandler(updater, (_) async {
+        channelCalls++;
+        return true;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(system, null);
+        messenger.setMockMethodCallHandler(updater, null);
+      });
+
+      final service = UpdateService(isAndroid: false);
+      addTearDown(service.close);
+
+      expect(await service.openUrl('https://example.com'), isFalse);
+      expect(await service.getCacheDir(), isNull);
+      expect(await service.canRequestPackageInstalls(), isFalse);
+      expect(await service.openInstallPermissionSettings(), isFalse);
+      expect(
+        await service.validateApk(filePath: '/tmp/a.apk', version: '1.0.0'),
+        isFalse,
+      );
+      expect(
+        await service.installApk(filePath: '/tmp/a.apk', version: '1.0.0'),
+        isFalse,
+      );
+      await expectLater(
+        service.getInstalledMetadata(),
+        throwsA(isA<UnsupportedError>()),
+      );
+      expect(channelCalls, 0);
     });
   });
 }

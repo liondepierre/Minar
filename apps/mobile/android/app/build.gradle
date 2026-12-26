@@ -38,6 +38,21 @@ android {
 
     buildFeatures {
         compose true
+        buildConfig true
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        direct {
+            dimension "distribution"
+            buildConfigField "boolean", "ALLOW_SELF_UPDATE", "true"
+            buildConfigField "boolean", "IS_PLAY_FLAVOR", "false"
+        }
+        play {
+            dimension "distribution"
+            buildConfigField "boolean", "ALLOW_SELF_UPDATE", "false"
+            buildConfigField "boolean", "IS_PLAY_FLAVOR", "true"
+        }
     }
 
     compileOptions {

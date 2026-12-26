@@ -74,7 +74,9 @@ void main() {
       controller.dispose();
       await cache.delete(recursive: true);
     });
-    final service = UpdateService(client: MockClient((request) async {
+    final service = UpdateService(
+      isAndroid: true,
+      client: MockClient((request) async {
       if (request.url.host == 'api.github.com') {
         return http.Response(
             '{"tag_name":"v1.4.4","assets":[{"name":"update.apk",'
@@ -331,7 +333,12 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(system, null));
 
     await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: SettingsSheet(controller: controller)),
+      home: Scaffold(
+        body: SettingsSheet(
+          controller: controller,
+          updateService: UpdateService(isAndroid: true),
+        ),
+      ),
     ));
     await tester.pump();
     await tester.tap(find.text('About & updates'));
@@ -340,5 +347,85 @@ void main() {
     await tester.pump();
 
     expect(openedUrls, ['market://details?id=com.minar.app']);
+  });
+
+  testWidgets('null canRequestPackageInstalls defaults to false',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'minar_auto_location': false,
+      'minar_notifications': false,
+    });
+    final controller = PrayerController(await StorageService.init());
+    final cache = (await tester
+        .runAsync(() => Directory.systemTemp.createTemp('minar-perm-null')))!;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const system = MethodChannel('com.minar.app/system');
+    const updater = MethodChannel('com.minar.app/updater');
+    var installs = 0;
+    var permissionsOpened = 0;
+    messenger.setMockMethodCallHandler(system, (call) async {
+      if (call.method == 'getAppMetadata') {
+        return {'version': '1.4.3', 'build': 20, 'allowSelfUpdate': true};
+      }
+      return null;
+    });
+    messenger.setMockMethodCallHandler(updater, (call) async {
+      switch (call.method) {
+        case 'getCacheDir':
+          return cache.path;
+        case 'validateApk':
+          return true;
+        case 'canRequestPackageInstalls':
+          return null;
+        case 'openInstallPermissionSettings':
+          permissionsOpened++;
+          return true;
+        case 'installApk':
+          installs++;
+          return true;
+      }
+      return null;
+    });
+    addTearDown(() async {
+      messenger.setMockMethodCallHandler(system, null);
+      messenger.setMockMethodCallHandler(updater, null);
+      controller.dispose();
+      await cache.delete(recursive: true);
+    });
+    final service = UpdateService(
+      isAndroid: true,
+      client: MockClient((request) async {
+        if (request.url.host == 'api.github.com') {
+          return http.Response(
+              '{"tag_name":"v1.4.4","assets":[{"name":"update.apk",'
+              '"browser_download_url":"https://example.com/update.apk","size":4}]}',
+              200);
+        }
+        return http.Response.bytes([0x50, 0x4b, 3, 4], 200);
+      }),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SettingsSheet(controller: controller, updateService: service),
+      ),
+    ));
+    await tester.pump();
+    await tester.tap(find.text('About & updates'));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Check for updates'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Download Update'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+
+    expect(permissionsOpened, 1);
+    expect(installs, 0);
   });
 }

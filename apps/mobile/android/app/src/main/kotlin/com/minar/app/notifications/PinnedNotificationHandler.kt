@@ -88,7 +88,9 @@ object PinnedNotificationHandler {
                 if (next != null && data.optBoolean("alertsEnabled") &&
                     intent.getLongExtra("prayer_epoch", 0) == next.timestamp) {
                     prefs(context).edit().putLong(MUTED, next.timestamp).apply()
-                    MinarScheduledNotificationAccess.cancel(context, next.alertId)
+                    MinarScheduledNotificationAccess.cancelMatchingPrayerAlerts(
+                        context, next.timestamp, next.alertId
+                    )
                 }
             }
             post(context, data)

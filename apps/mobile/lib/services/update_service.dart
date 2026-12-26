@@ -40,12 +40,79 @@ class UpdateResult {
 }
 
 class UpdateService {
-  UpdateService({http.Client? client}) : _client = client ?? http.Client();
+  UpdateService({http.Client? client, bool? isAndroid})
+      : _client = client ?? http.Client(),
+        _isAndroid = isAndroid ?? Platform.isAndroid;
 
   static const _systemChannel = MethodChannel('com.minar.app/system');
+  static const _updaterChannel = MethodChannel('com.minar.app/updater');
   final http.Client _client;
+  final bool _isAndroid;
+
+  bool get isSupportedPlatform => _isAndroid;
+
+  Future<bool> openUrl(String url) async {
+    if (!_isAndroid) return false;
+    try {
+      final launched =
+          await _systemChannel.invokeMethod<bool>('openUrl', {'url': url});
+      return launched == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<String?> getCacheDir() async {
+    if (!_isAndroid) return null;
+    try {
+      return await _updaterChannel.invokeMethod<String>('getCacheDir');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> canRequestPackageInstalls() async {
+    if (!_isAndroid) return false;
+    return await _updaterChannel
+            .invokeMethod<bool>('canRequestPackageInstalls') ??
+        false;
+  }
+
+  Future<bool> openInstallPermissionSettings() async {
+    if (!_isAndroid) return false;
+    final opened = await _updaterChannel
+        .invokeMethod<bool>('openInstallPermissionSettings');
+    return opened == true;
+  }
+
+  Future<bool> validateApk({
+    required String filePath,
+    required String version,
+  }) async {
+    if (!_isAndroid) return false;
+    return await _updaterChannel.invokeMethod<bool>('validateApk', {
+          'filePath': filePath,
+          'version': version,
+        }) ??
+        false;
+  }
+
+  Future<bool> installApk({
+    required String filePath,
+    required String version,
+  }) async {
+    if (!_isAndroid) return false;
+    return await _updaterChannel.invokeMethod<bool>('installApk', {
+          'filePath': filePath,
+          'version': version,
+        }) ??
+        false;
+  }
 
   Future<Map<String, dynamic>> getInstalledMetadata() async {
+    if (!_isAndroid) {
+      throw UnsupportedError('App metadata is only available on Android');
+    }
     final metadata = await _systemChannel.invokeMapMethod<String, dynamic>(
       'getAppMetadata',
     );
