@@ -149,20 +149,61 @@ class HijriEvents {
   static DateTime hijriToGregorianUtc(int year, int month, int day) =>
       jdnToGregorianUtc(hijriToJdn(year, month, day));
 
+  static final RegExp _ahRegex = RegExp(r'\bAH\b', caseSensitive: false);
+  static final RegExp _numericDateRegex =
+      RegExp(r'^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$');
+  static final RegExp _textDateRegex = RegExp(r'^(\d{1,2})\s+(.+?)\s+(\d{4})$');
+  static final RegExp _arabicTashkeelRegex = RegExp(r'[\u064B-\u065F\u0670]');
+  static final RegExp _foldARegex = RegExp(r'[āàáâãäå]');
+  static final RegExp _foldIRegex = RegExp(r'[īìíîïı]');
+  static final RegExp _foldURegex = RegExp(r'[ūùúûü]');
+  static final RegExp _foldORegex = RegExp(r'[ö]');
+  static final RegExp _foldSRegex = RegExp(r'[şṣ]');
+  static final RegExp _foldCRegex = RegExp(r'[ç]');
+  static final RegExp _foldGRegex = RegExp(r'[ğ]');
+  static final RegExp _foldHRegex = RegExp(r'[ḥ]');
+  static final RegExp _foldDRegex = RegExp(r'[ḍ]');
+  static final RegExp _foldTRegex = RegExp(r'[ṭ]');
+  static final RegExp _foldZRegex = RegExp(r'[ẓ]');
+  static final RegExp _foldAposRegex = RegExp(r"[ʿʾ'`’]");
+  static final RegExp _multiSpaceRegex = RegExp(r'\s+');
+
+  static const Map<String, int> _arabicMonths = <String, int>{
+    'محرم': 1,
+    'صفر': 2,
+    'ربيع الأول': 3,
+    'ربيع الاول': 3,
+    'ربيع الثاني': 4,
+    'ربيع الآخر': 4,
+    'ربيع الاخر': 4,
+    'جمادى الأولى': 5,
+    'جمادى الاولى': 5,
+    'جمادى الآخرة': 6,
+    'جمادى الاخرة': 6,
+    'جمادى الثانية': 6,
+    'رجب': 7,
+    'شعبان': 8,
+    'رمضان': 9,
+    'شوال': 10,
+    'ذو القعدة': 11,
+    'ذي القعدة': 11,
+    'ذو الحجة': 12,
+    'ذي الحجة': 12,
+  };
+
   /// Parses `schedule.hijriDate` safely across Diyanet Turkish, AlAdhan
   /// diacritic English, Arabic, and numeric formats.
   static HijriDate? parseHijriDate(String? raw) {
     if (raw == null) return null;
     final cleaned = raw
         .trim()
-        .replaceAll(RegExp(r'\bAH\b', caseSensitive: false), '')
+        .replaceAll(_ahRegex, '')
         .replaceAll('هـ', '')
         .trim();
     if (cleaned.isEmpty) return null;
 
     // Numeric format: e.g. 11/07/1448 or 11-7-1448
-    final numeric = RegExp(r'^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$')
-        .firstMatch(cleaned);
+    final numeric = _numericDateRegex.firstMatch(cleaned);
     if (numeric != null) {
       final d = int.tryParse(numeric.group(1)!);
       final m = int.tryParse(numeric.group(2)!);
@@ -179,7 +220,7 @@ class HijriEvents {
     }
 
     // Text format: "<day> <month name...> <year>"
-    final text = RegExp(r'^(\d{1,2})\s+(.+?)\s+(\d{4})$').firstMatch(cleaned);
+    final text = _textDateRegex.firstMatch(cleaned);
     if (text == null) return null;
 
     final d = int.tryParse(text.group(1)!);
@@ -348,47 +389,25 @@ class HijriEvents {
     final lower = raw.toLowerCase();
 
     // Direct Arabic month check before ASCII transliteration folding.
-    const arabicMonths = <String, int>{
-      'محرم': 1,
-      'صفر': 2,
-      'ربيع الأول': 3,
-      'ربيع الاول': 3,
-      'ربيع الثاني': 4,
-      'ربيع الآخر': 4,
-      'ربيع الاخر': 4,
-      'جمادى الأولى': 5,
-      'جمادى الاولى': 5,
-      'جمادى الآخرة': 6,
-      'جمادى الاخرة': 6,
-      'جمادى الثانية': 6,
-      'رجب': 7,
-      'شعبان': 8,
-      'رمضان': 9,
-      'شوال': 10,
-      'ذو القعدة': 11,
-      'ذي القعدة': 11,
-      'ذو الحجة': 12,
-      'ذي الحجة': 12,
-    };
-    final arabicNorm = raw.replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '').trim();
-    if (arabicMonths.containsKey(arabicNorm)) return arabicMonths[arabicNorm];
+    final arabicNorm = raw.replaceAll(_arabicTashkeelRegex, '').trim();
+    if (_arabicMonths.containsKey(arabicNorm)) return _arabicMonths[arabicNorm];
 
     // Fold Turkish/AlAdhan/Arabic transliteration diacritics into plain ASCII.
     final folded = lower
-        .replaceAll(RegExp(r'[āàáâãäå]'), 'a')
-        .replaceAll(RegExp(r'[īìíîïı]'), 'i')
-        .replaceAll(RegExp(r'[ūùúûü]'), 'u')
-        .replaceAll(RegExp(r'[ö]'), 'o')
-        .replaceAll(RegExp(r'[şṣ]'), 's')
-        .replaceAll(RegExp(r'[ç]'), 'c')
-        .replaceAll(RegExp(r'[ğ]'), 'g')
-        .replaceAll(RegExp(r'[ḥ]'), 'h')
-        .replaceAll(RegExp(r'[ḍ]'), 'd')
-        .replaceAll(RegExp(r'[ṭ]'), 't')
-        .replaceAll(RegExp(r'[ẓ]'), 'z')
-        .replaceAll(RegExp(r"[ʿʾ'`’]"), '')
+        .replaceAll(_foldARegex, 'a')
+        .replaceAll(_foldIRegex, 'i')
+        .replaceAll(_foldURegex, 'u')
+        .replaceAll(_foldORegex, 'o')
+        .replaceAll(_foldSRegex, 's')
+        .replaceAll(_foldCRegex, 'c')
+        .replaceAll(_foldGRegex, 'g')
+        .replaceAll(_foldHRegex, 'h')
+        .replaceAll(_foldDRegex, 'd')
+        .replaceAll(_foldTRegex, 't')
+        .replaceAll(_foldZRegex, 'z')
+        .replaceAll(_foldAposRegex, '')
         .replaceAll('-', ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(_multiSpaceRegex, ' ')
         .trim();
 
     if (folded.startsWith('muhar')) return 1;

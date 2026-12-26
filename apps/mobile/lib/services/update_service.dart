@@ -33,9 +33,10 @@ class UpdateResult {
   final int installedBuild;
   final MinarRelease release;
 
-  bool get isUpdateAvailable =>
-      _isVersionNewer(release.version, installedVersion) ||
-      (release.version == installedVersion && release.build > installedBuild);
+  bool get isUpdateAvailable {
+    final cmp = _compareVersions(release.version, installedVersion);
+    return cmp > 0 || (cmp == 0 && release.build > installedBuild);
+  }
 }
 
 class UpdateService {
@@ -57,7 +58,8 @@ class UpdateService {
 
   Future<UpdateResult> checkForUpdate() async {
     final metadata = await getInstalledMetadata();
-    final installedVersion = (metadata['version'] as String?)?.trim();
+    final rawInstalled = (metadata['version'] as String?)?.trim() ?? '';
+    final installedVersion = _normalizeVersion(rawInstalled);
     final installedBuild = (metadata['build'] as int?) ?? 0;
 
     if (installedVersion == null || installedVersion.isEmpty) {
@@ -91,8 +93,9 @@ class UpdateService {
       throw const FormatException('GitHub release has no valid version tag');
     }
 
-    final releaseUrl = (json['html_url'] as String?)?.trim().isNotEmpty == true
-        ? json['html_url'] as String
+    final rawReleaseUrl = (json['html_url'] as String?)?.trim();
+    final releaseUrl = _isValidHttpsUrl(rawReleaseUrl)
+        ? rawReleaseUrl!
         : 'https://github.com/liondepierre/Minar/releases';
     final notes = (json['body'] as String?)?.trim() ?? '';
 
@@ -103,8 +106,8 @@ class UpdateService {
       for (final asset in assets) {
         if (asset is! Map) continue;
         final name = (asset['name'] as String?)?.toLowerCase() ?? '';
-        final downloadUrl = asset['browser_download_url'] as String?;
-        if (name.endsWith('.apk') && downloadUrl != null) {
+        final downloadUrl = (asset['browser_download_url'] as String?)?.trim();
+        if (name.endsWith('.apk') && _isValidHttpsUrl(downloadUrl)) {
           apkUrl = downloadUrl;
           apkSize = asset['size'] as int?;
           break;
@@ -128,7 +131,7 @@ class UpdateService {
   }
 
   File _apkFile(Directory cache, MinarRelease release) =>
-      File('${cache.path}/minar-update-${release.version}.apk');
+      File('${cache.path}/minar-update-${release.version}-${release.build}.apk');
 
   Future<File?> cachedApk(Directory cache, MinarRelease release) async {
     final file = _apkFile(cache, release);
@@ -159,6 +162,9 @@ class UpdateService {
   }) async {
     final url = release.apkUrl;
     if (url == null) throw const UpdateCheckException('No APK in release');
+    if (!_isValidHttpsUrl(url)) {
+      throw const UpdateCheckException('APK download URL must use HTTPS');
+    }
     final file = _apkFile(cache, release);
     final partial = File('${file.path}.part');
     try {
@@ -188,11 +194,16 @@ class UpdateService {
           (release.apkSize != null && received != release.apkSize)) {
         throw const UpdateCheckException('Incomplete APK download');
       }
-      if (received < 4)
+      if (received < 4) {
         throw const UpdateCheckException('Invalid APK download');
+      }
       final input = await partial.open();
-      final header = await input.read(4);
-      await input.close();
+      final List<int> header;
+      try {
+        header = await input.read(4);
+      } finally {
+        await input.close();
+      }
       if (header.length != 4 ||
           header[0] != 0x50 ||
           header[1] != 0x4b ||
@@ -236,13 +247,27 @@ int _buildFromTag(String tag) {
   return plusMatch == null ? 0 : int.tryParse(plusMatch.group(1)!) ?? 0;
 }
 
-bool _isVersionNewer(String latest, String current) {
-  final latestParts = latest.split('.').map(int.parse).toList();
-  final currentParts = current.split('.').map(int.parse).toList();
-  for (var i = 0; i < 3; i++) {
+bool _isValidHttpsUrl(String? raw) {
+  if (raw == null || raw.isEmpty) return false;
+  final uri = Uri.tryParse(raw);
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+}
+
+int _compareVersions(String latest, String current) {
+  final normLatest = _normalizeVersion(latest) ?? latest;
+  final normCurrent = _normalizeVersion(current) ?? current;
+  final latestParts =
+      normLatest.split('.').map((p) => int.tryParse(p) ?? 0).toList();
+  final currentParts =
+      normCurrent.split('.').map((p) => int.tryParse(p) ?? 0).toList();
+  final len = latestParts.length > currentParts.length
+      ? latestParts.length
+      : currentParts.length;
+  final maxLen = len < 3 ? 3 : len;
+  for (var i = 0; i < maxLen; i++) {
     final latestPart = i < latestParts.length ? latestParts[i] : 0;
     final currentPart = i < currentParts.length ? currentParts[i] : 0;
-    if (latestPart != currentPart) return latestPart > currentPart;
+    if (latestPart != currentPart) return latestPart.compareTo(currentPart);
   }
-  return false;
+  return 0;
 }

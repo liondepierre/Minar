@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/prayer_schedule.dart';
+import '../../utils/kerahat_times.dart';
 import '../theme.dart';
 
 class CountdownCard extends StatelessWidget {
@@ -10,6 +12,8 @@ class CountdownCard extends StatelessWidget {
   final String? nextPrayerLabel;
   final AppStrings? strings;
   final Duration? activeKerahatRemaining;
+  final KerahatWindow? activeKerahatWindow;
+  final ValueListenable<DateTime>? clock;
   final VoidCallback? onKerahatTap;
 
   const CountdownCard({
@@ -20,6 +24,8 @@ class CountdownCard extends StatelessWidget {
     this.nextPrayerLabel,
     this.strings,
     this.activeKerahatRemaining,
+    this.activeKerahatWindow,
+    this.clock,
     this.onKerahatTap,
   });
 
@@ -156,15 +162,38 @@ class CountdownCard extends StatelessWidget {
                 size: zoomEnhanced ? 18 : 14,
               ),
               const SizedBox(width: 6),
-              Text(
-                nextPrayer!.formatRemaining(strings),
-                style: TextStyle(
-                  color: MinarTheme.goldWarm,
-                  fontSize: zoomEnhanced ? 17 : 13,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              if (clock != null)
+                ValueListenableBuilder<DateTime>(
+                  valueListenable: clock!,
+                  builder: (_, now, __) {
+                    final diff = nextPrayer!.item.dateTime.difference(now);
+                    final remaining = diff.isNegative ? Duration.zero : diff;
+                    final live = NextPrayer(
+                      item: nextPrayer!.item,
+                      remaining: remaining,
+                      isTomorrowFajr: nextPrayer!.isTomorrowFajr,
+                    );
+                    return Text(
+                      live.formatRemaining(strings),
+                      style: TextStyle(
+                        color: MinarTheme.goldWarm,
+                        fontSize: zoomEnhanced ? 17 : 13,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    );
+                  },
+                )
+              else
+                Text(
+                  nextPrayer!.formatRemaining(strings),
+                  style: TextStyle(
+                    color: MinarTheme.goldWarm,
+                    fontSize: zoomEnhanced ? 17 : 13,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
               const SizedBox(width: 4),
               Text(
                 strings?.remaining ?? 'remaining',
@@ -175,7 +204,7 @@ class CountdownCard extends StatelessWidget {
               ),
             ],
           ),
-          if (activeKerahatRemaining != null) ...[
+          if (activeKerahatRemaining != null || activeKerahatWindow != null) ...[
             const SizedBox(height: 12),
             Material(
               color: Colors.transparent,
@@ -204,16 +233,41 @@ class CountdownCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text(
-                          strings?.kerahatActivePill(activeKerahatRemaining!) ??
-                              'Kerahat · ends in ${activeKerahatRemaining!.inMinutes}m',
-                          style: TextStyle(
-                            color: MinarTheme.goldLight,
-                            fontSize: zoomEnhanced ? 13 : 11.5,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
+                        child: (clock != null && activeKerahatWindow != null)
+                            ? ValueListenableBuilder<DateTime>(
+                                valueListenable: clock!,
+                                builder: (_, now, __) {
+                                  final rem =
+                                      activeKerahatWindow!.remainingFrom(now) ??
+                                          activeKerahatRemaining ??
+                                          Duration.zero;
+                                  return Text(
+                                    strings?.kerahatActivePill(rem) ??
+                                        'Kerahat · ends in ${rem.inMinutes}m',
+                                    style: TextStyle(
+                                      color: MinarTheme.goldLight,
+                                      fontSize: zoomEnhanced ? 13 : 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures()
+                                      ],
+                                    ),
+                                  );
+                                },
+                              )
+                            : Text(
+                                strings?.kerahatActivePill(
+                                        activeKerahatRemaining!) ??
+                                    'Kerahat · ends in ${activeKerahatRemaining!.inMinutes}m',
+                                style: TextStyle(
+                                  color: MinarTheme.goldLight,
+                                  fontSize: zoomEnhanced ? 13 : 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                ),
+                              ),
                       ),
                       if (onKerahatTap != null) ...[
                         const SizedBox(width: 2),

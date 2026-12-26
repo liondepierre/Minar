@@ -43,12 +43,17 @@ class KerahatTimes {
   /// Pre-Maghrib (İsfirar): `maghrib - 45 min` -> `maghrib`.
   static const Duration beforeMaghribDuration = Duration(minutes: 45);
 
+  static final Expando<List<KerahatWindow>> _windowsCache = Expando();
+
   /// Computes today's clamped, non-overlapping Kerahat windows from [schedule].
   ///
   /// Any window whose clamped duration is `<= 0` (e.g., extreme high-latitude
   /// winter schedules) is omitted.
   static List<KerahatWindow> windowsFor(PrayerSchedule? schedule) {
     if (schedule == null || schedule.items.isEmpty) return const [];
+
+    final cached = _windowsCache[schedule];
+    if (cached != null) return cached;
 
     final sunrise = _timeFor(schedule, PrayerType.sunrise);
     final dhuhr = _timeFor(schedule, PrayerType.dhuhr);
@@ -98,7 +103,9 @@ class KerahatTimes {
       ));
     }
 
-    return windows;
+    final result = List<KerahatWindow>.unmodifiable(windows);
+    _windowsCache[schedule] = result;
+    return result;
   }
 
   /// Returns the currently active Kerahat window at [now], or `null` otherwise.

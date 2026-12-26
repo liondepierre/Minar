@@ -23,11 +23,15 @@ class AlAdhanService {
     };
   }
 
-  DateTime _parseTime(String timeStr, DateTime targetDate) {
-    final cleanTime = timeStr.split(' ').first;
+  DateTime? _parseTime(String? timeStr, DateTime targetDate) {
+    if (timeStr == null) return null;
+    final cleanTime = timeStr.trim().split(' ').first;
     final parts = cleanTime.split(':');
-    final hour = int.parse(parts[0]);
-    final minute = int.parse(parts[1]);
+    if (parts.length < 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
     return DateTime(
       targetDate.year,
       targetDate.month,
@@ -41,49 +45,38 @@ class AlAdhanService {
     Map<String, dynamic> timings,
     DateTime targetDate,
   ) {
-    return [
-      PrayerItem(
-        type: PrayerType.fajr,
-        time: (timings['Fajr'] as String).split(' ').first,
-        dateTime: _parseTime(timings['Fajr'] as String, targetDate),
-      ),
-      PrayerItem(
-        type: PrayerType.sunrise,
-        time: (timings['Sunrise'] as String).split(' ').first,
-        dateTime: _parseTime(timings['Sunrise'] as String, targetDate),
-      ),
-      PrayerItem(
-        type: PrayerType.dhuhr,
-        time: (timings['Dhuhr'] as String).split(' ').first,
-        dateTime: _parseTime(timings['Dhuhr'] as String, targetDate),
-      ),
-      PrayerItem(
-        type: PrayerType.asr,
-        time: (timings['Asr'] as String).split(' ').first,
-        dateTime: _parseTime(timings['Asr'] as String, targetDate),
-      ),
-      PrayerItem(
-        type: PrayerType.maghrib,
-        time: (timings['Maghrib'] as String).split(' ').first,
-        dateTime: _parseTime(timings['Maghrib'] as String, targetDate),
-      ),
-      PrayerItem(
-        type: PrayerType.isha,
-        time: (timings['Isha'] as String).split(' ').first,
-        dateTime: _parseTime(timings['Isha'] as String, targetDate),
-      ),
+    const entries = [
+      ('Fajr', PrayerType.fajr),
+      ('Sunrise', PrayerType.sunrise),
+      ('Dhuhr', PrayerType.dhuhr),
+      ('Asr', PrayerType.asr),
+      ('Maghrib', PrayerType.maghrib),
+      ('Isha', PrayerType.isha),
     ];
+    final items = <PrayerItem>[];
+    for (final (key, type) in entries) {
+      final raw = timings[key];
+      if (raw is! String) continue;
+      final clean = raw.trim().split(' ').first;
+      final dateTime = _parseTime(clean, targetDate);
+      if (dateTime == null) continue;
+      items.add(PrayerItem(type: type, time: clean, dateTime: dateTime));
+    }
+    return items;
   }
 
-  PrayerSchedule _parseAlAdhanResponse(
+  PrayerSchedule? _parseAlAdhanResponse(
     Map<String, dynamic> data, {
     required String city,
     required String country,
     required CalculationMethod method,
     required DateTime targetDate,
   }) {
-    final timings = data['timings'] as Map<String, dynamic>;
-    final dateObj = data['date'] as Map<String, dynamic>;
+    final timings = data['timings'] as Map<String, dynamic>?;
+    final dateObj = data['date'] as Map<String, dynamic>?;
+    if (timings == null || dateObj == null) return null;
+    final items = _parsePrayerItems(timings, targetDate);
+    if (items.isEmpty) return null;
     final hijri = dateObj['hijri'] as Map<String, dynamic>?;
 
     String hijriFormatted = '';
@@ -102,7 +95,7 @@ class AlAdhanService {
       gregorianDate:
           '${targetDate.day.toString().padLeft(2, '0')}.${targetDate.month.toString().padLeft(2, '0')}.${targetDate.year}',
       date: targetDate,
-      items: _parsePrayerItems(timings, targetDate),
+      items: items,
     );
   }
 
@@ -114,6 +107,7 @@ class AlAdhanService {
     required CalculationMethod method,
     AsrMadhhab asrMadhhab = AsrMadhhab.standard,
     HighLatitudeRule highLatitudeRule = HighLatitudeRule.auto,
+    http.Client? client,
   }) async {
     try {
       final now = DateTime.now();
@@ -129,7 +123,8 @@ class AlAdhanService {
       final uri = Uri.parse('$_baseUrl/calendar/${now.year}/${now.month}')
           .replace(queryParameters: queryParams);
 
-      final res = await http.get(uri).timeout(const Duration(seconds: 8));
+      final getFn = client != null ? client.get : http.get;
+      final res = await getFn(uri).timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return null;
 
       final json = jsonDecode(res.body) as Map<String, dynamic>;
@@ -147,13 +142,14 @@ class AlAdhanService {
 
         if (dNum != null && dNum >= todayDay && days.length < 31) {
           final target = DateTime(now.year, now.month, dNum);
-          days.add(_parseAlAdhanResponse(
+          final parsed = _parseAlAdhanResponse(
             dayData,
             city: city,
             country: country,
             method: method,
             targetDate: target,
-          ));
+          );
+          if (parsed != null) days.add(parsed);
         }
       }
 
@@ -165,7 +161,7 @@ class AlAdhanService {
                   '$_baseUrl/calendar/${nextMonthDate.year}/${nextMonthDate.month}')
               .replace(queryParameters: queryParams);
           final nextRes =
-              await http.get(nextUri).timeout(const Duration(seconds: 5));
+              await getFn(nextUri).timeout(const Duration(seconds: 5));
           if (nextRes.statusCode == 200) {
             final nextJson = jsonDecode(nextRes.body) as Map<String, dynamic>;
             final nextData = nextJson['data'] as List<dynamic>?;
@@ -180,13 +176,14 @@ class AlAdhanService {
                 if (dNum != null) {
                   final target =
                       DateTime(nextMonthDate.year, nextMonthDate.month, dNum);
-                  days.add(_parseAlAdhanResponse(
+                  final parsed = _parseAlAdhanResponse(
                     dayData,
                     city: city,
                     country: country,
                     method: method,
                     targetDate: target,
-                  ));
+                  );
+                  if (parsed != null) days.add(parsed);
                 }
               }
             }
@@ -213,6 +210,7 @@ class AlAdhanService {
     required CalculationMethod method,
     AsrMadhhab asrMadhhab = AsrMadhhab.standard,
     HighLatitudeRule highLatitudeRule = HighLatitudeRule.auto,
+    http.Client? client,
   }) async {
     try {
       final now = DateTime.now();
@@ -228,7 +226,8 @@ class AlAdhanService {
       final uri = Uri.parse('$_baseUrl/calendarByCity/${now.year}/${now.month}')
           .replace(queryParameters: queryParams);
 
-      final res = await http.get(uri).timeout(const Duration(seconds: 8));
+      final getFn = client != null ? client.get : http.get;
+      final res = await getFn(uri).timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return null;
 
       final json = jsonDecode(res.body) as Map<String, dynamic>;
@@ -246,13 +245,14 @@ class AlAdhanService {
 
         if (dNum != null && dNum >= todayDay && days.length < 31) {
           final target = DateTime(now.year, now.month, dNum);
-          days.add(_parseAlAdhanResponse(
+          final parsed = _parseAlAdhanResponse(
             dayData,
             city: city,
             country: country,
             method: method,
             targetDate: target,
-          ));
+          );
+          if (parsed != null) days.add(parsed);
         }
       }
 
@@ -264,7 +264,7 @@ class AlAdhanService {
                   '$_baseUrl/calendarByCity/${nextMonthDate.year}/${nextMonthDate.month}')
               .replace(queryParameters: queryParams);
           final nextRes =
-              await http.get(nextUri).timeout(const Duration(seconds: 5));
+              await getFn(nextUri).timeout(const Duration(seconds: 5));
           if (nextRes.statusCode == 200) {
             final nextJson = jsonDecode(nextRes.body) as Map<String, dynamic>;
             final nextData = nextJson['data'] as List<dynamic>?;
@@ -279,13 +279,14 @@ class AlAdhanService {
                 if (dNum != null) {
                   final target =
                       DateTime(nextMonthDate.year, nextMonthDate.month, dNum);
-                  days.add(_parseAlAdhanResponse(
+                  final parsed = _parseAlAdhanResponse(
                     dayData,
                     city: city,
                     country: country,
                     method: method,
                     targetDate: target,
-                  ));
+                  );
+                  if (parsed != null) days.add(parsed);
                 }
               }
             }

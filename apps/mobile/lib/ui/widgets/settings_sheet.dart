@@ -17,10 +17,14 @@ enum _SettingsPage { location, notifications, widgets, appearance, about }
 class SettingsSheet extends StatefulWidget {
   final PrayerController controller;
   final UpdateService? updateService;
-  static bool isUpdating = false;
+  final ValueChanged<bool>? onUpdatingChanged;
 
-  const SettingsSheet(
-      {super.key, required this.controller, this.updateService});
+  const SettingsSheet({
+    super.key,
+    required this.controller,
+    this.updateService,
+    this.onUpdatingChanged,
+  });
 
   @override
   State<SettingsSheet> createState() => _SettingsSheetState();
@@ -178,11 +182,19 @@ class _SettingsSheetState extends State<SettingsSheet>
         _appBuild = (metadata['build'] as int?) ?? 0;
         _isPlayStore = (metadata['isPlayStore'] as bool?) ?? false;
       });
-    } catch (_) {}
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _appVersion = 'Unknown');
+    }
+  }
+
+  void _setUpdating(bool value) {
+    widget.onUpdatingChanged?.call(value);
   }
 
   @override
   void dispose() {
+    _setUpdating(false);
     WidgetsBinding.instance.removeObserver(this);
     _updateService.close();
     super.dispose();
@@ -497,8 +509,12 @@ class _SettingsSheetState extends State<SettingsSheet>
                                           c.locationMode == 'device',
                                       onTap: () async {
                                         setState(() => _customCityError = null);
-                                        await c.setLocationMode('device');
-                                        await c.setAutoLocation(true);
+                                        if (c.autoLocation) {
+                                          await c.setLocationMode('device');
+                                        } else {
+                                          await c.setLocationMode('device');
+                                          await c.setAutoLocation(true);
+                                        }
                                       },
                                     ),
                                     const SizedBox(width: 8),
@@ -510,8 +526,12 @@ class _SettingsSheetState extends State<SettingsSheet>
                                           c.locationMode != 'device',
                                       onTap: () async {
                                         setState(() => _customCityError = null);
-                                        await c.setLocationMode('ip');
-                                        await c.setAutoLocation(true);
+                                        if (c.autoLocation) {
+                                          await c.setLocationMode('ip');
+                                        } else {
+                                          await c.setLocationMode('ip');
+                                          await c.setAutoLocation(true);
+                                        }
                                       },
                                     ),
                                     const SizedBox(width: 8),
@@ -2476,6 +2496,7 @@ class _SettingsSheetState extends State<SettingsSheet>
       return;
     }
 
+    if (!context.mounted) return;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -2552,7 +2573,7 @@ class _SettingsSheetState extends State<SettingsSheet>
             builder: (ctx, setDialogState) {
               Future<void> triggerInstallOnly() async {
                 if (downloadedPath == null) return;
-                SettingsSheet.isUpdating = true;
+                _setUpdating(true);
                 try {
                   final canInstall = await updater
                           .invokeMethod<bool>('canRequestPackageInstalls') ??
@@ -2589,7 +2610,7 @@ class _SettingsSheetState extends State<SettingsSheet>
               Future<void> startDownloadAndInstall() async {
                 final targetApkUrl = apkUrl;
                 if (targetApkUrl == null) return;
-                SettingsSheet.isUpdating = true;
+                _setUpdating(true);
                 setDialogState(() {
                   isDownloading = true;
                   downloadProgress = 0.0;
@@ -2800,7 +2821,7 @@ class _SettingsSheetState extends State<SettingsSheet>
                         ),
                     TextButton(
                       onPressed: () {
-                        SettingsSheet.isUpdating = false;
+                        _setUpdating(false);
                         Navigator.pop(ctx);
                       },
                       style: TextButton.styleFrom(
@@ -2822,7 +2843,7 @@ class _SettingsSheetState extends State<SettingsSheet>
           );
         },
       ).then((_) {
-        SettingsSheet.isUpdating = false;
+        _setUpdating(false);
       });
     } catch (error) {
       if (!context.mounted) return;

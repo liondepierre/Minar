@@ -1,9 +1,13 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:minar_mobile/l10n/app_strings.dart';
 import 'package:minar_mobile/models/calculation_method.dart';
 import 'package:minar_mobile/models/prayer_schedule.dart';
 import 'package:minar_mobile/models/prayer_type.dart';
 import 'package:minar_mobile/models/weekly_schedule.dart';
+import 'package:minar_mobile/services/aladhan_service.dart';
 import 'package:minar_mobile/services/geocoding_service.dart';
 
 void main() {
@@ -388,6 +392,63 @@ void main() {
         expect(next.item.dateTime.minute, 10);
         expect(next.remaining, expectedTomorrow.difference(afterIsha));
       }
+    });
+
+    test('AlAdhanService safely parses polar "--:--" timings without throwing',
+        () async {
+      final now = DateTime.now();
+      final service = AlAdhanService();
+      final client = MockClient((req) async {
+        if (!req.url.path.endsWith('/${now.year}/${now.month}')) {
+          return http.Response(jsonEncode({'data': []}), 200);
+        }
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'timings': {
+                  'Fajr': '--:--',
+                  'Sunrise': '03:10 (CEST)',
+                  'Dhuhr': '13:15 (CEST)',
+                  'Asr': '18:00 (CEST)',
+                  'Maghrib': '23:20 (CEST)',
+                  'Isha': '--:--',
+                },
+                'date': {
+                  'gregorian': {'day': '${now.day}'},
+                  'hijri': {
+                    'day': '15',
+                    'month': {'en': 'Dhu al-Hijjah'},
+                    'year': '1447',
+                  },
+                },
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      final weekly = await service.fetchWeeklyTimingsByCoordinates(
+        latitude: 69.6492,
+        longitude: 18.9553,
+        city: 'Tromsø',
+        country: 'Norway',
+        method: CalculationMethod.mwl,
+        client: client,
+      );
+
+      expect(weekly, isNotNull);
+      expect(weekly!.days.length, 1);
+      final items = weekly.days.first.items;
+      expect(items.length, 4);
+      expect(items.map((i) => i.type).toList(), [
+        PrayerType.sunrise,
+        PrayerType.dhuhr,
+        PrayerType.asr,
+        PrayerType.maghrib,
+      ]);
+      expect(items.first.time, '03:10');
     });
   });
 }

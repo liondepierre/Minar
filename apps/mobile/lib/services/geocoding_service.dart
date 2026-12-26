@@ -114,6 +114,7 @@ class CitySearchResult {
 class GeocodingService {
   static final RegExp _validPlaceRegex =
       RegExp(r"^[\p{L}][\p{L}\s\-'.]*[\p{L}]$|^[\p{L}]{2}$", unicode: true);
+  static final RegExp _whitespaceRegex = RegExp(r'\s+');
 
   static const Set<String> _supportedLanguages = {
     'en',
@@ -123,9 +124,59 @@ class GeocodingService {
     'ar',
   };
 
+  static const Map<String, String> _normalizationReplacements = {
+    'ı': 'i',
+    'İ': 'i',
+    'ş': 's',
+    'Ş': 's',
+    'ğ': 'g',
+    'Ğ': 'g',
+    'ü': 'u',
+    'Ü': 'u',
+    'ö': 'o',
+    'Ö': 'o',
+    'ç': 'c',
+    'Ç': 'c',
+    'ä': 'a',
+    'Ä': 'a',
+    'å': 'a',
+    'Å': 'a',
+    'ø': 'o',
+    'Ø': 'o',
+    'æ': 'ae',
+    'Æ': 'ae',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'á': 'a',
+    'à': 'a',
+    'â': 'a',
+    'í': 'i',
+    'î': 'i',
+    'ó': 'o',
+    'ô': 'o',
+    'ú': 'u',
+    'û': 'u',
+    'ß': 'ss',
+  };
+
+  static const Map<String, String> _countryAliases = {
+    'turkiye': 'turkey',
+    'danmark': 'denmark',
+    'deutschland': 'germany',
+    'usa': 'united states',
+    'us': 'united states',
+    'united states of america': 'united states',
+    'uk': 'united kingdom',
+    'sverige': 'sweden',
+    'norge': 'norway',
+    'nederland': 'netherlands',
+  };
+
   /// Trims whitespace and collapses repeated spaces.
   static String sanitize(String input) {
-    return input.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return input.trim().replaceAll(_whitespaceRegex, ' ');
   }
 
   /// Rejects punctuation/gibberish like "Tokyo ..dew.de." or digits while
@@ -139,47 +190,10 @@ class GeocodingService {
 
   /// Normalizes accents & casing for strict place-name comparisons.
   static String normalize(String input) {
-    const replacements = {
-      'ı': 'i',
-      'İ': 'i',
-      'ş': 's',
-      'Ş': 's',
-      'ğ': 'g',
-      'Ğ': 'g',
-      'ü': 'u',
-      'Ü': 'u',
-      'ö': 'o',
-      'Ö': 'o',
-      'ç': 'c',
-      'Ç': 'c',
-      'ä': 'a',
-      'Ä': 'a',
-      'å': 'a',
-      'Å': 'a',
-      'ø': 'o',
-      'Ø': 'o',
-      'æ': 'ae',
-      'Æ': 'ae',
-      'é': 'e',
-      'è': 'e',
-      'ê': 'e',
-      'ë': 'e',
-      'á': 'a',
-      'à': 'a',
-      'â': 'a',
-      'í': 'i',
-      'î': 'i',
-      'ó': 'o',
-      'ô': 'o',
-      'ú': 'u',
-      'û': 'u',
-      'ß': 'ss',
-    };
-
     final buf = StringBuffer();
     for (final rune in sanitize(input).runes) {
       final ch = String.fromCharCode(rune);
-      buf.write(replacements[ch] ?? ch.toLowerCase());
+      buf.write(_normalizationReplacements[ch] ?? ch.toLowerCase());
     }
     return buf.toString();
   }
@@ -190,19 +204,7 @@ class GeocodingService {
     if (q.isEmpty) return true;
     if (c == q) return true;
 
-    const aliases = {
-      'turkiye': 'turkey',
-      'danmark': 'denmark',
-      'deutschland': 'germany',
-      'usa': 'united states',
-      'us': 'united states',
-      'united states of america': 'united states',
-      'uk': 'united kingdom',
-      'sverige': 'sweden',
-      'norge': 'norway',
-      'nederland': 'netherlands',
-    };
-    return (aliases[c] ?? c) == (aliases[q] ?? q);
+    return (_countryAliases[c] ?? c) == (_countryAliases[q] ?? q);
   }
 
   static GeocodedPlace? _parseOpenMeteoItem(Map<String, dynamic> item) {

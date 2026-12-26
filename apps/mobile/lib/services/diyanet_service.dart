@@ -16,11 +16,28 @@ class DiyanetDistrict {
 class DiyanetService {
   static const String _baseUrl = 'https://ezanvakti.imsakiyem.com/api';
 
-  /// District IDs cached by normalized "city|country" to avoid cross-country ID collisions.
+  static final RegExp _parenRegionRegex = RegExp(r'\(([^)]+)\)');
+  static final RegExp _tokenSplitRegex = RegExp(r'[\s\-_,]+');
+  static const Set<String> _stopWords = {
+    'kommune',
+    'municipality',
+    'county',
+    'district',
+    'city',
+    'town',
+    'province',
+    'region',
+    'shahr',
+    'sehir',
+    'ili',
+    'ilcesi',
+  };
+
+  /// District IDs cached by normalized "city|country|region" to avoid cross-country/region collisions.
   final Map<String, String> _districtCache = {};
 
-  static String _cacheKey(String city, String? country) {
-    return '${GeocodingService.normalize(city)}|${GeocodingService.normalize(country ?? '')}';
+  static String _cacheKey(String city, String? country, [String? region]) {
+    return '${GeocodingService.normalize(city)}|${GeocodingService.normalize(country ?? '')}|${GeocodingService.normalize(region ?? '')}';
   }
 
   static String? _extractString(Map<String, dynamic> map, List<String> keys) {
@@ -66,7 +83,7 @@ class DiyanetService {
       'city',
     ]);
     if (direct != null) return direct;
-    final match = RegExp(r'\(([^)]+)\)').firstMatch(rawName);
+    final match = _parenRegionRegex.firstMatch(rawName);
     return match?.group(1)?.trim();
   }
 
@@ -98,30 +115,20 @@ class DiyanetService {
           : '';
       final strictCountryMode = cleanCountry.isNotEmpty;
       final normQuery = GeocodingService.normalize(cleanQuery);
-      final cacheKey = _cacheKey(cleanQuery, strictCountryMode ? cleanCountry : null);
+      final cacheKey = _cacheKey(
+        cleanQuery,
+        strictCountryMode ? cleanCountry : null,
+        expectedRegion,
+      );
       if (_districtCache.containsKey(cacheKey)) {
         final id = _districtCache[cacheKey]!;
         return DiyanetDistrict(id: id, name: cleanQuery.toUpperCase());
       }
 
       // Extract search terms: remove common administrative noise words
-      final stopWords = {
-        'kommune',
-        'municipality',
-        'county',
-        'district',
-        'city',
-        'town',
-        'province',
-        'region',
-        'shahr',
-        'sehir',
-        'ili',
-        'ilcesi'
-      };
       final tokens = normQuery
-          .split(RegExp(r'[\s\-_,]+'))
-          .where((t) => t.isNotEmpty && !stopWords.contains(t))
+          .split(_tokenSplitRegex)
+          .where((t) => t.isNotEmpty && !_stopWords.contains(t))
           .toList();
 
       final searchWords = tokens.isNotEmpty ? tokens : [normQuery];
@@ -276,29 +283,36 @@ class DiyanetService {
       final uriWeekly = Uri.parse('$_baseUrl/prayer-times/$targetId/weekly');
 
       final getFn = client != null ? client.get : http.get;
+      Future<http.Response?> safeGet(Uri uri) async {
+        try {
+          return await getFn(uri).timeout(const Duration(seconds: 8));
+        } catch (_) {
+          return null;
+        }
+      }
+
       final responses = await Future.wait([
-        getFn(uriMonthly).timeout(const Duration(seconds: 8)),
-        getFn(uriWeekly).timeout(const Duration(seconds: 8)),
-      ]).catchError((_) => <http.Response>[]);
+        safeGet(uriMonthly),
+        safeGet(uriWeekly),
+      ]);
 
       final Map<String, Map<String, dynamic>> rawDaysByDate = {};
 
       for (final res in responses) {
-        if (res.statusCode == 200) {
-          try {
-            final json = jsonDecode(res.body) as Map<String, dynamic>;
-            final data = json['data'] as List<dynamic>?;
-            if (data != null) {
-              for (final raw in data) {
-                final day = raw as Map<String, dynamic>;
-                final rawDate = (day['date'] as String? ?? '').split('T').first;
-                if (rawDate.isNotEmpty && !rawDaysByDate.containsKey(rawDate)) {
-                  rawDaysByDate[rawDate] = day;
-                }
+        if (res == null || res.statusCode != 200) continue;
+        try {
+          final json = jsonDecode(res.body) as Map<String, dynamic>;
+          final data = json['data'] as List<dynamic>?;
+          if (data != null) {
+            for (final raw in data) {
+              final day = raw as Map<String, dynamic>;
+              final rawDate = (day['date'] as String? ?? '').split('T').first;
+              if (rawDate.isNotEmpty && !rawDaysByDate.containsKey(rawDate)) {
+                rawDaysByDate[rawDate] = day;
               }
             }
-          } catch (_) {}
-        }
+          }
+        } catch (_) {}
       }
 
       if (rawDaysByDate.isEmpty) return null;

@@ -15,6 +15,7 @@ import '../services/storage_service.dart';
 import '../services/system_health_service.dart';
 import '../services/widget_service.dart';
 import '../ui/theme.dart';
+import '../utils/kerahat_times.dart';
 import '../utils/qibla.dart';
 
 class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
@@ -26,11 +27,22 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
 
   WeeklySchedule? _weeklySchedule;
   PrayerSchedule? _schedule;
+  WeeklySchedule? _adjustedWeeklyCache;
+  PrayerSchedule? _adjustedSingleCache;
+  WeeklySchedule? _remainingWeeklyCache;
+  int? _remainingWeeklyDayKey;
   int _selectedDayIndex = 0;
   bool _isLoading = false;
   String? _errorMessage;
   Timer? _ticker;
   bool _disposed = false;
+
+  /// Emits the current time every second so only countdown leaf widgets rebuild.
+  final ValueNotifier<DateTime> clock = ValueNotifier<DateTime>(DateTime.now());
+  int? _lastTickDayKey;
+  DateTime? _lastNextPrayerDateTime;
+  bool _lastNextPrayerIsTomorrow = false;
+  KerahatWindowType? _lastActiveKerahatType;
 
   PrayerController(this._storage, {NotificationService? notifications})
       : _notifications = notifications ?? NotificationService() {
@@ -101,26 +113,51 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  WeeklySchedule? get _adjustedWeekly =>
-      _weeklySchedule?.withOffsets(_storage.prayerOffsets);
+  void _invalidateScheduleCaches() {
+    _adjustedWeeklyCache = null;
+    _adjustedSingleCache = null;
+    _remainingWeeklyCache = null;
+    _remainingWeeklyDayKey = null;
+  }
 
-  PrayerSchedule? get _adjustedSingle =>
-      _schedule?.withOffsets(_storage.prayerOffsets);
+  static int _dayKey(DateTime dt) => dt.year * 10000 + dt.month * 100 + dt.day;
+
+  WeeklySchedule? get _adjustedWeekly {
+    final weekly = _weeklySchedule;
+    if (weekly == null) return null;
+    return _adjustedWeeklyCache ??= weekly.withOffsets(_storage.prayerOffsets);
+  }
+
+  PrayerSchedule? get _adjustedSingle {
+    final single = _schedule;
+    if (single == null) return null;
+    return _adjustedSingleCache ??= single.withOffsets(_storage.prayerOffsets);
+  }
 
   WeeklySchedule? get weeklySchedule {
     final weekly = _adjustedWeekly;
     if (weekly == null) return null;
     final now = DateTime.now();
+    final key = _dayKey(now);
+    if (_remainingWeeklyDayKey == key && _remainingWeeklyCache != null) {
+      return _remainingWeeklyCache;
+    }
     final today = DateTime(now.year, now.month, now.day);
     final remaining =
         weekly.days.where((day) => !day.effectiveDate.isBefore(today)).toList();
-    if (remaining.isEmpty) return null;
-    return WeeklySchedule(
+    _remainingWeeklyDayKey = key;
+    if (remaining.isEmpty) {
+      _remainingWeeklyCache = null;
+      return null;
+    }
+    final result = WeeklySchedule(
       city: weekly.city,
       country: weekly.country,
       method: weekly.method,
       days: remaining,
     );
+    _remainingWeeklyCache = result;
+    return result;
   }
 
   PrayerSchedule? get schedule {
@@ -235,10 +272,73 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  void _syncClockBaseline(DateTime now) {
+    _lastTickDayKey = _dayKey(now);
+    final next = _nextPrayerAt(now);
+    _lastNextPrayerDateTime = next?.item.dateTime;
+    _lastNextPrayerIsTomorrow = next?.isTomorrowFajr ?? false;
+    _lastActiveKerahatType = kerahatEnabled
+        ? KerahatTimes.activeWindow(_scheduleAt(now), now)?.type
+        : null;
+  }
+
+  PrayerSchedule? _scheduleAt(DateTime now) {
+    final weekly = _adjustedWeekly;
+    if (weekly != null) {
+      return weekly.days.where((day) => day.isSameDay(now)).firstOrNull;
+    }
+    final single = _adjustedSingle;
+    return single?.isSameDay(now) == true ? single : null;
+  }
+
+  NextPrayer? _nextPrayerAt(DateTime now) {
+    final weekly = _adjustedWeekly;
+    if (weekly != null) return weekly.nextPrayer(now);
+    final today = _scheduleAt(now);
+    if (today == null) return null;
+    final raw = today.nextPrayer(now);
+    if (raw != null && !raw.isTomorrowFajr) return raw;
+    return raw?.isTomorrowFajr == true ? null : raw;
+  }
+
+  void _handleClockTick() {
+    if (_disposed) return;
+    final now = DateTime.now();
+    clock.value = now;
+
+    final dayKey = _dayKey(now);
+    final dayChanged = _lastTickDayKey != null && dayKey != _lastTickDayKey;
+    if (dayChanged) {
+      _remainingWeeklyCache = null;
+      _remainingWeeklyDayKey = null;
+    }
+
+    final next = _nextPrayerAt(now);
+    final nextChanged = next?.item.dateTime != _lastNextPrayerDateTime ||
+        (next?.isTomorrowFajr ?? false) != _lastNextPrayerIsTomorrow;
+
+    final activeKerahatType = kerahatEnabled
+        ? KerahatTimes.activeWindow(_scheduleAt(now), now)?.type
+        : null;
+    final kerahatChanged = activeKerahatType != _lastActiveKerahatType;
+
+    _lastTickDayKey = dayKey;
+    _lastNextPrayerDateTime = next?.item.dateTime;
+    _lastNextPrayerIsTomorrow = next?.isTomorrowFajr ?? false;
+    _lastActiveKerahatType = activeKerahatType;
+
+    if (dayChanged || nextChanged || kerahatChanged) {
+      notifyListeners();
+    }
+  }
+
   void _startTicker() {
     _ticker?.cancel();
+    final now = DateTime.now();
+    clock.value = now;
+    _syncClockBaseline(now);
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      notifyListeners();
+      _handleClockTick();
     });
   }
 
@@ -367,6 +467,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
         _storage.cachedWeeklySchedule = weekly;
         _schedule = weekly.today;
         _storage.cachedSchedule = weekly.today;
+        _invalidateScheduleCaches();
+        _syncClockBaseline(DateTime.now());
         _errorMessage = null;
 
         await _syncNotificationsAndWidgets(weekly);
@@ -440,6 +542,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> setAutoLocation(bool enabled) async {
+    if (_storage.autoLocationEnabled == enabled) return;
     _storage.autoLocationEnabled = enabled;
     if (enabled) {
       await autoDetectLocation();
@@ -449,6 +552,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> setLocationMode(String mode) async {
+    if (_storage.locationMode == mode) return;
     _storage.locationMode = mode;
     if (autoLocation) {
       await autoDetectLocation();
@@ -513,6 +617,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       _storage.cachedWeeklySchedule = weekly;
       _schedule = weekly.today;
       _storage.cachedSchedule = weekly.today;
+      _invalidateScheduleCaches();
+      _syncClockBaseline(DateTime.now());
       _errorMessage = null;
 
       await _syncNotificationsAndWidgets(weekly);
@@ -618,6 +724,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       _storage.cachedWeeklySchedule = weekly;
       _schedule = weekly.today;
       _storage.cachedSchedule = weekly.today;
+      _invalidateScheduleCaches();
+      _syncClockBaseline(DateTime.now());
       _errorMessage = null;
 
       await _syncNotificationsAndWidgets(weekly);
@@ -734,6 +842,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
         StorageService.minPrayerOffset, StorageService.maxPrayerOffset);
     if (_storage.prayerOffset(type) == clamped) return;
     _storage.setPrayerOffset(type, clamped);
+    _invalidateScheduleCaches();
+    _syncClockBaseline(DateTime.now());
     notifyListeners();
     _refreshNativeSurfaces();
     if (notificationsEnabled) {
@@ -744,6 +854,8 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> resetPrayerOffsets() async {
     if (!_storage.hasPrayerOffsets) return;
     _storage.resetPrayerOffsets();
+    _invalidateScheduleCaches();
+    _syncClockBaseline(DateTime.now());
     notifyListeners();
     _refreshNativeSurfaces();
     if (notificationsEnabled) {
@@ -754,6 +866,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> clearCache() async {
     _storage.cachedSchedule = null;
     _storage.cachedWeeklySchedule = null;
+    _invalidateScheduleCaches();
     await fetchSchedule(force: true);
   }
 
@@ -1002,11 +1115,26 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      final prevDay = _lastTickDayKey;
+      final prevNext = _lastNextPrayerDateTime;
+      final prevTomorrow = _lastNextPrayerIsTomorrow;
+      final prevKerahat = _lastActiveKerahatType;
       _startTicker();
       unawaited(_reconcilePinnedState());
-      notifyListeners();
+      if (_lastTickDayKey != prevDay ||
+          _lastNextPrayerDateTime != prevNext ||
+          _lastNextPrayerIsTomorrow != prevTomorrow ||
+          _lastActiveKerahatType != prevKerahat) {
+        notifyListeners();
+      }
     } else {
       _ticker?.cancel();
     }
@@ -1029,6 +1157,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
+    clock.dispose();
     super.dispose();
   }
 }

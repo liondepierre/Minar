@@ -279,6 +279,93 @@ void main() {
       expect(result, isNull);
       expect(called, isFalse);
     });
+
+    test('fetchWeeklyTimings keeps valid /monthly when /weekly fails',
+        () async {
+      final service = DiyanetService();
+      final now = DateTime.now();
+      final todayStr =
+          '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/weekly')) {
+          throw http.ClientException('timeout');
+        }
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'date': '${todayStr}T00:00:00.000Z',
+                'times': {
+                  'imsak': '05:00',
+                  'gunes': '06:30',
+                  'ogle': '12:30',
+                  'ikindi': '15:30',
+                  'aksam': '18:00',
+                  'yatsi': '19:30',
+                },
+                'hijri_date': {'full_date': '15 Receb 1448'},
+              }
+            ]
+          }),
+          200,
+        );
+      });
+
+      final weekly = await service.fetchWeeklyTimings(
+        city: 'Istanbul',
+        country: 'Türkiye',
+        districtId: '9541',
+        client: client,
+      );
+      expect(weekly, isNotNull);
+      expect(weekly!.days.length, 1);
+      expect(weekly.days.first.items.first.time, '05:00');
+    });
+
+    test('searchDistrict caches separately by expectedRegion', () async {
+      final service = DiyanetService();
+      var requests = 0;
+      final client = MockClient((_) async {
+        requests++;
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                '_id': 'sp-il',
+                'name': 'Springfield (Illinois)',
+                'country_name_en': 'United States',
+                'state_name_en': 'Illinois',
+              },
+              {
+                '_id': 'sp-ma',
+                'name': 'Springfield (Massachusetts)',
+                'country_name_en': 'United States',
+                'state_name_en': 'Massachusetts',
+              },
+            ]
+          }),
+          200,
+        );
+      });
+
+      final il = await service.searchDistrict(
+        'Springfield',
+        expectedCountry: 'United States',
+        expectedRegion: 'Illinois',
+        client: client,
+      );
+      final ma = await service.searchDistrict(
+        'Springfield',
+        expectedCountry: 'United States',
+        expectedRegion: 'Massachusetts',
+        client: client,
+      );
+
+      expect(il?.id, 'sp-il');
+      expect(ma?.id, 'sp-ma');
+      expect(requests, 2);
+    });
   });
 
   group('CitySearchSheet widget tests', () {

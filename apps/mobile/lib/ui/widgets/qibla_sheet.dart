@@ -35,12 +35,15 @@ class _QiblaSheetState extends State<QiblaSheet> with WidgetsBindingObserver {
 
   double? _rawHeading;
   double _unwrappedHeading = 0.0;
+  final ValueNotifier<double> _headingNotifier = ValueNotifier<double>(0.0);
+  final _DialPaintCache _dialCache = _DialPaintCache();
   int _accuracy = -1;
   bool _magneticInterference = false;
   bool _isTooTilted = false;
   bool _sensorUnavailable = false;
   bool _wasAligned = false;
   bool _isBackgrounded = false;
+  int? _lastDisplayedDelta;
 
   @override
   void initState() {
@@ -53,12 +56,20 @@ class _QiblaSheetState extends State<QiblaSheet> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _isBackgrounded = false;
+      if (_isBackgrounded && mounted) {
+        setState(() => _isBackgrounded = false);
+      } else {
+        _isBackgrounded = false;
+      }
       _startCompassIfEligible();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.inactive) {
-      _isBackgrounded = true;
+      if (!_isBackgrounded && mounted) {
+        setState(() => _isBackgrounded = true);
+      } else {
+        _isBackgrounded = true;
+      }
       _stopCompass();
     }
   }
@@ -109,6 +120,7 @@ class _QiblaSheetState extends State<QiblaSheet> with WidgetsBindingObserver {
       final absDelta = Qibla.shortestAngleDelta(heading, bearing).abs();
       final nowAligned =
           reliable && absDelta <= Qibla.defaultAlignmentToleranceDeg;
+      final prevAligned = _wasAligned;
       if (nowAligned && !_wasAligned) {
         _wasAligned = true;
         HapticFeedback.selectionClick();
@@ -116,14 +128,29 @@ class _QiblaSheetState extends State<QiblaSheet> with WidgetsBindingObserver {
         _wasAligned = false;
       }
 
-      setState(() {
-        _sensorUnavailable = false;
-        _rawHeading = heading;
-        _unwrappedHeading = nextUnwrapped;
-        _accuracy = reading.accuracy;
-        _magneticInterference = nextInterference;
-        _isTooTilted = nextTooTilted;
-      });
+      final nextDisplayedDelta = reliable && !nowAligned
+          ? Qibla.shortestAngleDelta(heading, bearing).round()
+          : null;
+      final stateChanged = isFirstSample ||
+          _sensorUnavailable ||
+          _accuracy != reading.accuracy ||
+          _magneticInterference != nextInterference ||
+          _isTooTilted != nextTooTilted ||
+          prevAligned != _wasAligned ||
+          nextDisplayedDelta != _lastDisplayedDelta;
+
+      _sensorUnavailable = false;
+      _rawHeading = heading;
+      _unwrappedHeading = nextUnwrapped;
+      _accuracy = reading.accuracy;
+      _magneticInterference = nextInterference;
+      _isTooTilted = nextTooTilted;
+      _lastDisplayedDelta = nextDisplayedDelta;
+      _headingNotifier.value = nextUnwrapped;
+
+      if (stateChanged) {
+        setState(() {});
+      }
     });
   }
 
@@ -136,6 +163,7 @@ class _QiblaSheetState extends State<QiblaSheet> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stopCompass();
+    _headingNotifier.dispose();
     super.dispose();
   }
 
@@ -387,31 +415,38 @@ class _QiblaSheetState extends State<QiblaSheet> with WidgetsBindingObserver {
                         ]
                       : null,
                 ),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(
-                    end: hasLiveHeading ? _unwrappedHeading : 0.0,
+                child: RepaintBoundary(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _headingNotifier,
+                    builder: (_, headingValue, __) {
+                      final endHeading = hasLiveHeading ? headingValue : 0.0;
+                      return TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: endHeading),
+                        duration: const Duration(milliseconds: 140),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, animatedHeading, __) {
+                          return CustomPaint(
+                            size: Size(dialSize, dialSize),
+                            painter: _QiblaDialPainter(
+                              cache: _dialCache,
+                              dialRotationDeg: -animatedHeading,
+                              qiblaBearingDeg: bearing,
+                              aligned: aligned,
+                              dimmed: hasLiveHeading && !readingsReliable,
+                              northLabel: strings.cardinalLabel('N'),
+                              eastLabel: strings.cardinalLabel('E'),
+                              southLabel: strings.cardinalLabel('S'),
+                              westLabel: strings.cardinalLabel('W'),
+                              accentColor: MinarTheme.goldWarm,
+                              accentLightColor: MinarTheme.goldLight,
+                              textPrimaryColor: MinarTheme.textPrimary,
+                              textSecondaryColor: MinarTheme.textSecondary,
+                            ),
+                          );
+                        },
+                      );
+                    },
                   ),
-                  duration: const Duration(milliseconds: 140),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, animatedHeading, __) {
-                    return CustomPaint(
-                      size: Size(dialSize, dialSize),
-                      painter: _QiblaDialPainter(
-                        dialRotationDeg: -animatedHeading,
-                        qiblaBearingDeg: bearing,
-                        aligned: aligned,
-                        dimmed: hasLiveHeading && !readingsReliable,
-                        northLabel: strings.cardinalLabel('N'),
-                        eastLabel: strings.cardinalLabel('E'),
-                        southLabel: strings.cardinalLabel('S'),
-                        westLabel: strings.cardinalLabel('W'),
-                        accentColor: MinarTheme.goldWarm,
-                        accentLightColor: MinarTheme.goldLight,
-                        textPrimaryColor: MinarTheme.textPrimary,
-                        textSecondaryColor: MinarTheme.textSecondary,
-                      ),
-                    );
-                  },
                 ),
               ),
             ],
@@ -508,7 +543,10 @@ class _QiblaSheetState extends State<QiblaSheet> with WidgetsBindingObserver {
           ),
         ] else if (needsCalibration) ...[
           const SizedBox(height: 14),
-          _FigureEightHint(text: strings.qiblaCalibrateHint),
+          _FigureEightHint(
+            text: strings.qiblaCalibrateHint,
+            paused: _isBackgrounded,
+          ),
         ] else if (hasLiveHeading && !aligned) ...[
           const SizedBox(height: 12),
           Text(
@@ -576,8 +614,9 @@ class _HintPill extends StatelessWidget {
 
 class _FigureEightHint extends StatefulWidget {
   final String text;
+  final bool paused;
 
-  const _FigureEightHint({required this.text});
+  const _FigureEightHint({required this.text, this.paused = false});
 
   @override
   State<_FigureEightHint> createState() => _FigureEightHintState();
@@ -593,7 +632,20 @@ class _FigureEightHintState extends State<_FigureEightHint>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2400),
-    )..repeat();
+    );
+    if (!widget.paused) _controller.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _FigureEightHint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.paused != oldWidget.paused) {
+      if (widget.paused) {
+        _controller.stop();
+      } else if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+    }
   }
 
   @override
@@ -650,19 +702,21 @@ class _FigureEightPainter extends CustomPainter {
   final Color color;
   final Color trackColor;
 
+  static Size? _cachedSize;
+  static Path? _cachedPath;
+
   _FigureEightPainter({
     required this.progress,
     required this.color,
     required this.trackColor,
   });
 
-  @override
-  void paint(Canvas canvas, Size size) {
+  static Path _trackPathFor(Size size) {
+    if (_cachedSize == size && _cachedPath != null) return _cachedPath!;
     final cx = size.width / 2;
     final cy = size.height / 2;
     final rx = size.width * 0.42;
     final ry = size.height * 0.38;
-
     final path = Path();
     for (var i = 0; i <= 60; i++) {
       final t = (i / 60) * 2 * math.pi;
@@ -674,8 +728,20 @@ class _FigureEightPainter extends CustomPainter {
         path.lineTo(x, y);
       }
     }
+    _cachedSize = size;
+    _cachedPath = path;
+    return path;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final rx = size.width * 0.42;
+    final ry = size.height * 0.38;
+
     canvas.drawPath(
-      path,
+      _trackPathFor(size),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6
@@ -692,7 +758,9 @@ class _FigureEightPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _FigureEightPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.color != color;
+      oldDelegate.progress != progress ||
+      oldDelegate.color != color ||
+      oldDelegate.trackColor != trackColor;
 }
 
 class _InfoCard extends StatelessWidget {
@@ -744,7 +812,76 @@ class _InfoCard extends StatelessWidget {
   }
 }
 
+class _DialPaintCache {
+  String? _labelsKey;
+  Color? _accentColor;
+  Color? _textSecondaryColor;
+  List<TextPainter>? _cardinalPainters;
+
+  double? _arrowRadius;
+  Path? _arrowPath;
+
+  List<TextPainter> cardinalPainters({
+    required String north,
+    required String east,
+    required String south,
+    required String west,
+    required Color accentColor,
+    required Color textSecondaryColor,
+  }) {
+    final key = '$north|$east|$south|$west';
+    if (_labelsKey == key &&
+        _accentColor == accentColor &&
+        _textSecondaryColor == textSecondaryColor &&
+        _cardinalPainters != null) {
+      return _cardinalPainters!;
+    }
+    final labels = [
+      (north, true),
+      (east, false),
+      (south, false),
+      (west, false),
+    ];
+    final painters = [
+      for (final (label, isNorth) in labels)
+        TextPainter(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(
+              color: isNorth
+                  ? accentColor
+                  : textSecondaryColor.withValues(alpha: 0.85),
+              fontSize: isNorth ? 13 : 11.5,
+              fontWeight: isNorth ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout(),
+    ];
+    _labelsKey = key;
+    _accentColor = accentColor;
+    _textSecondaryColor = textSecondaryColor;
+    _cardinalPainters = painters;
+    return painters;
+  }
+
+  Path arrowPath(double radius) {
+    if (_arrowRadius == radius && _arrowPath != null) return _arrowPath!;
+    final needleTop = -(radius - 58);
+    final path = Path()
+      ..moveTo(0, needleTop - 10)
+      ..lineTo(-6.5, needleTop + 5)
+      ..lineTo(0, needleTop + 1)
+      ..lineTo(6.5, needleTop + 5)
+      ..close();
+    _arrowRadius = radius;
+    _arrowPath = path;
+    return path;
+  }
+}
+
 class _QiblaDialPainter extends CustomPainter {
+  final _DialPaintCache cache;
   final double dialRotationDeg;
   final double qiblaBearingDeg;
   final bool aligned;
@@ -759,6 +896,7 @@ class _QiblaDialPainter extends CustomPainter {
   final Color textSecondaryColor;
 
   _QiblaDialPainter({
+    required this.cache,
     required this.dialRotationDeg,
     required this.qiblaBearingDeg,
     required this.aligned,
@@ -814,34 +952,25 @@ class _QiblaDialPainter extends CustomPainter {
       );
     }
 
-    // Cardinal labels kept upright relative to screen
-    final cardinals = [
-      (0, northLabel, true),
-      (90, eastLabel, false),
-      (180, southLabel, false),
-      (270, westLabel, false),
-    ];
-    for (final (deg, label, isNorth) in cardinals) {
+    // Cardinal labels kept upright relative to screen (cached TextPainters)
+    final painters = cache.cardinalPainters(
+      north: northLabel,
+      east: eastLabel,
+      south: southLabel,
+      west: westLabel,
+      accentColor: accentColor,
+      textSecondaryColor: textSecondaryColor,
+    );
+    const cardinalDegs = [0, 90, 180, 270];
+    for (var i = 0; i < cardinalDegs.length; i++) {
+      final deg = cardinalDegs[i];
+      final tp = painters[i];
       final rad = (deg - 90) * math.pi / 180.0;
       final labelRadius = radius - 33;
       final pos = Offset(
         math.cos(rad) * labelRadius,
         math.sin(rad) * labelRadius,
       );
-
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: TextStyle(
-            color: isNorth
-                ? accentColor
-                : textSecondaryColor.withValues(alpha: 0.85),
-            fontSize: isNorth ? 13 : 11.5,
-            fontWeight: isNorth ? FontWeight.w700 : FontWeight.w600,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
 
       canvas.save();
       canvas.translate(pos.dx, pos.dy);
@@ -865,15 +994,9 @@ class _QiblaDialPainter extends CustomPainter {
     final needleTop = -(radius - 58);
     canvas.drawLine(const Offset(0, 18), Offset(0, needleTop), shaftPaint);
 
-    // Subtle tapered arrowhead touching inner reference ring
-    final arrowPath = Path()
-      ..moveTo(0, needleTop - 10)
-      ..lineTo(-6.5, needleTop + 5)
-      ..lineTo(0, needleTop + 1)
-      ..lineTo(6.5, needleTop + 5)
-      ..close();
+    // Subtle tapered arrowhead touching inner reference ring (cached Path)
     canvas.drawPath(
-      arrowPath,
+      cache.arrowPath(radius),
       Paint()..color = needleColor,
     );
 
@@ -936,6 +1059,9 @@ class _QiblaDialPainter extends CustomPainter {
         oldDelegate.aligned != aligned ||
         oldDelegate.dimmed != dimmed ||
         oldDelegate.accentColor != accentColor ||
+        oldDelegate.accentLightColor != accentLightColor ||
+        oldDelegate.textPrimaryColor != textPrimaryColor ||
+        oldDelegate.textSecondaryColor != textSecondaryColor ||
         oldDelegate.northLabel != northLabel ||
         oldDelegate.eastLabel != eastLabel ||
         oldDelegate.southLabel != southLabel ||

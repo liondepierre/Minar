@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:minar_mobile/main.dart';
 import 'package:minar_mobile/services/storage_service.dart';
 import 'package:minar_mobile/services/update_service.dart';
 import 'package:minar_mobile/state/prayer_controller.dart';
@@ -13,6 +14,18 @@ import 'package:minar_mobile/ui/theme.dart';
 import 'package:minar_mobile/ui/widgets/prayer_tile.dart';
 import 'package:minar_mobile/ui/widgets/settings_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _CountingPrayerController extends PrayerController {
+  int detectCalls = 0;
+
+  _CountingPrayerController(super.storage);
+
+  @override
+  Future<bool> autoDetectLocation() async {
+    detectCalls++;
+    return true;
+  }
+}
 
 void main() {
   testWidgets('update remains ready after returning from install permission',
@@ -191,15 +204,79 @@ void main() {
 
     controller.didChangeAppLifecycleState(AppLifecycleState.paused);
     await tester.pump(const Duration(seconds: 1));
-    var updates = 0;
-    controller.addListener(() => updates++);
+    var clockTicks = 0;
+    var controllerNotifies = 0;
+    controller.clock.addListener(() => clockTicks++);
+    controller.addListener(() => controllerNotifies++);
     await tester.pump(const Duration(seconds: 3));
-    expect(updates, 0);
+    expect(clockTicks, 0);
+    expect(controllerNotifies, 0);
 
     controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
-    updates = 0;
+    clockTicks = 0;
+    controllerNotifies = 0;
     await tester.pump(const Duration(seconds: 1));
-    expect(updates, greaterThan(0));
+    expect(clockTicks, greaterThan(0));
+    expect(controllerNotifies, 0);
+  });
+
+  testWidgets('1s clock tick does not rebuild MaterialApp or PrayerTile',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'minar_auto_location': false,
+      'minar_notifications': false,
+      'minar_onboarding_completed': true,
+    });
+    final controller = PrayerController(await StorageService.init());
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MinarApp(controller: controller));
+    await tester.pump();
+    await tester.pump();
+
+    var materialAppRebuilds = 0;
+    var prayerTileRebuilds = 0;
+    final prevCallback = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (Element element, bool builtOnce) {
+      if (element.widget is MaterialApp) materialAppRebuilds++;
+      if (element.widget is PrayerTile) prayerTileRebuilds++;
+      prevCallback?.call(element, builtOnce);
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = prevCallback);
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(materialAppRebuilds, 0);
+    expect(prayerTileRebuilds, 0);
+  });
+
+  testWidgets('switching auto location mode invokes autoDetectLocation once',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'minar_auto_location': true,
+      'minar_location_mode': 'ip',
+      'minar_notifications': false,
+    });
+    final controller = _CountingPrayerController(await StorageService.init());
+    addTearDown(controller.dispose);
+    controller.detectCalls = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: SettingsSheet(controller: controller)),
+    ));
+    await tester.pump();
+    await tester.tap(find.text('Location & prayer times'));
+    await tester.pump();
+    await tester.tap(find.text('Device'));
+    await tester.pump();
+
+    expect(controller.locationMode, 'device');
+    expect(controller.detectCalls, 1);
+
+    await tester.tap(find.text('Network IP'));
+    await tester.pump();
+
+    expect(controller.locationMode, 'ip');
+    expect(controller.detectCalls, 2);
   });
 
   testWidgets('HomeScreen displays all 6 prayers including Yatsi at default zoom',

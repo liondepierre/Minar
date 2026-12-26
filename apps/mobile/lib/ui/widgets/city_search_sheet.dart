@@ -336,6 +336,7 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
   final TextEditingController _searchCtrl = TextEditingController();
   Timer? _debounce;
   int _requestId = 0;
+  int _lastQueryBucket = 0;
 
   bool _isSearching = false;
   bool _isNetworkError = false;
@@ -356,16 +357,29 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
   void _onQueryChanged(String raw) {
     _debounce?.cancel();
     final clean = GeocodingService.sanitize(raw);
-    setState(() {
-      _applyError = null;
-      if (clean.length < 2) {
-        _requestId++;
-        _isSearching = false;
-        _isNetworkError = false;
-        _hasSearched = false;
-        _results = const [];
-      }
-    });
+    final nextBucket = clean.isEmpty ? 0 : (clean.length < 2 ? 1 : 2);
+    final bucketChanged = nextBucket != _lastQueryBucket;
+    _lastQueryBucket = nextBucket;
+    final shouldReset = clean.length < 2 &&
+        (_isSearching ||
+            _isNetworkError ||
+            _hasSearched ||
+            _results.isNotEmpty);
+    final clearError = _applyError != null;
+    if (bucketChanged || shouldReset || clearError) {
+      setState(() {
+        _applyError = null;
+        if (shouldReset) {
+          _requestId++;
+          _isSearching = false;
+          _isNetworkError = false;
+          _hasSearched = false;
+          _results = const [];
+        }
+      });
+    } else if (clean.length < 2) {
+      _requestId++;
+    }
 
     if (clean.length < 2) return;
 
@@ -544,21 +558,27 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
                           color: MinarTheme.textSecondary,
                           size: 20,
                         ),
-                        suffixIcon: _searchCtrl.text.isNotEmpty
-                            ? IconButton(
-                                tooltip: MaterialLocalizations.of(context)
-                                    .deleteButtonTooltip,
-                                onPressed: () {
-                                  _searchCtrl.clear();
-                                  _onQueryChanged('');
-                                },
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  color: MinarTheme.textSecondary,
-                                  size: 18,
-                                ),
-                              )
-                            : null,
+                        suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _searchCtrl,
+                          builder: (context, value, _) {
+                            if (value.text.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return IconButton(
+                              tooltip: MaterialLocalizations.of(context)
+                                  .deleteButtonTooltip,
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                _onQueryChanged('');
+                              },
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                color: MinarTheme.textSecondary,
+                                size: 18,
+                              ),
+                            );
+                          },
+                        ),
                         filled: true,
                         fillColor: MinarTheme.surfaceSubtle,
                         contentPadding: const EdgeInsets.symmetric(
@@ -775,10 +795,49 @@ class _CitySearchSheetState extends State<CitySearchSheet> {
     required List<GeocodedPlace> recent,
     required bool isRtl,
   }) {
-    return ListView(
+    final s = widget.controller.strings;
+    final hasRecent = recent.isNotEmpty;
+    final recentHeaderIdx = hasRecent ? 0 : -1;
+    final recentStartIdx = hasRecent ? 1 : 0;
+    final recentEndIdx = recentStartIdx + recent.length;
+    final popularHeaderIdx = hasRecent ? recentEndIdx + 1 : 0;
+    final popularStartIdx = popularHeaderIdx + 1;
+    final totalCount = popularStartIdx + kPopularCities.length;
+
+    return ListView.builder(
       shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
-      children: _buildSuggestionsChildren(recent: recent, isRtl: isRtl),
+      itemCount: totalCount,
+      itemBuilder: (_, index) {
+        if (hasRecent && index == recentHeaderIdx) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _sectionHeader(s.recentCities),
+          );
+        }
+        if (hasRecent && index >= recentStartIdx && index < recentEndIdx) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: _buildPlaceTile(recent[index - recentStartIdx], isRtl: isRtl),
+          );
+        }
+        if (hasRecent && index == recentEndIdx) {
+          return const SizedBox(height: 10);
+        }
+        if (index == popularHeaderIdx) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: _sectionHeader(s.popularCities),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: _buildPlaceTile(
+            kPopularCities[index - popularStartIdx],
+            isRtl: isRtl,
+          ),
+        );
+      },
     );
   }
 

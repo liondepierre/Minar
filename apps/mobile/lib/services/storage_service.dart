@@ -52,6 +52,8 @@ class StorageService {
   static const String _kShowRegionalHijri = 'minar_show_regional_hijri_events';
 
   final SharedPreferences _prefs;
+  Map<PrayerType, int>? _cachedOffsets;
+  bool? _cachedHasOffsets;
 
   StorageService(this._prefs);
 
@@ -176,19 +178,34 @@ class StorageService {
     } else {
       _prefs.setInt('$_kOffsetPrefix${type.name}', clamped);
     }
+    _cachedOffsets = null;
+    _cachedHasOffsets = null;
   }
 
-  Map<PrayerType, int> get prayerOffsets => {
-        for (final type in PrayerType.values) type: prayerOffset(type),
-      };
+  Map<PrayerType, int> get prayerOffsets {
+    final cached = _cachedOffsets;
+    if (cached != null) return cached;
+    final map = Map<PrayerType, int>.unmodifiable({
+      for (final type in PrayerType.values) type: prayerOffset(type),
+    });
+    _cachedOffsets = map;
+    return map;
+  }
 
-  bool get hasPrayerOffsets =>
-      PrayerType.values.any((type) => prayerOffset(type) != 0);
+  bool get hasPrayerOffsets {
+    final cached = _cachedHasOffsets;
+    if (cached != null) return cached;
+    final hasAny = prayerOffsets.values.any((v) => v != 0);
+    _cachedHasOffsets = hasAny;
+    return hasAny;
+  }
 
   void resetPrayerOffsets() {
     for (final type in PrayerType.values) {
       _prefs.remove('$_kOffsetPrefix${type.name}');
     }
+    _cachedOffsets = null;
+    _cachedHasOffsets = null;
   }
 
   bool get hasExplicitTurkishNamesPreference => _prefs.containsKey(_kUseTurkish);

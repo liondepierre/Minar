@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../../models/calculation_method.dart';
 import '../../state/prayer_controller.dart';
 import '../../utils/kerahat_times.dart';
@@ -22,7 +23,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final PageController _pageController;
   final ScrollController _pillsScrollController = ScrollController();
+  final List<GlobalKey> _pillKeys = [];
   bool _isSettingsOpen = false;
+  bool _isSettingsUpdating = false;
   bool _isQiblaOpen = false;
   bool _isHijriOpen = false;
   bool _isKerahatOpen = false;
@@ -49,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      if ((_isSettingsOpen && !SettingsSheet.isUpdating ||
+      if ((_isSettingsOpen && !_isSettingsUpdating ||
               _isQiblaOpen ||
               _isHijriOpen ||
               _isKerahatOpen) &&
@@ -59,15 +62,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  GlobalKey _pillKeyFor(int index) {
+    while (_pillKeys.length <= index) {
+      _pillKeys.add(GlobalKey());
+    }
+    return _pillKeys[index];
+  }
+
   void _scrollPillsTo(int index) {
-    if (!_pillsScrollController.hasClients) return;
-    const pillWidth = 90.0;
-    final pillCenter = index * pillWidth + (pillWidth / 2);
-    final viewportCenter = MediaQuery.of(context).size.width / 2;
-    final targetOffset = (pillCenter - viewportCenter).clamp(
-      0.0,
-      _pillsScrollController.position.maxScrollExtent,
-    );
+    if (!_pillsScrollController.hasClients || index < 0) return;
+    if (index >= _pillKeys.length) return;
+    final pillContext = _pillKeys[index].currentContext;
+    if (pillContext != null) {
+      Scrollable.ensureVisible(
+        pillContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+    final maxExtent = _pillsScrollController.position.maxScrollExtent;
+    final approxStep = _pillKeys.isEmpty ? 0.0 : maxExtent / _pillKeys.length;
+    final targetOffset = (index * approxStep).clamp(0.0, maxExtent);
     _pillsScrollController.animateTo(
       targetOffset,
       duration: const Duration(milliseconds: 280),
@@ -95,13 +112,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final nextPrayer = c.nextPrayer;
         final weekly = c.weeklySchedule;
         final daysCount = weekly?.days.length ?? 1;
-        final activeKerahatRemaining = c.kerahatEnabled && schedule != null
-            ? (() {
-                final now = DateTime.now();
-                return KerahatTimes.activeWindow(schedule, now)
-                    ?.remainingFrom(now);
-              })()
+        final now = c.clock.value;
+        final activeKerahatWindow = c.kerahatEnabled && schedule != null
+            ? KerahatTimes.activeWindow(schedule, now)
             : null;
+        final activeKerahatRemaining = activeKerahatWindow?.remainingFrom(now);
 
         return Scaffold(
           body: Container(
@@ -225,9 +240,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                               top: Radius.circular(24),
                                             ),
                                           ),
-                                          builder: (_) =>
-                                              SettingsSheet(controller: c),
+                                          builder: (_) => SettingsSheet(
+                                            controller: c,
+                                            onUpdatingChanged: (updating) {
+                                              _isSettingsUpdating = updating;
+                                            },
+                                          ),
                                         ).then((_) {
+                                          _isSettingsUpdating = false;
                                           if (mounted) _isSettingsOpen = false;
                                         });
                                       },
@@ -389,12 +409,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                               useTurkish: c.useTurkish,
                               zoomEnhanced: c.zoomEnhanced,
                               strings: c.strings,
+                              clock: c.clock,
                               nextPrayerLabel: nextPrayer != null
                                   ? (nextPrayer.isTomorrowFajr
                                       ? c.strings.tomorrowFajr
                                       : c.strings.nextPrayer)
                                   : null,
                               activeKerahatRemaining: activeKerahatRemaining,
+                              activeKerahatWindow: activeKerahatWindow,
                               onKerahatTap: activeKerahatRemaining != null
                                   ? () {
                                       _isKerahatOpen = true;
@@ -492,6 +514,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     final label = _formatDayLabel(index, dt, c);
 
                                     return GestureDetector(
+                                      key: _pillKeyFor(index),
                                       onTap: () {
                                         c.selectDayIndex(index);
                                         _scrollPillsTo(index);
@@ -683,29 +706,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-class _MeasureSize extends StatefulWidget {
-  final Widget child;
+class _MeasureSize extends SingleChildRenderObjectWidget {
   final ValueChanged<Size> onChange;
 
-  const _MeasureSize({required this.child, required this.onChange});
+  const _MeasureSize({required this.onChange, required super.child});
 
   @override
-  State<_MeasureSize> createState() => _MeasureSizeState();
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMeasureSize(onChange);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderMeasureSize renderObject,
+  ) {
+    renderObject.onChange = onChange;
+  }
 }
 
-class _MeasureSizeState extends State<_MeasureSize> {
+class _RenderMeasureSize extends RenderProxyBox {
+  _RenderMeasureSize(this.onChange);
+
+  ValueChanged<Size> onChange;
   Size? _lastSize;
 
   @override
-  Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final size = context.size;
-      if (size != null && size != _lastSize) {
-        _lastSize = size;
-        widget.onChange(size);
-      }
-    });
-    return widget.child;
+  void performLayout() {
+    super.performLayout();
+    final newSize = hasSize ? size : null;
+    if (newSize != null && newSize != _lastSize) {
+      _lastSize = newSize;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (attached) onChange(newSize);
+      });
+    }
   }
 }

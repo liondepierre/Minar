@@ -304,11 +304,22 @@ class NotificationService {
 
   Future<void> cancelScheduledPrayerReminders() async {
     try {
-      for (int i = 0; i <= 79; i++) {
-        await _plugin.cancel(i);
+      final pending = await _plugin.pendingNotificationRequests();
+      final idsToCancel = <int>{
+        for (final request in pending)
+          if (_isPrayerAlertId(request.id)) request.id,
+      };
+      if (Platform.isAndroid) {
+        final active = await _plugin.getActiveNotifications();
+        for (final notification in active) {
+          final id = notification.id;
+          if (id != null && notification.tag == null && _isPrayerAlertId(id)) {
+            idsToCancel.add(id);
+          }
+        }
       }
-      for (int i = 200; i <= 279; i++) {
-        await _plugin.cancel(i);
+      for (final id in idsToCancel) {
+        await _plugin.cancel(id);
       }
     } catch (error, stack) {
       debugPrint('Failed to cancel prayer reminders: $error\n$stack');

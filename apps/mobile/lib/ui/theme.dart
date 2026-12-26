@@ -19,6 +19,10 @@ class MinarTheme {
   static const Color sectionHeader = Color(0xFF6B7E99);
   static const Color borderFaint = Color(0x12FFFFFF);
 
+  static String _currentTheme = 'midnight';
+  static String _currentAccent = 'gold';
+  static final Map<String, ThemeData> _themeCache = {};
+
   static LinearGradient get backgroundGradient => LinearGradient(
         colors: [midnightTop, midnightBottom],
         begin: Alignment.topCenter,
@@ -26,6 +30,8 @@ class MinarTheme {
       );
 
   static void applyTheme({String theme = 'midnight', String accent = 'gold'}) {
+    _currentTheme = theme;
+    _currentAccent = accent;
     switch (theme) {
       case 'navy':
         midnightTop = const Color(0xFF0E1628);
@@ -153,6 +159,10 @@ class MinarTheme {
   }
 
   static ThemeData darkTheme([String font = 'System Default']) {
+    final cacheKey = '$_currentTheme|$_currentAccent|$font';
+    final cached = _themeCache[cacheKey];
+    if (cached != null) return cached;
+
     TextTheme? textTheme;
     try {
       final baseTheme = ThemeData.dark().textTheme;
@@ -182,7 +192,7 @@ class MinarTheme {
       textTheme = null;
     }
 
-    return ThemeData(
+    final themeData = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: midnightBottom,
@@ -195,5 +205,7 @@ class MinarTheme {
         onSurface: textPrimary,
       ),
     );
+    _themeCache[cacheKey] = themeData;
+    return themeData;
   }
 }

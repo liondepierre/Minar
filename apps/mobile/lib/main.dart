@@ -34,25 +34,71 @@ void main() async {
   runApp(MinarApp(controller: controller));
 }
 
-class MinarApp extends StatelessWidget {
+class MinarApp extends StatefulWidget {
   final PrayerController controller;
 
   const MinarApp({super.key, required this.controller});
 
   @override
+  State<MinarApp> createState() => _MinarAppState();
+}
+
+class _MinarAppState extends State<MinarApp> {
+  late String _fontFamily;
+  late String _appTheme;
+  late String _appAccent;
+  late bool _onboardingCompleted;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncSnapshot();
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant MinarApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _syncSnapshot();
+      widget.controller.addListener(_onControllerChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _syncSnapshot() {
+    final c = widget.controller;
+    _fontFamily = c.fontFamily;
+    _appTheme = c.appTheme;
+    _appAccent = c.appAccent;
+    _onboardingCompleted = c.onboardingCompleted;
+  }
+
+  void _onControllerChanged() {
+    final c = widget.controller;
+    if (c.fontFamily != _fontFamily ||
+        c.appTheme != _appTheme ||
+        c.appAccent != _appAccent ||
+        c.onboardingCompleted != _onboardingCompleted) {
+      setState(_syncSnapshot);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        return MaterialApp(
-          title: 'Minar',
-          debugShowCheckedModeBanner: false,
-          theme: MinarTheme.darkTheme(controller.fontFamily),
-          home: controller.onboardingCompleted
-              ? HomeScreen(controller: controller)
-              : FirstLaunchSetupScreen(controller: controller),
-        );
-      },
+    return MaterialApp(
+      title: 'Minar',
+      debugShowCheckedModeBanner: false,
+      theme: MinarTheme.darkTheme(_fontFamily),
+      home: _onboardingCompleted
+          ? HomeScreen(controller: widget.controller)
+          : FirstLaunchSetupScreen(controller: widget.controller),
     );
   }
 }
