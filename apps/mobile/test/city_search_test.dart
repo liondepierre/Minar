@@ -366,6 +366,239 @@ void main() {
       expect(ma?.id, 'sp-ma');
       expect(requests, 2);
     });
+
+    test('resolves real Diyanet country_id schema across countries and Turkish names',
+        () async {
+      final service = DiyanetService();
+      var countriesCalls = 0;
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/locations/countries')) {
+          countriesCalls++;
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {'_id': '2', 'name': 'TÜRKİYE', 'name_en': 'TÜRKİYE'},
+                {'_id': '13', 'name': 'ALMANYA', 'name_en': 'ALMANYA'},
+                {'_id': '15', 'name': 'INGILTERE', 'name_en': 'INGILTERE'},
+                {'_id': '26', 'name': 'DANIMARKA', 'name_en': 'DANIMARKA'},
+                {'_id': '33', 'name': 'ABD', 'name_en': 'ABD'},
+                {'_id': '52', 'name': 'KANADA', 'name_en': 'KANADA'},
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        final q = req.url.queryParameters['q'] ?? '';
+        if (q == 'london') {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  '_id': '9103',
+                  'name': 'LONDON',
+                  'name_en': 'LONDON',
+                  'state_id': '640',
+                  'country_id': '52',
+                },
+                {
+                  '_id': '8928',
+                  'name': 'LONDON ',
+                  'name_en': 'LONDON ',
+                  'state_id': '617',
+                  'country_id': '33',
+                },
+                {
+                  '_id': '14096',
+                  'name': 'LONDRA',
+                  'name_en': 'LONDON',
+                  'state_id': '725',
+                  'country_id': '15',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (q == 'aarhus') {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  '_id': '12620',
+                  'name': 'AARHUS',
+                  'name_en': 'AARHUS',
+                  'state_id': '685',
+                  'country_id': '26',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (q == 'berlin') {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  '_id': '11002',
+                  'name': 'BERLIN',
+                  'name_en': 'BERLIN',
+                  'state_id': '852',
+                  'country_id': '13',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (q == 'istanbul') {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  '_id': '9541',
+                  'name': 'İSTANBUL',
+                  'name_en': 'ISTANBUL',
+                  'state_id': '539',
+                  'country_id': '2',
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (q == 'kopenhag') {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  '_id': '12618',
+                  'name': 'KOPENHAG',
+                  'name_en': 'KOPENHAGEN',
+                  'state_id': '685',
+                  'country_id': '26',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'data': <dynamic>[]}), 200);
+      });
+
+      final ukLondon = await service.searchDistrict(
+        'London',
+        expectedCountry: 'United Kingdom',
+        client: client,
+      );
+      final caLondon = await service.searchDistrict(
+        'London',
+        expectedCountry: 'Canada',
+        client: client,
+      );
+      final usLondon = await service.searchDistrict(
+        'London',
+        expectedCountry: 'United States',
+        client: client,
+      );
+      final aarhus = await service.searchDistrict(
+        'Aarhus',
+        expectedCountry: 'Denmark',
+        client: client,
+      );
+      final copenhagen = await service.searchDistrict(
+        'Copenhagen',
+        expectedCountry: 'Denmark',
+        client: client,
+      );
+      final berlin = await service.searchDistrict(
+        'Berlin',
+        expectedCountry: 'Germany',
+        client: client,
+      );
+      final istanbul = await service.searchDistrict(
+        'Istanbul',
+        expectedCountry: 'Turkey',
+        client: client,
+      );
+
+      expect(ukLondon?.id, '14096');
+      expect(caLondon?.id, '9103');
+      expect(usLondon?.id, '8928');
+      expect(aarhus?.id, '12620');
+      expect(copenhagen?.id, '12618');
+      expect(berlin?.id, '11002');
+      expect(istanbul?.id, '9541');
+      // Countries endpoint is fetched once and cached for the session.
+      expect(countriesCalls, 1);
+    });
+
+    test('disambiguates same-country Diyanet districts using /locations/states',
+        () async {
+      final service = DiyanetService();
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/locations/countries')) {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {'_id': '33', 'name': 'ABD', 'name_en': 'ABD'},
+              ],
+            }),
+            200,
+          );
+        }
+        if (req.url.path.endsWith('/locations/states')) {
+          expect(req.url.queryParameters['countryId'], '33');
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {'_id': '10', 'name': 'ILLINOIS', 'name_en': 'ILLINOIS'},
+                {'_id': '20', 'name': 'MISSOURI', 'name_en': 'MISSOURI'},
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                '_id': 'sp-il',
+                'name': 'SPRINGFIELD',
+                'name_en': 'SPRINGFIELD',
+                'country_id': '33',
+                'state_id': '10',
+              },
+              {
+                '_id': 'sp-mo',
+                'name': 'SPRINGFIELD',
+                'name_en': 'SPRINGFIELD',
+                'country_id': '33',
+                'state_id': '20',
+              },
+            ],
+          }),
+          200,
+        );
+      });
+
+      final ambiguous = await service.searchDistrict(
+        'Springfield',
+        expectedCountry: 'United States',
+        client: client,
+      );
+      expect(ambiguous, isNull);
+
+      final resolved = await service.searchDistrict(
+        'Springfield',
+        expectedCountry: 'United States',
+        expectedRegion: 'Illinois',
+        client: client,
+      );
+      expect(resolved?.id, 'sp-il');
+    });
   });
 
   group('CitySearchSheet widget tests', () {

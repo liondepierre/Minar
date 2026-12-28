@@ -119,7 +119,231 @@ class ScheduleRefreshWorker(
         private const val HOME_WIDGET_PREFS = "HomeWidgetPreferences"
         private const val DOUBLE_PREFIX = "VGhpcyBpcyB0aGUgcHJlZml4IGZvciBEb3VibGUu"
         private const val MIN_REMAINING_DAYS = 7
+        private const val KEY_DIYANET_HEAL_DONE = "diyanet_lookup_healed_v1"
         private val VALID_PRE_PRAYER_OFFSETS = setOf(0, 5, 10, 15, 20, 30)
+        private val PAREN_REGION_REGEX = Regex("\\(([^)]+)\\)")
+        private val STOP_WORDS = setOf(
+            "kommune", "municipality", "county", "district", "city",
+            "town", "province", "region", "shahr", "sehir", "ili", "ilcesi"
+        )
+        private val CITY_QUERY_ALIASES = mapOf(
+            "copenhagen" to listOf("kopenhag"),
+            "kobenhavn" to listOf("kopenhag"),
+            "kopenhagen" to listOf("kopenhag"),
+            "munich" to listOf("munih"),
+            "munchen" to listOf("munih"),
+            "cologne" to listOf("koln"),
+            "vienna" to listOf("viyana"),
+            "brussels" to listOf("bruksel"),
+            "geneva" to listOf("cenevre"),
+            "zurich" to listOf("zurih"),
+            "rome" to listOf("roma"),
+            "milan" to listOf("milano"),
+            "naples" to listOf("napoli"),
+            "venice" to listOf("venedik"),
+            "athens" to listOf("atina"),
+            "prague" to listOf("prag"),
+            "warsaw" to listOf("varsova"),
+            "lisbon" to listOf("lizbon"),
+            "moscow" to listOf("moskova"),
+            "the hague" to listOf("lahey"),
+            "den haag" to listOf("lahey"),
+            "gothenburg" to listOf("goteborg"),
+            "cairo" to listOf("kahire"),
+            "algiers" to listOf("cezayir"),
+            "tunis" to listOf("tunus"),
+            "mecca" to listOf("mekke"),
+            "makkah" to listOf("mekke"),
+            "medina" to listOf("medine"),
+            "jerusalem" to listOf("kudus"),
+            "damascus" to listOf("sam"),
+            "beirut" to listOf("beyrut"),
+            "baghdad" to listOf("bagdat"),
+            "bucharest" to listOf("bukres"),
+            "sofia" to listOf("sofya"),
+            "belgrade" to listOf("belgrad"),
+            "sarajevo" to listOf("saraybosna"),
+            "skopje" to listOf("uskup"),
+            "nicosia" to listOf("lefkosa")
+        )
+        private val COUNTRY_ALIASES = mapOf(
+            "turkiye" to "turkey",
+            "danmark" to "denmark",
+            "danimarka" to "denmark",
+            "deutschland" to "germany",
+            "almanya" to "germany",
+            "usa" to "united states",
+            "us" to "united states",
+            "abd" to "united states",
+            "amerika" to "united states",
+            "united states of america" to "united states",
+            "uk" to "united kingdom",
+            "gb" to "united kingdom",
+            "great britain" to "united kingdom",
+            "england" to "united kingdom",
+            "scotland" to "united kingdom",
+            "wales" to "united kingdom",
+            "ingiltere" to "united kingdom",
+            "birlesik krallik" to "united kingdom",
+            "kanada" to "canada",
+            "fransa" to "france",
+            "sverige" to "sweden",
+            "isvec" to "sweden",
+            "norge" to "norway",
+            "norvec" to "norway",
+            "finlandiya" to "finland",
+            "nederland" to "netherlands",
+            "hollanda" to "netherlands",
+            "belcika" to "belgium",
+            "avusturya" to "austria",
+            "isvicre" to "switzerland",
+            "italya" to "italy",
+            "ispanya" to "spain",
+            "portekiz" to "portugal",
+            "yunanistan" to "greece",
+            "bulgaristan" to "bulgaria",
+            "romanya" to "romania",
+            "macaristan" to "hungary",
+            "polonya" to "poland",
+            "cek cumhuriyeti" to "czechia",
+            "czech republic" to "czechia",
+            "slovakya" to "slovakia",
+            "slovenya" to "slovenia",
+            "hirvatistan" to "croatia",
+            "bosna hersek" to "bosnia and herzegovina",
+            "sirbistan" to "serbia",
+            "karadag" to "montenegro",
+            "arnavutluk" to "albania",
+            "makedonya" to "north macedonia",
+            "kosova" to "kosovo",
+            "irlanda" to "ireland",
+            "izlanda" to "iceland",
+            "luksemburg" to "luxembourg",
+            "ukrayna" to "ukraine",
+            "rusya" to "russia",
+            "azerbaycan" to "azerbaijan",
+            "kuzey kibris" to "cyprus",
+            "kibris" to "cyprus",
+            "avustralya" to "australia",
+            "yeni zelanda" to "new zealand",
+            "japonya" to "japan",
+            "guney kore" to "south korea",
+            "cin" to "china",
+            "hindistan" to "india",
+            "endonezya" to "indonesia",
+            "malezya" to "malaysia",
+            "singapur" to "singapore",
+            "banglades" to "bangladesh",
+            "s. arabistan" to "saudi arabia",
+            "suudi arabistan" to "saudi arabia",
+            "birlesik arap emirligi" to "united arab emirates",
+            "uae" to "united arab emirates",
+            "katar" to "qatar",
+            "kuveyt" to "kuwait",
+            "bahreyn" to "bahrain",
+            "umman" to "oman",
+            "urdun" to "jordan",
+            "lubnan" to "lebanon",
+            "irak" to "iraq",
+            "suriye" to "syria",
+            "filistin" to "palestine",
+            "kudus" to "palestine",
+            "misir" to "egypt",
+            "fas" to "morocco",
+            "cezayir" to "algeria",
+            "tunus" to "tunisia",
+            "guney afrika" to "south africa",
+            "brezilya" to "brazil",
+            "arjantin" to "argentina",
+            "meksika" to "mexico"
+        )
+
+        internal fun normalizePlace(input: String): String {
+            val sb = StringBuilder()
+            for (ch in input.trim().replace(Regex("\\s+"), " ")) {
+                val mapped = when (ch) {
+                    'ı', 'İ' -> "i"
+                    'ş', 'Ş' -> "s"
+                    'ğ', 'Ğ' -> "g"
+                    'ü', 'Ü' -> "u"
+                    'ö', 'Ö' -> "o"
+                    'ç', 'Ç' -> "c"
+                    'ä', 'Ä', 'å', 'Å' -> "a"
+                    'ø', 'Ø' -> "o"
+                    'æ', 'Æ' -> "ae"
+                    'é', 'è', 'ê', 'ë' -> "e"
+                    'á', 'à', 'â' -> "a"
+                    'í', 'î' -> "i"
+                    'ó', 'ô' -> "o"
+                    'ú', 'û' -> "u"
+                    'ß' -> "ss"
+                    else -> ch.lowercaseChar().toString()
+                }
+                sb.append(mapped)
+            }
+            return sb.toString()
+        }
+
+        internal fun countriesMatch(candidate: String, query: String): Boolean {
+            val c = normalizePlace(candidate)
+            val q = normalizePlace(query)
+            if (q.isEmpty()) return true
+            if (c == q) return true
+            return (COUNTRY_ALIASES[c] ?: c) == (COUNTRY_ALIASES[q] ?: q)
+        }
+
+        internal fun pickMatchingDistrictId(
+            candidates: List<DistrictCandidate>,
+            targetNames: Set<String>,
+            expectedCountry: String,
+            expectedRegion: String?,
+            countryNameById: Map<String, String>,
+            stateNamesByCountry: (String) -> Map<String, String> = { emptyMap() },
+        ): String? {
+            val strictCountry = expectedCountry.trim().isNotEmpty()
+            val exactMatches = mutableListOf<DistrictCandidate>()
+            for (item in candidates) {
+                val names = listOf(item.name, item.nameEn).filter { it.isNotBlank() }
+                val matchedName = names.any { raw ->
+                    val stripped = raw.substringBefore('(').trim()
+                    normalizePlace(stripped) in targetNames || normalizePlace(raw) in targetNames
+                }
+                if (!matchedName) continue
+
+                if (strictCountry) {
+                    val resolvedCountry = item.countryName?.takeIf { it.isNotBlank() }
+                        ?: item.countryId?.takeIf { it.isNotBlank() }?.let { countryNameById[it] }
+                    if (resolvedCountry == null || !countriesMatch(resolvedCountry, expectedCountry)) {
+                        continue
+                    }
+                }
+                exactMatches.add(item)
+            }
+
+            if (exactMatches.size == 1) {
+                return exactMatches[0].id.ifEmpty { null }
+            }
+            if (exactMatches.size > 1 && !expectedRegion.isNullOrBlank()) {
+                val normRegion = normalizePlace(expectedRegion)
+                val regionMatches = exactMatches.filter { item ->
+                    val resolvedRegion = item.stateName?.takeIf { it.isNotBlank() }
+                        ?: PAREN_REGION_REGEX.find(item.nameEn.ifEmpty { item.name })
+                            ?.groupValues?.getOrNull(1)?.trim()
+                        ?: if (!item.countryId.isNullOrBlank() && !item.stateId.isNullOrBlank()) {
+                            stateNamesByCountry(item.countryId)[item.stateId]
+                        } else {
+                            null
+                        }
+                    if (resolvedRegion.isNullOrBlank()) return@filter false
+                    val candidate = normalizePlace(resolvedRegion)
+                    candidate == normRegion || candidate.contains(normRegion) || normRegion.contains(candidate)
+                }
+                if (regionMatches.size == 1) {
+                    return regionMatches[0].id.ifEmpty { null }
+                }
+            }
+            return null
+        }
 
         internal fun formatPrayerEnteredBody(language: String, prayerName: String): String =
             when (language) {
@@ -251,6 +475,16 @@ class ScheduleRefreshWorker(
         }
     }
 
+    internal data class DistrictCandidate(
+        val id: String,
+        val name: String,
+        val nameEn: String,
+        val countryId: String? = null,
+        val stateId: String? = null,
+        val countryName: String? = null,
+        val stateName: String? = null,
+    )
+
     internal data class ParsedPrayer(
         val id: String,
         val englishName: String,
@@ -276,12 +510,17 @@ class ScheduleRefreshWorker(
         val nowMs = System.currentTimeMillis()
         val startOfToday = startOfDayMs(nowMs)
         val methodId = readFlutterInt(prefs, "flutter.minar_method", 13)
+        val districtId = prefs.getString("flutter.minar_district_id", null)?.trim()
+        val region = prefs.getString("flutter.minar_region", null)?.trim()
         val rawWeekly = prefs.getString("flutter.minar_cached_weekly_schedule", null)
         val remainingDays = countRemainingCachedDays(rawWeekly, startOfToday)
+        val needsDiyanetHeal = methodId == 13 &&
+            districtId.isNullOrEmpty() &&
+            !prefs.getBoolean(KEY_DIYANET_HEAL_DONE, false)
 
         // Battery-first: skip network entirely while > 7 days are still cached,
         // but still roll forward native prayer alerts and widget transition alarms.
-        if (remainingDays > MIN_REMAINING_DAYS) {
+        if (remainingDays > MIN_REMAINING_DAYS && !needsDiyanetHeal) {
             val cachedDays = parseCachedWeeklyDays(rawWeekly, startOfToday)
             if (cachedDays.isNotEmpty()) {
                 val offsets = readPrayerOffsets(prefs)
@@ -293,15 +532,20 @@ class ScheduleRefreshWorker(
 
         val asrSchool = readFlutterInt(prefs, "flutter.minar_asr_school", 0)
         val highLatRule = readFlutterInt(prefs, "flutter.minar_high_latitude_rule", 0)
-        val districtId = prefs.getString("flutter.minar_district_id", null)?.trim()
         val lat = readFlutterDouble(prefs, "flutter.minar_latitude")
         val lon = readFlutterDouble(prefs, "flutter.minar_longitude")
+        var resolvedDistrictId: String? = districtId
 
         val fetchedDays: List<ParsedDay>? = withContext(Dispatchers.IO) {
             try {
                 if (methodId == 13) {
-                    fetchDiyanetDays(city, districtId)
-                        ?: fetchAlAdhanDays(city, country, lat, lon, methodId, asrSchool, highLatRule)
+                    val diyanet = fetchDiyanetDays(city, country, region, districtId)
+                    if (diyanet != null) {
+                        resolvedDistrictId = diyanet.first
+                        diyanet.second
+                    } else {
+                        fetchAlAdhanDays(city, country, lat, lon, methodId, asrSchool, highLatRule)
+                    }
                 } else {
                     fetchAlAdhanDays(city, country, lat, lon, methodId, asrSchool, highLatRule)
                 }
@@ -317,6 +561,14 @@ class ScheduleRefreshWorker(
 
         try {
             persistToFlutterCache(prefs, city, country, methodId, fetchedDays)
+            val edit = prefs.edit()
+            if (!resolvedDistrictId.isNullOrEmpty() && resolvedDistrictId != districtId) {
+                edit.putString("flutter.minar_district_id", resolvedDistrictId)
+            }
+            if (needsDiyanetHeal) {
+                edit.putBoolean(KEY_DIYANET_HEAL_DONE, true)
+            }
+            edit.apply()
             val offsets = readPrayerOffsets(prefs)
             val adjustedDays = applyOffsets(fetchedDays, offsets)
             updateHomeWidgetPayload(adjustedDays)
@@ -431,11 +683,16 @@ class ScheduleRefreshWorker(
         }
     }
 
-    private fun fetchDiyanetDays(city: String, savedDistrictId: String?): List<ParsedDay>? {
+    private fun fetchDiyanetDays(
+        city: String,
+        country: String,
+        region: String?,
+        savedDistrictId: String?
+    ): Pair<String, List<ParsedDay>>? {
         val districtId = if (!savedDistrictId.isNullOrEmpty()) {
             savedDistrictId
         } else {
-            searchDiyanetDistrictId(city) ?: return null
+            searchDiyanetDistrictId(city, country, region) ?: return null
         }
 
         val cal = Calendar.getInstance()
@@ -482,27 +739,93 @@ class ScheduleRefreshWorker(
             val dayObj = byDate[dateKey] ?: continue
             parseDiyanetDay(dateKey, dayObj)?.let { result.add(it) }
         }
-        return result.ifEmpty { null }
+        return if (result.isEmpty()) null else districtId to result
     }
 
-    private fun searchDiyanetDistrictId(city: String): String? {
-        val token = city.trim().split(Regex("[\\s\\-_,]+")).firstOrNull()?.lowercase(Locale.US)
-            ?: return null
-        val encoded = URLEncoder.encode(token, "UTF-8")
-        val json = httpGetJson("https://ezanvakti.imsakiyem.com/api/locations/search/districts?q=$encoded")
-            ?: return null
-        val data = json.optJSONArray("data") ?: return null
-        if (data.length() == 0) return null
-        val normCity = city.trim().lowercase(Locale.US)
+    private fun fetchDiyanetLookupMap(url: String): Map<String, String> {
+        val json = httpGetJson(url) ?: return emptyMap()
+        val data = json.optJSONArray("data") ?: return emptyMap()
+        val map = mutableMapOf<String, String>()
         for (i in 0 until data.length()) {
             val item = data.optJSONObject(i) ?: continue
-            val name = (item.optString("name_en").ifEmpty { item.optString("name") })
-                .substringBefore('(').trim().lowercase(Locale.US)
-            if (name == normCity || name == token) {
-                return item.optString("_id").ifEmpty { null }
-            }
+            val id = item.optString("_id").ifEmpty { continue }
+            val name = item.optString("name_en").ifEmpty { item.optString("name") }.trim()
+            if (name.isNotEmpty()) map[id] = name
         }
-        return data.optJSONObject(0)?.optString("_id")?.ifEmpty { null }
+        return map
+    }
+
+    private fun searchDiyanetDistrictId(
+        city: String,
+        country: String,
+        region: String?
+    ): String? {
+        val normCity = normalizePlace(city)
+        if (normCity.isEmpty()) return null
+        val tokens = normCity.split(Regex("[\\s\\-_,]+"))
+            .filter { it.isNotEmpty() && it !in STOP_WORDS }
+        val searchWords = tokens.ifEmpty { listOf(normCity) }
+        val aliases = CITY_QUERY_ALIASES[normCity]
+            ?: CITY_QUERY_ALIASES[searchWords.first()]
+            ?: emptyList()
+        val queries = buildList {
+            add(searchWords.first())
+            if (searchWords.size > 1) add(normCity)
+            addAll(aliases)
+        }.distinct()
+
+        var countriesCache: Map<String, String>? = null
+        val statesCache = mutableMapOf<String, Map<String, String>>()
+
+        for (q in queries) {
+            val encoded = URLEncoder.encode(q.lowercase(Locale.US), "UTF-8")
+            val json = httpGetJson("https://ezanvakti.imsakiyem.com/api/locations/search/districts?q=$encoded")
+                ?: continue
+            val data = json.optJSONArray("data") ?: continue
+            if (data.length() == 0) continue
+
+            if (country.isNotBlank() && countriesCache == null) {
+                countriesCache = fetchDiyanetLookupMap("https://ezanvakti.imsakiyem.com/api/locations/countries")
+            }
+
+            val candidates = buildList {
+                for (i in 0 until data.length()) {
+                    val item = data.optJSONObject(i) ?: continue
+                    val id = item.optString("_id").ifEmpty { continue }
+                    add(
+                        DistrictCandidate(
+                            id = id,
+                            name = item.optString("name"),
+                            nameEn = item.optString("name_en"),
+                            countryId = item.optString("country_id").takeIf { it.isNotBlank() },
+                            stateId = item.optString("state_id").takeIf { it.isNotBlank() },
+                            countryName = listOf("country_name_en", "country_name", "country_en", "country")
+                                .firstNotNullOfOrNull { k -> item.optString(k).takeIf { it.isNotBlank() } },
+                            stateName = listOf("state_name_en", "state_name", "state_en", "state", "region")
+                                .firstNotNullOfOrNull { k -> item.optString(k).takeIf { it.isNotBlank() } },
+                        )
+                    )
+                }
+            }
+
+            val targetNames = (listOf(normCity, q) + aliases).toSet()
+            val matched = pickMatchingDistrictId(
+                candidates = candidates,
+                targetNames = targetNames,
+                expectedCountry = country,
+                expectedRegion = region,
+                countryNameById = countriesCache.orEmpty(),
+                stateNamesByCountry = { countryId ->
+                    statesCache.getOrPut(countryId) {
+                        fetchDiyanetLookupMap(
+                            "https://ezanvakti.imsakiyem.com/api/locations/states?countryId=$countryId"
+                        )
+                    }
+                }
+            )
+            if (matched != null) return matched
+        }
+        return null
     }
 
     private fun parseDiyanetDay(dateKey: String, dayObj: JSONObject): ParsedDay? {

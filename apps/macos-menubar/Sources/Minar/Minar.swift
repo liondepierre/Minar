@@ -306,8 +306,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let indicator = isNext ? " (Next)" : ""
 
             let primary = item.prayer.displayName(style: namingStyle)
-            let secondary = (namingStyle == .turkish) ? item.prayer.rawValue : item.prayer.arabicScript
-            let title = String(format: "%@%-7@ (%-7@)  %@%@", prefix, primary, secondary, item.time, indicator)
+            let secondary = (namingStyle == .turkish)
+                ? item.prayer.rawValue
+                : "\u{2067}\(item.prayer.arabicScript)\u{2069}"
+            let title = String(format: "\u{2066}%@%-7@ (%@)  %@%@\u{2069}", prefix, primary, secondary, item.time, indicator)
 
             let menuItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             if isNext {

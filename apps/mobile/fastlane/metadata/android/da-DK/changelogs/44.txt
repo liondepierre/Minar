@@ -1,0 +1,4 @@
+Minar 1.5.11
+• Rettet officiel Diyanet-opslag for præcise tider
+• Forhindret forkert by i baggrundsopdatering
+• Tilføjet matchning af tyrkiske lande- og bynavne

@@ -1,0 +1,4 @@
+Minar 1.5.11
+• Offizielle Diyanet-Abfrage für präzise Zeiten behoben
+• Falsche Stadtauswahl im Hintergrund verhindert
+• Türkische Länder- und Städtenamen ergänzt

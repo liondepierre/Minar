@@ -1,8 +1,10 @@
 import Foundation
 
-public final class PrayerService: Sendable {
+public final class PrayerService: @unchecked Sendable {
     public static let shared = PrayerService()
     private let cacheKey = "cached_prayer_schedule_json"
+    private let countriesLock = NSLock()
+    private var cachedCountryNames: [String: String]?
 
     // Parses 24h "HH:mm" (optionally with trailing timezone suffix like "05:12 (+03)") against today's calendar.
     func parseTime(_ timeStr: String, today: Date, calendar: Calendar = .current) -> Date {
@@ -70,6 +72,199 @@ public final class PrayerService: Sendable {
         "makkah": "mekke",
         "medina": "medine"
     ]
+
+    private let countryAliases: [String: String] = [
+        "turkiye": "turkey",
+        "danmark": "denmark",
+        "danimarka": "denmark",
+        "deutschland": "germany",
+        "almanya": "germany",
+        "usa": "united states",
+        "us": "united states",
+        "abd": "united states",
+        "amerika": "united states",
+        "united states of america": "united states",
+        "uk": "united kingdom",
+        "gb": "united kingdom",
+        "great britain": "united kingdom",
+        "england": "united kingdom",
+        "scotland": "united kingdom",
+        "wales": "united kingdom",
+        "ingiltere": "united kingdom",
+        "birlesik krallik": "united kingdom",
+        "kanada": "canada",
+        "fransa": "france",
+        "sverige": "sweden",
+        "isvec": "sweden",
+        "norge": "norway",
+        "norvec": "norway",
+        "finlandiya": "finland",
+        "nederland": "netherlands",
+        "hollanda": "netherlands",
+        "belcika": "belgium",
+        "avusturya": "austria",
+        "isvicre": "switzerland",
+        "italya": "italy",
+        "ispanya": "spain",
+        "portekiz": "portugal",
+        "yunanistan": "greece",
+        "bulgaristan": "bulgaria",
+        "romanya": "romania",
+        "macaristan": "hungary",
+        "polonya": "poland",
+        "cek cumhuriyeti": "czechia",
+        "czech republic": "czechia",
+        "slovakya": "slovakia",
+        "slovenya": "slovenia",
+        "hirvatistan": "croatia",
+        "bosna hersek": "bosnia and herzegovina",
+        "sirbistan": "serbia",
+        "karadag": "montenegro",
+        "arnavutluk": "albania",
+        "makedonya": "north macedonia",
+        "kosova": "kosovo",
+        "irlanda": "ireland",
+        "izlanda": "iceland",
+        "luksemburg": "luxembourg",
+        "ukrayna": "ukraine",
+        "rusya": "russia",
+        "azerbaycan": "azerbaijan",
+        "kuzey kibris": "cyprus",
+        "kibris": "cyprus",
+        "avustralya": "australia",
+        "yeni zelanda": "new zealand",
+        "japonya": "japan",
+        "guney kore": "south korea",
+        "cin": "china",
+        "hindistan": "india",
+        "endonezya": "indonesia",
+        "malezya": "malaysia",
+        "singapur": "singapore",
+        "banglades": "bangladesh",
+        "s. arabistan": "saudi arabia",
+        "suudi arabistan": "saudi arabia",
+        "birlesik arap emirligi": "united arab emirates",
+        "uae": "united arab emirates",
+        "katar": "qatar",
+        "kuveyt": "kuwait",
+        "bahreyn": "bahrain",
+        "umman": "oman",
+        "urdun": "jordan",
+        "lubnan": "lebanon",
+        "irak": "iraq",
+        "suriye": "syria",
+        "filistin": "palestine",
+        "kudus": "palestine",
+        "misir": "egypt",
+        "fas": "morocco",
+        "cezayir": "algeria",
+        "tunus": "tunisia",
+        "guney afrika": "south africa",
+        "brezilya": "brazil",
+        "arjantin": "argentina",
+        "meksika": "mexico"
+    ]
+
+    static func normalizePlace(_ input: String) -> String {
+        let collapsed = input
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ")
+        var result = ""
+        result.reserveCapacity(collapsed.count)
+        for ch in collapsed {
+            switch ch {
+            case "ı", "İ": result.append("i")
+            case "ş", "Ş": result.append("s")
+            case "ğ", "Ğ": result.append("g")
+            case "ü", "Ü": result.append("u")
+            case "ö", "Ö": result.append("o")
+            case "ç", "Ç": result.append("c")
+            case "ä", "Ä", "å", "Å": result.append("a")
+            case "ø", "Ø": result.append("o")
+            case "æ", "Æ": result.append("ae")
+            case "é", "è", "ê", "ë": result.append("e")
+            case "á", "à", "â": result.append("a")
+            case "í", "î": result.append("i")
+            case "ó", "ô": result.append("o")
+            case "ú", "û": result.append("u")
+            case "ß": result.append("ss")
+            default: result.append(contentsOf: ch.lowercased())
+            }
+        }
+        return result
+    }
+
+    func countriesMatch(_ candidate: String, _ query: String) -> Bool {
+        let c = Self.normalizePlace(candidate)
+        let q = Self.normalizePlace(query)
+        if q.isEmpty { return true }
+        if c == q { return true }
+        return (countryAliases[c] ?? c) == (countryAliases[q] ?? q)
+    }
+
+    func pickMatchingDistrict(
+        from items: [DistrictItem],
+        city: String,
+        country: String,
+        countryNameById: [String: String]
+    ) -> DistrictItem? {
+        let normCity = Self.normalizePlace(city)
+        guard !normCity.isEmpty else { return nil }
+        var targetNames: Set<String> = [normCity]
+        if let alias = cityAliases[city.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()] {
+            targetNames.insert(Self.normalizePlace(alias))
+        }
+        if let alias = cityAliases[normCity] {
+            targetNames.insert(Self.normalizePlace(alias))
+        }
+        let strictCountry = !country.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+        let exactMatches = items.filter { item in
+            let names = [item.name, item.name_en].compactMap { $0 }.filter { !$0.isEmpty }
+            let nameMatched = names.contains { raw in
+                let stripped = raw.split(separator: "(", maxSplits: 1).first.map(String.init) ?? raw
+                return targetNames.contains(Self.normalizePlace(stripped))
+                    || targetNames.contains(Self.normalizePlace(raw))
+            }
+            guard nameMatched else { return false }
+
+            if strictCountry {
+                let resolved = item.country_name_en?.nonEmpty
+                    ?? item.country_name?.nonEmpty
+                    ?? item.country_id.flatMap { countryNameById[$0] }
+                guard let resolved, countriesMatch(resolved, country) else { return false }
+            }
+            return true
+        }
+
+        return exactMatches.count == 1 ? exactMatches[0] : nil
+    }
+
+    private func loadDiyanetCountries() async throws -> [String: String] {
+        if let cached = countriesLock.withLock({ cachedCountryNames }) {
+            return cached
+        }
+
+        guard let url = URL(string: "https://ezanvakti.imsakiyem.com/api/locations/countries") else {
+            return [:]
+        }
+        let (data, response) = try await URLSession.shared.data(from: url)
+        try validateHTTPResponse(response)
+        let decoded = try JSONDecoder().decode(CountryListResponse.self, from: data)
+        var map: [String: String] = [:]
+        for item in decoded.data {
+            if let name = item.name_en?.nonEmpty ?? item.name.nonEmpty {
+                map[item._id] = name
+            }
+        }
+        if !map.isEmpty {
+            countriesLock.withLock {
+                cachedCountryNames = map
+            }
+        }
+        return map
+    }
 
     func buildDiyanetSearchURL(city: String) -> URL? {
         let cleanCity = city.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -197,7 +392,23 @@ public final class PrayerService: Sendable {
         let (searchData, searchResponse) = try await URLSession.shared.data(from: searchUrl)
         try validateHTTPResponse(searchResponse)
         let search = try JSONDecoder().decode(DistrictSearchResponse.self, from: searchData)
-        guard let district = search.data.first else { return nil }
+        guard !search.data.isEmpty else { return nil }
+
+        let countries: [String: String]
+        if country.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            countries = [:]
+        } else {
+            countries = (try? await loadDiyanetCountries()) ?? [:]
+        }
+
+        guard let district = pickMatchingDistrict(
+            from: search.data,
+            city: city,
+            country: country,
+            countryNameById: countries
+        ) else {
+            return nil
+        }
 
         guard let timesUrl = buildDiyanetTimesURL(districtId: district._id) else {
             return nil
@@ -292,15 +503,37 @@ public final class PrayerService: Sendable {
 }
 
 // Diyanet Official DTOs
+private extension String {
+    var nonEmpty: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+private struct CountryListResponse: Codable {
+    let success: Bool
+    let data: [CountryItem]
+}
+
+private struct CountryItem: Codable {
+    let _id: String
+    let name: String
+    let name_en: String?
+}
+
 private struct DistrictSearchResponse: Codable {
     let success: Bool
     let data: [DistrictItem]
 }
 
-private struct DistrictItem: Codable {
+struct DistrictItem: Codable {
     let _id: String
     let name: String
     let name_en: String?
+    let country_id: String?
+    let state_id: String?
+    let country_name: String?
+    let country_name_en: String?
 }
 
 private struct DiyanetTimesResponse: Codable {

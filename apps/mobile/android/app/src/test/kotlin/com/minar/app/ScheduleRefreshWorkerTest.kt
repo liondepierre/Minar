@@ -3,6 +3,7 @@ package com.minar.app
 import com.dexterous.flutterlocalnotifications.MinarScheduledNotificationAccess
 import com.dexterous.flutterlocalnotifications.models.ScheduleMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -54,5 +55,93 @@ class ScheduleRefreshWorkerTest {
         assertEquals(alerts.first().id, roundTripped.id)
         assertEquals(alerts.first().scheduledDateTime, roundTripped.scheduledDateTime)
         assertEquals(alerts.first().payload, roundTripped.payload)
+    }
+
+    @Test
+    fun matchesDiyanetDistrictsByCountryIdAndNeverGuessesFirstEntry() {
+        val countries = mapOf(
+            "2" to "TÜRKİYE",
+            "13" to "ALMANYA",
+            "15" to "INGILTERE",
+            "26" to "DANIMARKA",
+            "33" to "ABD",
+            "52" to "KANADA",
+        )
+        val londonResults = listOf(
+            ScheduleRefreshWorker.DistrictCandidate(id = "9103", name = "LONDON", nameEn = "LONDON", countryId = "52"),
+            ScheduleRefreshWorker.DistrictCandidate(id = "8928", name = "LONDON ", nameEn = "LONDON ", countryId = "33"),
+            ScheduleRefreshWorker.DistrictCandidate(id = "14096", name = "LONDRA", nameEn = "LONDON", countryId = "15"),
+        )
+
+        assertEquals(
+            "14096",
+            ScheduleRefreshWorker.pickMatchingDistrictId(
+                candidates = londonResults,
+                targetNames = setOf("london"),
+                expectedCountry = "United Kingdom",
+                expectedRegion = null,
+                countryNameById = countries,
+            )
+        )
+        assertEquals(
+            "9103",
+            ScheduleRefreshWorker.pickMatchingDistrictId(
+                candidates = londonResults,
+                targetNames = setOf("london"),
+                expectedCountry = "Canada",
+                expectedRegion = null,
+                countryNameById = countries,
+            )
+        )
+        assertNull(
+            ScheduleRefreshWorker.pickMatchingDistrictId(
+                candidates = londonResults,
+                targetNames = setOf("london"),
+                expectedCountry = "Germany",
+                expectedRegion = null,
+                countryNameById = countries,
+            )
+        )
+
+        val copenhagenResults = listOf(
+            ScheduleRefreshWorker.DistrictCandidate(id = "12618", name = "KOPENHAG", nameEn = "KOPENHAGEN", countryId = "26"),
+        )
+        assertEquals(
+            "12618",
+            ScheduleRefreshWorker.pickMatchingDistrictId(
+                candidates = copenhagenResults,
+                targetNames = setOf("copenhagen", "kopenhag"),
+                expectedCountry = "Denmark",
+                expectedRegion = null,
+                countryNameById = countries,
+            )
+        )
+
+        val springfields = listOf(
+            ScheduleRefreshWorker.DistrictCandidate(id = "sp-il", name = "SPRINGFIELD", nameEn = "SPRINGFIELD", countryId = "33", stateId = "10"),
+            ScheduleRefreshWorker.DistrictCandidate(id = "sp-mo", name = "SPRINGFIELD", nameEn = "SPRINGFIELD", countryId = "33", stateId = "20"),
+        )
+        val states = mapOf("10" to "ILLINOIS", "20" to "MISSOURI")
+        assertNull(
+            ScheduleRefreshWorker.pickMatchingDistrictId(
+                candidates = springfields,
+                targetNames = setOf("springfield"),
+                expectedCountry = "United States",
+                expectedRegion = null,
+                countryNameById = countries,
+                stateNamesByCountry = { states },
+            )
+        )
+        assertEquals(
+            "sp-il",
+            ScheduleRefreshWorker.pickMatchingDistrictId(
+                candidates = springfields,
+                targetNames = setOf("springfield"),
+                expectedCountry = "United States",
+                expectedRegion = "Illinois",
+                countryNameById = countries,
+                stateNamesByCountry = { states },
+            )
+        )
     }
 }

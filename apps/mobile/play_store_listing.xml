@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <storeListing
     package="com.minar.app"
-    version="1.5.2"
-    build="35">
+    version="1.5.11"
+    build="44">
   <locale code="en-US">
     <title>Minar - Prayer Times</title>
     <shortDescription>Ad-free prayer times, widgets, Qibla and offline schedules.</shortDescription>
@@ -35,10 +35,10 @@ Also included
 • Five app languages
 
 Minar is designed to answer "What is the next prayer?" with no distractions.</fullDescription>
-    <releaseNotes>Minar 1.5.2
-• Redesigned pickers as clean bottom sheets
-• Balanced 3×2 prayer alert controls
-• Refined pre-prayer reminder row &amp; switches</releaseNotes>
+    <releaseNotes>Minar 1.5.11
+• Fixed official Diyanet lookup for accurate prayer times
+• Prevented wrong-city background refreshes
+• Added Turkish country and city name matching</releaseNotes>
   </locale>
   <locale code="tr-TR">
     <title>Minar - Namaz Vakitleri</title>
@@ -55,10 +55,10 @@ Minar is designed to answer "What is the next prayer?" with no distractions.</fu
 • Hesap, reklam veya analiz olmadan
 
 Minar, dikkatinizi dağıtmadan yalnızca bir sonraki namaz vakitini sade biçimde gösterir.</fullDescription>
-    <releaseNotes>Minar 1.5.2
-• Seçiciler modern alt sayfalara yenilendi
-• Dengeli 3×2 vakit bildirim düğmeleri
-• Gelişmiş vakit öncesi hatırlatma satırı</releaseNotes>
+    <releaseNotes>Minar 1.5.11
+• Resmi Diyanet vakit eşleştirmesi düzeltildi
+• Arka planda yanlış şehir seçimi engellendi
+• Türkçe ülke ve şehir adı desteği eklendi</releaseNotes>
   </locale>
   <locale code="da-DK">
     <title>Minar - Bønnetider</title>
@@ -75,10 +75,10 @@ Minar, dikkatinizi dağıtmadan yalnızca bir sonraki namaz vakitini sade biçim
 • Ingen konto, annoncer eller analyser
 
 Minar viser den næste bøn uden distraktioner.</fullDescription>
-    <releaseNotes>Minar 1.5.2
-• Nydesignede vælgere som bundark
-• Afbalanceret 3×2 gitter til bønnepåmindelser
-• Forbedret række til påmindelse før bøn</releaseNotes>
+    <releaseNotes>Minar 1.5.11
+• Rettet officiel Diyanet-opslag for præcise tider
+• Forhindret forkert by i baggrundsopdatering
+• Tilføjet matchning af tyrkiske lande- og bynavne</releaseNotes>
   </locale>
   <locale code="de-DE">
     <title>Minar - Gebetszeiten</title>
@@ -95,10 +95,10 @@ Minar viser den næste bøn uden distraktioner.</fullDescription>
 • Kein Konto, keine Werbung und keine Analytik
 
 Minar zeigt die nächste Gebetszeit ohne Ablenkung.</fullDescription>
-    <releaseNotes>Minar 1.5.2
-• Neu gestaltete Auswahlmenüs als Bottom Sheets
-• Ausgewogenes 3×2-Raster für Gebetsalarme
-• Überarbeitete Vorab-Erinnerung &amp; Schalter</releaseNotes>
+    <releaseNotes>Minar 1.5.11
+• Offizielle Diyanet-Abfrage für präzise Zeiten behoben
+• Falsche Stadtauswahl im Hintergrund verhindert
+• Türkische Länder- und Städtenamen ergänzt</releaseNotes>
   </locale>
   <locale code="ar">
     <title>مِنارة - مواقيت الصلاة</title>
@@ -115,9 +115,9 @@ Minar zeigt die nächste Gebetszeit ohne Ablenkung.</fullDescription>
 • بلا حساب أو إعلانات أو تحليلات
 
 منارة مصمم لعرض الصلاة القادمة بدون مشتتات.</fullDescription>
-    <releaseNotes>منارة 1.5.2
-• تصميم جديد لقوائم الاختيار السفلية
-• شبكة متناسقة 3×2 لتنبيهات الصلوات
-• تحسين صف التذكير قبل الصلاة</releaseNotes>
+    <releaseNotes>منارة 1.5.11
+• إصلاح جلب مواقيت الديانيت الرسمية لدقة المواعيد
+• منع اختيار مدينة خاطئة أثناء التحديث في الخلفية
+• إضافة مطابقة أسماء الدول والمدن التركية</releaseNotes>
   </locale>
 </storeListing>

@@ -1,0 +1,4 @@
+Minar 1.5.11
+• Resmi Diyanet vakit eşleştirmesi düzeltildi
+• Arka planda yanlış şehir seçimi engellendi
+• Türkçe ülke ve şehir adı desteği eklendi

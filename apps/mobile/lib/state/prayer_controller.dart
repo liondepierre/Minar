@@ -345,10 +345,12 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
   Future<WeeklySchedule?> _fetchWeeklyForPlace({
     required String targetCity,
     required String targetCountry,
+    String? targetRegion,
     String? districtId,
     double? lat,
     double? lon,
     bool allowDiyanetNameLookup = true,
+    bool persistDistrictId = false,
   }) async {
     WeeklySchedule? weekly;
 
@@ -358,9 +360,21 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       weekly = await _diyanetService.fetchWeeklyTimings(
         city: targetCity,
         country: targetCountry,
+        region: targetRegion,
         districtId: districtId,
         allowDistrictLookup: allowDiyanetNameLookup,
       );
+      if (weekly != null && persistDistrictId) {
+        final resolvedId = districtId ??
+            _diyanetService.cachedDistrictId(
+              targetCity,
+              country: targetCountry,
+              region: targetRegion,
+            );
+        if (resolvedId != null && resolvedId.isNotEmpty) {
+          _storage.districtId = resolvedId;
+        }
+      }
     }
 
     if (weekly != null) return weekly;
@@ -457,9 +471,11 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       final weekly = await _fetchWeeklyForPlace(
         targetCity: city,
         targetCountry: country,
+        targetRegion: _storage.region,
         districtId: _storage.districtId,
-        lat: latHint,
-        lon: lonHint,
+        lat: latHint ?? _storage.latitude,
+        lon: lonHint ?? _storage.longitude,
+        persistDistrictId: true,
       );
 
       if (weekly != null && weekly.days.isNotEmpty) {
@@ -595,6 +611,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       final weekly = await _fetchWeeklyForPlace(
         targetCity: place.city,
         targetCountry: place.country,
+        targetRegion: place.admin1,
         districtId: diyanetDistrict?.id,
         lat: place.latitude,
         lon: place.longitude,
@@ -697,6 +714,7 @@ class PrayerController extends ChangeNotifier with WidgetsBindingObserver {
       final weekly = await _fetchWeeklyForPlace(
         targetCity: resolvedCity,
         targetCountry: resolvedCountry,
+        targetRegion: place?.admin1,
         districtId: diyanetDistrict?.id,
         lat: place?.latitude,
         lon: place?.longitude,

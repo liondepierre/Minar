@@ -302,4 +302,60 @@ final class MinarTests: XCTestCase {
             URLQueryItem(name: "method", value: "2"),
         ])
     }
+
+    func testDiyanetDistrictMatchingByCountryIdAndAliases() {
+        let countries: [String: String] = [
+            "2": "TÜRKİYE",
+            "13": "ALMANYA",
+            "15": "INGILTERE",
+            "26": "DANIMARKA",
+            "33": "ABD",
+            "52": "KANADA",
+        ]
+        let londonResults = [
+            DistrictItem(_id: "9103", name: "LONDON", name_en: "LONDON", country_id: "52", state_id: "640", country_name: nil, country_name_en: nil),
+            DistrictItem(_id: "8928", name: "LONDON ", name_en: "LONDON ", country_id: "33", state_id: "617", country_name: nil, country_name_en: nil),
+            DistrictItem(_id: "14096", name: "LONDRA", name_en: "LONDON", country_id: "15", state_id: "725", country_name: nil, country_name_en: nil),
+        ]
+
+        XCTAssertEqual(
+            PrayerService.shared.pickMatchingDistrict(from: londonResults, city: "London", country: "United Kingdom", countryNameById: countries)?._id,
+            "14096"
+        )
+        XCTAssertEqual(
+            PrayerService.shared.pickMatchingDistrict(from: londonResults, city: "London", country: "Canada", countryNameById: countries)?._id,
+            "9103"
+        )
+        XCTAssertEqual(
+            PrayerService.shared.pickMatchingDistrict(from: londonResults, city: "London", country: "United States", countryNameById: countries)?._id,
+            "8928"
+        )
+        XCTAssertNil(
+            PrayerService.shared.pickMatchingDistrict(from: londonResults, city: "London", country: "Germany", countryNameById: countries)
+        )
+
+        let copenhagenResults = [
+            DistrictItem(_id: "12618", name: "KOPENHAG", name_en: "KOPENHAGEN", country_id: "26", state_id: "685", country_name: nil, country_name_en: nil),
+        ]
+        XCTAssertEqual(
+            PrayerService.shared.pickMatchingDistrict(from: copenhagenResults, city: "Copenhagen", country: "Denmark", countryNameById: countries)?._id,
+            "12618"
+        )
+
+        let istanbulResults = [
+            DistrictItem(_id: "9541", name: "İSTANBUL", name_en: "ISTANBUL", country_id: "2", state_id: "539", country_name: nil, country_name_en: nil),
+        ]
+        XCTAssertEqual(
+            PrayerService.shared.pickMatchingDistrict(from: istanbulResults, city: "Istanbul", country: "Turkey", countryNameById: countries)?._id,
+            "9541"
+        )
+
+        let ambiguous = [
+            DistrictItem(_id: "1", name: "SPRINGFIELD", name_en: "SPRINGFIELD", country_id: "33", state_id: "10", country_name: nil, country_name_en: nil),
+            DistrictItem(_id: "2", name: "SPRINGFIELD", name_en: "SPRINGFIELD", country_id: "33", state_id: "20", country_name: nil, country_name_en: nil),
+        ]
+        XCTAssertNil(
+            PrayerService.shared.pickMatchingDistrict(from: ambiguous, city: "Springfield", country: "United States", countryNameById: countries)
+        )
+    }
 }

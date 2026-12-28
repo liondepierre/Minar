@@ -1,0 +1,4 @@
+Minar 1.5.11
+• Fixed official Diyanet lookup for accurate prayer times
+• Prevented wrong-city background refreshes
+• Added Turkish country and city name matching
